@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>112 ERSS Central Police Command & Emergency Dispatch Operations</title>
+    <title>Sajag - Kaimur Police</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,19 +15,25 @@
 
     <style>
         :root {
-            --bg-base: #060910;
-            --bg-surface: #0b1120;
-            --bg-card: #0f172a;
-            --accent-cyan: #00f2fe;
-            --accent-blue: #38bdf8;
-            --accent-green: #10b981;
-            --accent-red: #ef4444;
-            --accent-amber: #f59e0b;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --border-color: rgba(255, 255, 255, 0.08);
-            --glow-cyan: 0 0 20px rgba(0, 242, 254, 0.25);
-            --glow-red: 0 0 25px rgba(239, 68, 68, 0.4);
+            --bg-base: #f0f4f9;
+            --bg-surface: rgba(255, 255, 255, 0.78);
+            --bg-card: rgba(255, 255, 255, 0.86);
+            --bg-header: rgba(255, 255, 255, 0.92);
+            --bg-glass-input: rgba(255, 255, 255, 0.95);
+            --accent-cyan: #0284c7;
+            --accent-blue: #1e40af;
+            --accent-green: #059669;
+            --accent-red: #dc2626;
+            --accent-amber: #d97706;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --text-slate: #1e293b;
+            --border-color: rgba(148, 163, 184, 0.35);
+            --border-glass: rgba(255, 255, 255, 0.95);
+            --glow-cyan: 0 4px 16px rgba(2, 132, 199, 0.25);
+            --glow-red: 0 4px 20px rgba(220, 38, 38, 0.35);
+            --shadow-liquid: 0 14px 38px -6px rgba(15, 45, 95, 0.08), 0 4px 14px rgba(15, 45, 95, 0.04), inset 0 1px 1px 0 rgba(255, 255, 255, 0.95);
+            --glass-blur: blur(28px) saturate(185%);
         }
 
         * {
@@ -37,16 +43,20 @@
         }
 
         html {
-            height: 100%;
-            overflow: hidden;
-            overscroll-behavior: none;
+            min-height: 100%;
         }
 
         body {
-            height: 100%;
+            min-height: 100vh;
+            min-height: 100dvh;
             overflow-y: auto;
             overflow-x: hidden;
-            background: var(--bg-base);
+            background: 
+                radial-gradient(circle at 10% 12%, rgba(186, 230, 253, 0.55) 0%, transparent 42%),
+                radial-gradient(circle at 90% 18%, rgba(224, 242, 254, 0.65) 0%, transparent 45%),
+                radial-gradient(circle at 50% 60%, rgba(219, 234, 254, 0.45) 0%, transparent 55%),
+                radial-gradient(circle at 85% 90%, rgba(199, 210, 254, 0.4) 0%, transparent 40%),
+                var(--bg-base);
             color: var(--text-main);
             font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
             display: flex;
@@ -57,16 +67,18 @@
 
         /* Header */
         header {
-            background: rgba(11, 17, 32, 0.92);
-            backdrop-filter: blur(14px);
-            border-bottom: 1px solid var(--border-color);
-            padding: 14px 28px;
+            background: var(--bg-header);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border-bottom: 1.5px solid var(--border-glass);
+            padding: 12px 24px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             position: sticky;
             top: 0;
             z-index: 1000;
+            box-shadow: 0 4px 20px rgba(15, 45, 95, 0.04);
         }
 
         .brand {
@@ -78,12 +90,12 @@
         .brand-icon {
             width: 40px;
             height: 40px;
-            background: linear-gradient(135deg, #ef4444, #991b1b);
+            background: linear-gradient(135deg, #1e3a8a, #0284c7);
             border-radius: 10px;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: var(--glow-red);
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3);
         }
 
         .brand-icon svg {
@@ -97,16 +109,16 @@
             font-size: 1.15rem;
             font-weight: 800;
             letter-spacing: 0.5px;
-            color: #fff;
+            color: #0f172a;
             display: flex;
             align-items: center;
             gap: 8px;
         }
 
         .brand-badge {
-            background: rgba(239, 68, 68, 0.2);
-            border: 1px solid rgba(239, 68, 68, 0.4);
-            color: #fca5a5;
+            background: rgba(2, 132, 199, 0.12);
+            border: 1px solid rgba(2, 132, 199, 0.3);
+            color: #0284c7;
             font-size: 0.68rem;
             font-weight: 700;
             padding: 2px 8px;
@@ -126,16 +138,19 @@
             gap: 8px;
             padding: 6px 14px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 8px rgba(15, 45, 95, 0.04);
+            border: 1.5px solid var(--border-color);
             font-family: 'JetBrains Mono', monospace;
             font-size: 0.78rem;
+            color: #0f172a;
+            font-weight: 700;
         }
 
         .btn-alarm-toggle {
-            background: rgba(225, 29, 72, 0.18);
-            border: 1px solid rgba(225, 29, 72, 0.4);
-            color: #fca5a5;
+            background: rgba(225, 29, 72, 0.12);
+            border: 1.5px solid rgba(225, 29, 72, 0.35);
+            color: #b91c1c;
+            font-weight: 800;
             padding: 6px 14px;
             border-radius: 20px;
             font-size: 0.78rem;
@@ -155,9 +170,10 @@
         }
 
         .btn-alarm-toggle.muted {
-            background: rgba(148, 163, 184, 0.12);
-            border-color: rgba(148, 163, 184, 0.3);
-            color: #94a3b8;
+            background: rgba(148, 163, 184, 0.15);
+            border-color: rgba(148, 163, 184, 0.35);
+            color: #475569;
+            font-weight: 700;
         }
 
         .btn-alarm-toggle.muted:hover {
@@ -247,14 +263,17 @@
 
         /* Banner */
         .top-ops-banner {
-            background: var(--bg-surface);
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
             border-bottom: 1px solid var(--border-color);
-            padding: 12px 28px;
+            padding: 10px 24px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
             flex-wrap: wrap;
+            color: var(--text-slate);
         }
 
         .ops-meta {
@@ -266,7 +285,7 @@
         }
 
         .ops-meta span strong {
-            color: #fff;
+            color: #0f172a;
         }
 
         .url-box {
@@ -319,9 +338,12 @@
             grid-column: 1 / -1;
             padding: 90px 20px;
             text-align: center;
-            background: var(--bg-surface);
-            border: 2px dashed var(--border-color);
-            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 2px dashed rgba(148, 163, 184, 0.4);
+            border-radius: 24px;
+            box-shadow: var(--shadow-liquid);
         }
 
         .empty-state-icon {
@@ -350,10 +372,12 @@
         /* Target Emergency Card */
         .target-card {
             background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1.5px solid var(--border-glass);
+            border-radius: 22px;
             overflow: hidden;
-            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+            box-shadow: var(--shadow-liquid);
             display: flex;
             flex-direction: column;
             transition: transform 0.2s ease, border-color 0.2s ease;
@@ -364,9 +388,17 @@
             box-shadow: 0 0 35px rgba(239, 68, 68, 0.4);
         }
 
+        .target-card.has-fullscreen-child {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            transform: none !important;
+            overflow: visible !important;
+            z-index: 100000 !important;
+        }
+
         .target-card-header {
             padding: 14px 20px;
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(255, 255, 255, 0.75); color: var(--text-main);
             border-bottom: 1px solid var(--border-color);
             display: flex;
             justify-content: space-between;
@@ -521,9 +553,6 @@
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            perspective: 1200px;
-            perspective-origin: 50% 50%;
-            transition: min-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .map-viewport {
@@ -531,14 +560,7 @@
             height: 100% !important;
             flex: 1;
             background: #050811 !important;
-            transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1), filter 0.45s ease;
-        }
-
-        /* 3D Perspective Tilt Mode (Applied ONLY to map-viewport so toolbar stays completely flat and accessible) */
-        .map-viewport.tilt-3d {
-            transform: rotateX(46deg) scale(1.18);
-            transform-origin: 50% 85%;
-            filter: drop-shadow(0 30px 45px rgba(0, 0, 0, 0.95));
+            touch-action: none;
         }
 
         .map-container.expanded {
@@ -556,123 +578,8 @@
             box-shadow: none !important;
         }
 
-        .btn-floor-chip {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            color: #94a3b8;
-            border-radius: 4px;
-            padding: 3px 7px;
-            font-size: 0.68rem;
-            font-family: 'JetBrains Mono', monospace;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .btn-floor-chip:hover {
-            background: rgba(0, 242, 254, 0.2);
-            color: #fff;
-            border-color: #00f2fe;
-        }
-        .btn-floor-chip.active {
-            background: #00f2fe;
-            color: #050811;
-            border-color: #00f2fe;
-            font-weight: 800;
-        }
-
         .map-container .leaflet-tile {
             filter: none !important;
-        }
-
-        /* In-Dashboard 3D Tactical Digital Twin & Building Elevation Viewer Modal */
-        .tactical-3d-modal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(5, 8, 17, 0.94);
-            backdrop-filter: blur(14px);
-            z-index: 100050;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            box-sizing: border-box;
-            animation: fadeIn 0.2s ease-out;
-        }
-
-        .tactical-3d-box {
-            background: #0b1120;
-            border: 2px solid #00f2fe;
-            border-radius: 16px;
-            width: 100%;
-            max-width: 1100px;
-            height: 85vh;
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 0 50px rgba(0, 242, 254, 0.25), 0 20px 40px rgba(0, 0, 0, 0.9);
-            overflow: hidden;
-        }
-
-        .tactical-3d-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 14px 20px;
-            background: rgba(15, 23, 42, 0.95);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-        }
-
-        .tactical-3d-body {
-            display: grid;
-            grid-template-columns: 1fr 320px;
-            flex: 1;
-            overflow: hidden;
-        }
-
-        .tactical-3d-viewport {
-            position: relative;
-            width: 100%;
-            height: 100%;
-            background: #050811;
-        }
-
-        .tactical-3d-sidebar {
-            background: rgba(15, 23, 42, 0.9);
-            border-left: 1px solid rgba(255, 255, 255, 0.1);
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
-        }
-
-        .floor-card-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 12px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            margin-bottom: 8px;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.78rem;
-            color: #94a3b8;
-            transition: all 0.2s ease;
-        }
-
-        .floor-card-item.active-floor {
-            background: rgba(0, 242, 254, 0.15);
-            border-color: #00f2fe;
-            color: #fff;
-            box-shadow: 0 0 15px rgba(0, 242, 254, 0.3);
-        }
-
-        .floor-tag-indicator {
-            background: #00f2fe;
-            color: #050811;
-            font-weight: 800;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.68rem;
         }
 
         .map-toolbar {
@@ -685,6 +592,7 @@
             flex-wrap: wrap;
             justify-content: flex-end;
             max-width: 90%;
+            touch-action: manipulation;
         }
 
         /* Persistent High-Visibility Floating Fullscreen Exit Button */
@@ -719,34 +627,33 @@
         }
 
         .btn-map-ctrl {
-            background: rgba(15, 23, 42, 0.9);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #f8fafc;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: var(--glass-blur);
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            color: #0f172a;
             padding: 5px 10px;
-            border-radius: 6px;
-            font-size: 0.72rem;
-            font-weight: 700;
+            border-radius: 8px;
+            font-size: 0.74rem;
+            font-weight: 800;
             font-family: 'JetBrains Mono', monospace;
             cursor: pointer;
             display: flex;
             align-items: center;
             gap: 5px;
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            box-shadow: 0 2px 8px rgba(15, 45, 95, 0.06);
         }
 
         .btn-map-ctrl.active-layer {
-            background: rgba(14, 165, 233, 0.35);
-            border-color: #38bdf8;
-            color: #38bdf8;
+            background: #0284c7;
+            border-color: #0284c7;
+            color: #ffffff;
         }
 
         .btn-map-ctrl:hover {
             background: rgba(0, 242, 254, 0.25);
             border-color: var(--accent-cyan);
             color: var(--accent-cyan);
-            transform: translateY(-1px);
         }
 
         /* Google Maps Navigation Marker & Puck */
@@ -796,9 +703,10 @@
 
         .address-box {
             grid-column: 1 / -1;
-            background: rgba(15, 23, 42, 0.65);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            box-shadow: 0 2px 6px rgba(15, 45, 95, 0.04);
+            border-radius: 10px;
             padding: 8px 12px;
             display: flex;
             align-items: flex-start;
@@ -806,9 +714,9 @@
         }
 
         .address-text {
-            font-size: 0.78rem;
-            color: #f1f5f9;
-            font-weight: 500;
+            font-size: 0.8rem;
+            color: #0f172a;
+            font-weight: 700;
             line-height: 1.35;
         }
 
@@ -844,241 +752,65 @@
         }
 
         .telem-box {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.95);
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            box-shadow: 0 2px 6px rgba(15, 45, 95, 0.04);
             padding: 8px 10px;
-            border-radius: 6px;
+            border-radius: 10px;
         }
 
         .telem-label {
             font-size: 0.68rem;
-            color: var(--text-muted);
+            color: #475569;
             text-transform: uppercase;
-            font-weight: 600;
+            font-weight: 800;
+            letter-spacing: 0.3px;
         }
 
         .telem-val {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.8rem;
-            color: var(--accent-cyan);
-            font-weight: 700;
+            font-size: 0.82rem;
+            color: #0f172a;
+            font-weight: 800;
             margin-top: 2px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        /* 112 Police Dispatch Module */
-        .pcr-dispatch-module {
-            background: rgba(239, 68, 68, 0.05);
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            border-radius: 8px;
-            padding: 10px 12px;
-            margin-top: 10px;
-        }
-
-        .pcr-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            color: #fca5a5;
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        .pcr-details {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .pcr-unit-name {
-            font-size: 0.85rem;
-            font-weight: 800;
-            color: #fff;
-        }
-
-        .btn-dispatch {
-            background: #ef4444;
-            color: white;
-            border: none;
-            padding: 6px 14px;
-            border-radius: 6px;
-            font-size: 0.78rem;
-            font-weight: 800;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
-        }
-
-        .btn-dispatch:hover {
-            background: #dc2626;
-        }
-
-        .btn-dispatch.dispatched {
-            background: #10b981;
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
-        }
-
-        .btn-dispatch.disabled {
-            background: rgba(255, 255, 255, 0.1);
-            color: #64748b;
-            cursor: not-allowed;
-            box-shadow: none;
-        }
-
-        /* Speech Intelligence & Threat NLP Panel */
-        .speech-intel-panel {
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid rgba(56, 189, 248, 0.25);
-            border-radius: 8px;
-            padding: 10px 12px;
-            margin-top: 10px;
-        }
-
-        .speech-intel-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-        }
-
-        .speech-live-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #38bdf8;
-            box-shadow: 0 0 8px #38bdf8;
-            animation: pulse-rapid 1s infinite;
-        }
-
-        .threat-tags-row {
-            display: flex;
-            gap: 4px;
-            flex-wrap: wrap;
-        }
-
-        .threat-tag {
-            font-size: 0.65rem;
-            font-weight: 800;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-family: 'JetBrains Mono', monospace;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .threat-tag.none {
-            background: rgba(16, 185, 129, 0.15);
-            color: #34d399;
-            border: 1px solid rgba(16, 185, 129, 0.3);
-        }
-
-        .threat-tag.danger {
-            background: rgba(239, 68, 68, 0.25);
-            color: #fca5a5;
-            border: 1px solid #ef4444;
-            animation: pulse-border 1.2s infinite;
-        }
-
-        .speech-transcript-box {
-            background: #090d16;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 6px;
-            padding: 8px 10px;
-            max-height: 75px;
-            min-height: 40px;
-            overflow-y: auto;
-            font-size: 0.78rem;
-            color: #e2e8f0;
-            line-height: 1.4;
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        .speech-line {
-            margin-bottom: 4px;
-        }
-
-        .speech-time {
-            color: #64748b;
-            font-size: 0.68rem;
-            margin-right: 4px;
-        }
-
-        .danger-keyword-highlight {
-            background: rgba(239, 68, 68, 0.4);
-            color: #ffffff;
-            font-weight: 800;
-            padding: 1px 4px;
-            border-radius: 3px;
-            border-bottom: 2px solid #ef4444;
-        }
-
-        .transcript-placeholder {
-            color: #64748b;
-            font-style: italic;
-            font-size: 0.75rem;
-        }
-
-        /* Agency Selector Pills */
-        .agency-tabs {
-            display: flex;
-            gap: 4px;
-            margin-bottom: 6px;
-        }
-
-        .agency-pill {
-            flex: 1;
-            padding: 4px 6px;
-            font-size: 0.7rem;
-            font-weight: 700;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 4px;
-            color: #94a3b8;
-            cursor: pointer;
-            text-align: center;
-            transition: all 0.15s;
-        }
-
-        .agency-pill.active {
-            background: rgba(14, 165, 233, 0.2);
-            border-color: #0ea5e9;
-            color: #38bdf8;
-        }
-
         /* Card Footer & Control Actions */
         .target-card-footer {
             padding: 12px 18px;
-            background: rgba(0, 0, 0, 0.3);
-            border-top: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.92);
+            border-top: 1.5px solid var(--border-color);
             display: flex;
             justify-content: space-between;
             align-items: center;
             font-size: 0.8rem;
-            color: var(--text-muted);
+            color: #475569;
+            font-weight: 600;
             flex-wrap: wrap;
             gap: 8px;
         }
 
         .btn-action {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.95);
+            border: 1.5px solid rgba(148, 163, 184, 0.45);
+            color: #0f172a;
             padding: 6px 12px;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
             font-size: 0.78rem;
-            font-weight: 600;
+            font-weight: 700;
             transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(15, 45, 95, 0.04);
         }
 
         .btn-action:hover {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.3);
+            background: #ffffff;
+            border-color: #0284c7;
+            color: #0284c7;
+            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.15);
         }
 
         .btn-action.emergency {
@@ -1087,23 +819,722 @@
             color: #fca5a5;
         }
 
+        /* 4-Quadrant Architecture & Dynamic Fullscreen Subsystem */
+        .section-quadrant {
+            position: relative;
+            cursor: pointer;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section-quadrant:hover {
+            border-color: rgba(0, 242, 254, 0.5) !important;
+        }
+
+        .quadrant-expand-indicator {
+            position: absolute;
+            bottom: 6px;
+            right: 6px;
+            background: rgba(11, 17, 32, 0.88);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(0, 242, 254, 0.4);
+            color: #00f2fe;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.62rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            z-index: 30;
+            pointer-events: none;
+            opacity: 0.85;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease;
+        }
+
+        .section-quadrant:hover .quadrant-expand-indicator {
+            opacity: 1;
+            background: rgba(0, 242, 254, 0.25);
+            border-color: #00f2fe;
+            transform: scale(1.05);
+        }
+
+        /* Dedicated Floating Cross Button to exit fullscreen and return to normal architecture */
+        .section-close-btn {
+            display: none;
+            position: fixed;
+            top: 14px;
+            right: 14px;
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            padding: 8px 18px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            cursor: pointer;
+            z-index: 100010;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7), 0 0 24px rgba(239, 68, 68, 0.7);
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .section-close-btn:hover,
+        .section-close-btn:active {
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            transform: scale(1.05);
+            box-shadow: 0 6px 28px rgba(0, 0, 0, 0.9), 0 0 30px rgba(239, 68, 68, 0.9);
+        }
+
+        .section-close-btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* Global Fullscreen Section Overlay Mode */
+        .section-fullscreen-mode {
+            position: fixed !important;
+            inset: 0 !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            z-index: 100000 !important;
+            border-radius: 0 !important;
+            border: none !important;
+            margin: 0 !important;
+            box-shadow: none !important;
+            background: #060910 !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            cursor: default !important;
+        }
+
+        .section-fullscreen-mode > .section-close-btn {
+            display: none !important;
+        }
+
+        .section-fullscreen-mode .quadrant-expand-indicator {
+            display: none !important;
+        }
+
+        body.has-fullscreen-section {
+            overflow: hidden !important;
+        }
+
+        #globalFullscreenCloseBtn {
+            display: none;
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            right: 14px;
+            z-index: 100095;
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            padding: 9px 18px;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.75);
+            align-items: center;
+            gap: 6px;
+        }
+
+        body.has-fullscreen-section #globalFullscreenCloseBtn {
+            display: flex !important;
+        }
+
+        /* Camera Panes Fullscreen */
+        .camera-pane.section-fullscreen-mode {
+            aspect-ratio: unset !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: #000000 !important;
+        }
+
+        .camera-pane.section-fullscreen-mode video,
+        .camera-pane.section-fullscreen-mode canvas {
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            max-height: 100dvh !important;
+            object-fit: contain !important;
+            background: #000000 !important;
+        }
+
+        .camera-pane.section-fullscreen-mode .camera-tag {
+            top: 18px !important;
+            left: 18px !important;
+            padding: 6px 14px !important;
+            font-size: 0.82rem !important;
+            z-index: 100002 !important;
+        }
+
+        .fs-camera-controls {
+            display: none;
+        }
+
+        .camera-pane.section-fullscreen-mode .fs-camera-controls {
+            display: flex !important;
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(11, 17, 32, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+            padding: 6px 14px;
+            gap: 8px;
+            z-index: 100005;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+            max-width: 90vw;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .camera-pane.section-fullscreen-mode .fs-camera-controls::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* GPS Map Fullscreen */
+        .map-container.section-fullscreen-mode {
+            display: flex !important;
+            flex-direction: column !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            overflow: hidden !important;
+            perspective: none !important;
+        }
+
+        .map-container.section-fullscreen-mode .map-viewport {
+            width: 100% !important;
+            height: 100% !important;
+            flex: 1 !important;
+        }
+
+        .map-container.section-fullscreen-mode .map-toolbar {
+            position: fixed !important;
+            top: 14px !important;
+            left: 14px !important;
+            right: 150px !important;
+            justify-content: flex-start !important;
+            max-width: calc(100vw - 170px) !important;
+            z-index: 100005 !important;
+        }
+
+        /* Telemetry Panel Fullscreen */
+        .telemetry-panel.section-fullscreen-mode {
+            padding: 24px 20px 60px 20px !important;
+            padding-top: max(24px, env(safe-area-inset-top)) !important;
+            padding-bottom: max(60px, env(safe-area-inset-bottom)) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 14px !important;
+            justify-content: flex-start !important;
+            background: #f0f4f9 !important;
+        }
+
+        .telemetry-panel.section-fullscreen-mode .fs-panel-header {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            margin-bottom: 8px;
+        }
+
+        .telemetry-panel.section-fullscreen-mode .telemetry-grid {
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+            gap: 12px !important;
+        }
+
+        .telemetry-panel.section-fullscreen-mode .telem-box {
+            padding: 12px 14px !important;
+        }
+
+        .telemetry-panel.section-fullscreen-mode .telem-label {
+            font-size: 0.75rem !important;
+        }
+
+        .telemetry-panel.section-fullscreen-mode .telem-val {
+            font-size: 0.95rem !important;
+        }
+
+        /* Mobile Responsiveness & Phone Architecture Retention */
         @media (max-width: 900px) {
             .targets-grid {
                 grid-template-columns: 1fr;
+                gap: 14px;
             }
+
+            /* Maintain 2-column camera row on phone */
+            .target-dual-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 6px;
+                padding: 6px;
+            }
+
+            /* Retain 2-column layout for GPS Map and Telemetry on mobile! */
             .card-middle-section {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                min-height: 220px;
+                height: 230px;
+                border-top: 1px solid var(--border-color);
+                background: #080d1a;
+                align-items: stretch;
+            }
+
+            .map-container {
+                min-height: 0;
+                height: 100%;
+                border-right: 1px solid var(--border-color);
+                border-bottom: none;
+            }
+
+            .map-toolbar {
+                top: 6px;
+                right: 6px;
+                left: 6px;
+                gap: 4px;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+            }
+
+            .btn-map-ctrl {
+                padding: 4px 7px;
+                font-size: 0.66rem;
+            }
+
+            .telemetry-panel {
+                min-height: 0;
+                height: 100%;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                padding: 8px 10px;
+                font-size: 0.75rem;
+                justify-content: flex-start;
+                gap: 8px;
+            }
+
+            .telemetry-grid {
+                grid-template-columns: 1fr;
+                gap: 6px;
+            }
+
+            .telem-box {
+                padding: 6px 8px;
+            }
+
+            .telem-label {
+                font-size: 0.62rem;
+            }
+
+            .telem-val {
+                font-size: 0.75rem;
+            }
+
+            .address-box {
+                padding: 6px 8px;
+            }
+
+            .address-text {
+                font-size: 0.72rem;
+            }
+
+            /* Mobile Header and Profile Pill */
+            header {
+                padding: 10px 14px;
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+            }
+
+            .brand {
+                gap: 10px;
+                min-width: 0;
+            }
+
+            .brand-icon {
+                width: 34px;
+                height: 34px;
+                flex-shrink: 0;
+            }
+
+            .brand-title {
+                font-size: 0.95rem;
+                white-space: nowrap;
+            }
+
+            .status-bar {
+                display: flex;
+                max-width: 100%;
+                gap: 6px;
+            }
+
+            .status-pill {
+                padding: 5px 10px;
+                font-size: 0.72rem;
+                white-space: nowrap;
+                max-width: 100%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            main {
+                padding: 12px 10px;
+            }
+
+            .target-card-header {
+                padding: 12px 14px;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .station-chip {
+                min-width: 0;
+                flex: 1 1 100%;
+            }
+
+            .target-card-footer {
+                padding: 8px 10px;
+                gap: 4px;
+            }
+
+            .btn-action {
+                padding: 5px 8px;
+                font-size: 0.7rem;
+            }
+
+            .empty-state {
+                padding: 40px 16px;
+                border-radius: 18px;
+            }
+
+            .empty-state h3 {
+                font-size: 1.15rem;
+            }
+
+            .empty-state p {
+                font-size: 0.85rem;
+            }
+
+            /* Fullscreen Map toolbar adjustments on phone */
+            .map-container.section-fullscreen-mode .map-toolbar {
+                position: fixed !important;
+                top: 60px !important;
+                left: 10px !important;
+                right: 10px !important;
+                max-width: calc(100% - 20px) !important;
+                overflow-x: auto !important;
+                flex-wrap: nowrap !important;
+                -webkit-overflow-scrolling: touch !important;
+                scrollbar-width: none !important;
+            }
+
+            .map-container.section-fullscreen-mode .map-toolbar::-webkit-scrollbar {
+                display: none;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .target-dual-grid {
                 grid-template-columns: 1fr;
             }
+
+            .card-middle-section {
+                grid-template-columns: 1fr;
+                height: auto;
+                min-height: 0;
+            }
+
             .map-container {
+                height: 220px;
                 border-right: none;
                 border-bottom: 1px solid var(--border-color);
             }
+
+            .telemetry-panel {
+                height: auto;
+                max-height: 260px;
+            }
+
+            .police-gate-box {
+                padding: 18px 16px;
+                border-radius: 18px;
+            }
+        }
+
+        /* High-Security District Police Gate Modal */
+        #policeGateModal {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 8, 17, 0.96);
+            backdrop-filter: blur(16px);
+            z-index: 100099;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .police-gate-box {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 2px solid #1e40af;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 480px;
+            max-height: 92dvh;
+            overflow-y: auto;
+            padding: 26px 24px;
+            box-shadow: 0 20px 60px rgba(15, 45, 95, 0.25);
+            text-align: left;
+            color: var(--text-main);
+        }
+
+        /* Dual-Station Jurisdiction & Citizen Info Banner in Target Card */
+        .dual-jurisdiction-banner {
+            background: rgba(248, 250, 252, 0.96);
+            border-bottom: 1.5px solid var(--border-color);
+            padding: 10px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.82rem;
+        }
+
+        .cit-profile-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            border-bottom: 1px dashed rgba(148, 163, 184, 0.45);
+            padding-bottom: 6px;
+        }
+
+        .dual-stations-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .station-chip {
+            flex: 1;
+            min-width: 220px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 0.74rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .station-chip.nearest {
+            background: rgba(2, 132, 199, 0.1);
+            border: 1.5px solid rgba(2, 132, 199, 0.35);
+            color: #0369a1;
+            font-weight: 800;
+        }
+
+        .station-chip.resident {
+            background: rgba(5, 150, 105, 0.1);
+            border: 1.5px solid rgba(5, 150, 105, 0.35);
+            color: #065f46;
+            font-weight: 800;
+        }
+
+        .dist-badge {
+            background: rgba(2, 132, 199, 0.15);
+            border: 1.5px solid #0284c7;
+            color: #0284c7;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+        }
+
+        .resident-badge {
+            background: rgba(5, 150, 105, 0.15);
+            border: 1.5px solid #059669;
+            color: #065f46;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+        }
+
+        .thana-jurisdiction-badge {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #000;
+            font-weight: 900;
+            font-size: 0.68rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            letter-spacing: 0.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            animation: pulse-rapid 1.2s infinite;
+        }
+
+        .target-card.my-thana-incident {
+            border: 2px solid #f59e0b !important;
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
+        }
+
+        /* Filter Tab Buttons */
+        .station-filter-tabs {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            padding: 3px;
+        }
+
+        .filter-tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .filter-tab-btn.active {
+            background: #ef4444;
+            color: #fff;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+        }
+
+        .filter-tab-badge {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1px 6px;
+            border-radius: 10px;
+            font-size: 0.68rem;
+            font-family: 'JetBrains Mono', monospace;
         }
     </style>
 </head>
 
 <body>
-    <!-- Main 112 Operations Header -->
+    <!-- High-Security SP District Pilot Police Command Gate Modal -->
+    <div id="policeGateModal" style="display: none;">
+        <div class="police-gate-box">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;">
+                <div style="font-size: 2rem;">👮‍♂️</div>
+                <div>
+                    <h2 style="font-size: 1.15rem; font-weight: 900; color: #0f172a; letter-spacing: 0.5px;">DISTRICT POLICE CAD COMMAND</h2>
+                    <p style="font-size: 0.74rem; color: #0284c7; font-weight: 700; margin-top: 2px;">SP District Pilot &bull; Law Enforcement Secure Terminal</p>
+                </div>
+            </div>
+
+            <div style="background: rgba(254, 242, 242, 0.95); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; font-size: 0.76rem; color: #991b1b; font-weight: 600; line-height: 1.4;">
+                🔒 <b>High Security Gate:</b> Citizens are restricted from accessing official police dashboards. Authentication requires official Badge/PNO ID and the SP Office Secret Passkey.
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <div>
+                    <label style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER NAME & RANK (नाम व पद) *</label>
+                    <input type="text" id="gateOfficerName" placeholder="e.g. Insp. S. K. Verma (SHO)" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 600; outline: none;">
+                </div>
+                <div>
+                    <label style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER PNO / BADGE ID (पीएनओ नंबर) *</label>
+                    <input type="text" id="gateOfficerId" placeholder="e.g. PNO-883120" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none; font-family: monospace;">
+                </div>
+                <div>
+                    <label style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">ASSIGNED POLICE STATION (तैनात थाना) *</label>
+                    <select id="gateOfficerStation" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0369a1; font-weight: 800; font-size: 0.84rem; outline: none;">
+                        <option value="STN-BHABHUA">Bhabhua Police Station (भभुआ थाना)</option>
+                        <option value="STN-BHAGWANPUR">Bhagwanpur Police Station (भगवानपुर थाना)</option>
+                        <option value="STN-ADHAURA">Adhaura Police Station (अधौरा थाना)</option>
+                        <option value="STN-SONHAN">Sonhan Police Station (सोनहन थाना)</option>
+                        <option value="STN-KARAMCHAT">Karamchat Police Station (करमचट थाना)</option>
+                        <option value="STN-BELAON">Belaon Police Station (बेलांव थाना)</option>
+                        <option value="STN-CHAND">Chand Police Station (चांद थाना)</option>
+                        <option value="STN-CHAINPUR">Chainpur Police Station (चैनपुर थाना)</option>
+                        <option value="STN-MOHANIA">Mohania Police Station (मोहनिया थाना)</option>
+                        <option value="STN-DURGAWATI">Durgawati Police Station (दुर्गावती थाना)</option>
+                        <option value="STN-KUDRA">Kudra Police Station (कुदरा थाना)</option>
+                        <option value="STN-RAMGARH">Ramgarh Police Station (रामगढ़ थाना)</option>
+                        <option value="STN-KURDHNI">Kurdhni Police Station (कुढ़नी थाना)</option>
+                        <option value="STN-KUCCHILA">Kucchila Police Station (कुच्छीला थाना)</option>
+                        <option value="STN-NUAON">Nuaon Police Station (नुआंव थाना)</option>
+                        <option value="STN-LOHRA">Lohra Police Station (लोहरा थाना)</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 0.72rem; font-weight: 800; color: #ef4444; display: block; margin-bottom: 4px;">DISTRICT POLICE SECRET PASSKEY (गोपनीय पासकी) *</label>
+                    <input type="password" id="gateSecretPasskey" placeholder="Enter District Police Secret Passkey" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #ef4444; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none;">
+                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600; margin-top: 3px;">Authorized Thana Pilot Passkey: <b style="color: #b91c1c;">SP-DISTRICT-PILOT-2026</b></div>
+                </div>
+            </div>
+
+            <div id="gateAuthError" style="display: none; margin-top: 12px; color: #b91c1c; font-size: 0.76rem; font-weight: 700; background: rgba(239,68,68,0.12); padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(239,68,68,0.3);"></div>
+
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 18px;">
+                <button type="button" onclick="submitOfficerGateLogin()" style="flex: 1; background: #ef4444; color: #fff; border: none; padding: 12px 16px; border-radius: 8px; font-weight: 800; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                    <span>🚀 VERIFY &amp; OPEN THANA DASHBOARD</span>
+                </button>
+                <button type="button" onclick="openDashServerSettings()" title="Configure Backend Server URL" style="background: rgba(2, 132, 199, 0.1); color: #0369a1; border: 1.5px solid rgba(2, 132, 199, 0.35); padding: 12px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 800; cursor: pointer;">
+                    ⚙️ Server
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Police Dashboard Backend Server URL Modal -->
+    <div id="dashServerModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#fff; border:2px solid #0284c7; border-radius:18px; width:100%; max-width:440px; padding:22px; box-shadow:0 20px 50px rgba(15,23,42,0.3); text-align:left; color:#0f172a;">
+            <h3 style="font-size:1rem; font-weight:900; margin-bottom:6px;">🌐 Sajag Police CAD Server URL</h3>
+            <p style="font-size:0.76rem; color:#475569; margin-bottom:12px; line-height:1.45;">
+                Enter the live Sajag backend server URL (e.g. Render, Railway, Hostinger VPS, or local IP). Saved automatically for this workstation.
+            </p>
+            <label style="font-size:0.72rem; font-weight:800; color:#1e293b; display:block; margin-bottom:4px;">BACKEND SERVER URL</label>
+            <input type="url" id="dashServerUrlInput" placeholder="https://hangon-k31m.onrender.com" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace; margin-bottom:14px;">
+            <div style="display:flex; gap:8px;">
+                <button type="button" onclick="saveDashServerSettings()" style="flex:1; background:#0284c7; color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:800; cursor:pointer;">Save &amp; Connect</button>
+                <button type="button" onclick="closeDashServerSettings()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:10px 14px; border-radius:8px; font-weight:700; cursor:pointer;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Fullscreen Close Button (Always visible whenever any camera/map/telemetry is fullscreen) -->
+    <button type="button" id="globalFullscreenCloseBtn" onclick="closeAllSectionFullscreen()" title="Close Fullscreen (ESC)">
+        ✕ CLOSE
+    </button>
+
+    <!-- Main District Police Command Header -->
     <header>
         <div class="brand">
             <div class="brand-icon">
@@ -1111,31 +1542,17 @@
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                 </svg>
             </div>
-            <div>
-                <div class="brand-title">
-                    112 ERSS COMMAND CENTER
-                    <span class="brand-badge">STATE EMERGENCY OPERATIONS</span>
-                </div>
-            </div>
+            <div class="brand-title">Sajag - Kaimur Police</div>
         </div>
+
         <div class="status-bar">
-            <button class="btn-alarm-toggle" id="btnMasterAlarm" onclick="toggleMasterAlarm()" title="Mute or Unmute Audio Alarm Siren (Shortcut: M or ESC)">
-                <span id="alarmIcon">🔔</span>
-                <span id="alarmText">ALARM ON</span>
+            <!-- Profile Section -->
+            <button type="button" onclick="logoutOfficer()" title="Officer Profile (Click to switch officer / station)" class="status-pill" style="cursor: pointer; border-color: rgba(56, 189, 248, 0.4); background: rgba(14, 165, 233, 0.1);">
+                <span style="font-size: 0.95rem;">👮</span>
+                <span id="headerOfficerTitle" style="color: #0f172a; font-weight: 800;">Officer</span>
+                <span style="color: #64748b;">|</span>
+                <span id="headerStationTitle" style="color: #0369a1; font-weight: 800;">Police Station</span>
             </button>
-            <div class="status-pill" onclick="toggleWsServerEndpoint()" style="cursor: pointer;" title="Click to switch between Cloud Render and Local backend server">
-                <span class="dot" id="serverDot"></span>
-                <span id="serverStatusText">CONNECTING...</span>
-                <span id="serverHostBadge" style="font-size: 0.68rem; color: #00f2fe; background: rgba(0, 242, 254, 0.15); padding: 2px 6px; border-radius: 4px; margin-left: 4px; font-weight: 800;">CLOUD</span>
-            </div>
-            <div class="status-pill">
-                <span>ACTIVE SOS INCIDENTS:</span>
-                <strong id="sosCount" style="color: var(--accent-red);">0</strong>
-            </div>
-            <div class="status-pill">
-                <span>ARMED STANDBY:</span>
-                <strong id="targetCount" style="color: var(--accent-cyan);">0</strong>
-            </div>
         </div>
     </header>
 
@@ -1145,23 +1562,12 @@
             <span style="font-size: 1.4rem; animation: pulse-rapid 0.6s infinite;">🚨</span>
             <div>
                 <strong style="color: #fff; font-size: 0.88rem; letter-spacing: 0.5px;">EMERGENCY ALARM SOUNDING</strong>
-                <div id="alarmBannerSubtext" style="font-size: 0.72rem; color: #fee2e2;">112 Emergency SOS incident active. Click or press ESC to silence sound.</div>
+                <div id="alarmBannerSubtext" style="font-size: 0.72rem; color: #fee2e2;">District Police Emergency SOS incident active. Click or press ESC to silence sound.</div>
             </div>
         </div>
         <button class="btn-silence-alarm" onclick="silenceCurrentAlarm(event)" title="Instantly silence the emergency siren (Shortcut: ESC or M)">
             🛑 SILENCE ALARM (ESC)
         </button>
-    </div>
-
-    <div class="top-ops-banner">
-        <div class="ops-meta">
-            <span>CAD FLEET ROUTING: <strong>AUTOMATED NEAREST 112 VEHICLE</strong></span>
-            <span>PRIVACY PROTOCOL: <strong>FEEDS STREAM ONLY UPON 3S SOS TRIGGER</strong></span>
-        </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
-            <div class="url-box" id="targetUrlDisplay">Loading URL...</div>
-            <button class="btn-copy" onclick="copyTargetLink()">Copy Victim App Link</button>
-        </div>
     </div>
 
     <!-- Main Live Workspace -->
@@ -1173,104 +1579,340 @@
                     <line x1="12" y1="8" x2="12" y2="12"></line>
                     <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
-                <h3>No Active 112 Emergency Targets Connected</h3>
-                <p>When citizens open the 112 SOS PWA and grant pre-armed access, they connect in standby mode. When they hold the emergency button for 3 seconds, their live front/rear camera feeds, audio stream, and real-time GPS coordinates unlock instantly for rapid police dispatch.</p>
-                <button class="btn-copy" style="padding: 8px 18px; font-size: 0.88rem;" onclick="copyTargetLink()">Copy 112 Victim PWA Link</button>
+                <h3>No Active Incidents</h3>
+                <p>When citizens trigger an SOS from Sajag, incidents routed to your Thana (Nearest or Resident Thana) appear here automatically with live camera, audio, and GPS telemetry.</p>
             </div>
         </div>
     </main>
 
-    <!-- In-Dashboard 3D Tactical Digital Twin & Multi-Floor Elevation Viewer Modal -->
-    <div class="tactical-3d-modal" id="modal3DTactical" style="display: none;">
-        <div class="tactical-3d-box">
-            <div class="tactical-3d-header">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 1.3rem;">🌐</span>
-                    <div>
-                        <div style="font-size: 0.95rem; font-weight: 800; color: #00f2fe; letter-spacing: 0.5px;">3D TACTICAL DIGITAL TWIN & MULTI-FLOOR CAD VIEWER</div>
-                        <div id="modal3DSubtitle" style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">INCIDENT TARGET ELEVATION INSPECTOR</div>
-                    </div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <button class="btn-map-ctrl" onclick="toggle3DModalFullscreen()" title="Toggle Maximize/Windowed View" style="padding: 6px 12px; font-size: 0.78rem;">⛶ Expand</button>
-                    <button class="btn-map-ctrl" onclick="close3DTacticalModal()" title="Close 3D View" style="background: rgba(239,68,68,0.25); border-color: #ef4444; color: #fff; padding: 6px 14px; font-size: 0.8rem; font-weight: 700;">✕ CLOSE (ESC)</button>
-                </div>
-            </div>
-            <div class="tactical-3d-body">
-                <div class="tactical-3d-viewport">
-                    <iframe id="iframe3DView" style="width: 100%; height: 100%; border: none; background: #050811;" src="about:blank" allowfullscreen loading="lazy"></iframe>
-                </div>
-                <div class="tactical-3d-sidebar">
-                    <!-- Automated GIS Building Intelligence Header -->
-                    <div style="background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(0, 242, 254, 0.25); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;">
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <div style="font-size: 0.75rem; font-weight: 800; color: #38bdf8; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
-                                <span>🏢</span>
-                                <span id="modalBuildingNameText">STRUCTURE INTELLIGENCE</span>
-                            </div>
-                            <span id="osmBuildingTagBadge" style="font-size: 0.62rem; color: #10b981; font-weight: 800; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 2px 6px; border-radius: 4px;">SYSTEM AUTO</span>
-                        </div>
-                        <div id="modalBuildingHeightMeta" style="font-size: 0.72rem; color: #cbd5e1; margin-top: 5px; line-height: 1.35; font-family: 'JetBrains Mono', monospace;">
-                            Detected Envelope: <b style="color:#00f2fe;" id="modalFloorsCountText">11 Floors (+33m)</b>
-                        </div>
-                    </div>
-
-                    <!-- Autonomous Dynamic Vertical Sensor Telemetry -->
-                    <div id="modalMotionBanner" style="background: rgba(0, 242, 254, 0.08); border: 1px solid rgba(0, 242, 254, 0.25); border-radius: 8px; padding: 9px 11px; margin-bottom: 12px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span style="color: #94a3b8;">VERTICAL SENSOR:</span>
-                            <b id="modalMotionStatus" style="color: #10b981;">● STATIONARY</b>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
-                            <span style="color: #94a3b8;">VICTIM ELEVATION:</span>
-                            <b id="modalElevText" style="color: #00f2fe;">+0.0m (Ground Level)</b>
-                        </div>
-                    </div>
-
-                    <div id="buildingFloorsStack" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column;">
-                        <!-- Floor cards rendered dynamically -->
-                    </div>
-                    <div id="modal3DBaroText" style="margin-top: 10px; font-size: 0.7rem; color: #64748b; font-family: 'JetBrains Mono', monospace; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px;">
-                        Floor: 1 • Elevation: +0m • Barometric Baseline: 1013.2 hPa
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <script>
         const cloudHost = "hangon-k31m.onrender.com";
+        const DEFAULT_BACKEND_ORIGIN = `https://${cloudHost}`;
         let currentWsIndex = 0;
         let wsCandidateUrls = [];
+
+        function normalizeDashServerBase(raw) {
+            if (!raw || typeof raw !== 'string') return DEFAULT_BACKEND_ORIGIN;
+            let cleaned = raw.trim().replace(/\/+$/, "");
+            if (!cleaned) return DEFAULT_BACKEND_ORIGIN;
+            if (!/^https?:\/\//i.test(cleaned)) {
+                cleaned = (cleaned.startsWith("localhost") || cleaned.startsWith("127.0.0.1"))
+                    ? `http://${cleaned}`
+                    : `https://${cleaned}`;
+            }
+            return cleaned;
+        }
+
+        function getDashBackendHttpBase() {
+            const saved = localStorage.getItem('sajag_server_url');
+            if (saved && saved.trim()) return normalizeDashServerBase(saved);
+            if (window.__SAJAG_SERVER_URL__) return normalizeDashServerBase(window.__SAJAG_SERVER_URL__);
+            if (window.location.hostname === cloudHost) return `${window.location.protocol}//${window.location.host}`;
+            if (window.location.port === "8000" && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+                return `${window.location.protocol}//${window.location.host}`;
+            }
+            return DEFAULT_BACKEND_ORIGIN;
+        }
+
+        function toDashWsUrl(httpBase, pathWithQuery) {
+            const base = normalizeDashServerBase(httpBase);
+            if (base.startsWith("https://")) return "wss://" + base.slice(8) + pathWithQuery;
+            if (base.startsWith("http://")) return "ws://" + base.slice(7) + pathWithQuery;
+            return "wss://" + base + pathWithQuery;
+        }
+
+        function openDashServerSettings() {
+            const modal = document.getElementById('dashServerModal');
+            const input = document.getElementById('dashServerUrlInput');
+            if (input) input.value = getDashBackendHttpBase();
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closeDashServerSettings() {
+            const modal = document.getElementById('dashServerModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function saveDashServerSettings() {
+            const input = document.getElementById('dashServerUrlInput');
+            const val = normalizeDashServerBase(input ? input.value : DEFAULT_BACKEND_ORIGIN);
+            localStorage.setItem('sajag_server_url', val);
+            window.__SAJAG_SERVER_URL__ = val;
+            if (window.__SAJAG_DESKTOP_MODE__) {
+                try {
+                    await fetch('/__local/config', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ serverUrl: val })
+                    });
+                } catch (e) {}
+            }
+            closeDashServerSettings();
+            updateCitizenLinkTargets();
+            loadGatePoliceStations();
+            initWsCandidates();
+            currentWsIndex = 0;
+            if (checkPoliceOfficerAuth()) {
+                connectWebSocket();
+            }
+        }
+
+        function getLoggedInOfficerInfo() {
+            try {
+                const raw = localStorage.getItem('police_officer_info') || sessionStorage.getItem('police_officer_info');
+                const token = localStorage.getItem('police_officer_token') || sessionStorage.getItem('police_officer_token');
+                if (raw && raw !== "undefined" && raw !== "null" && token) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && (parsed.officer_name || parsed.officer_id) && parsed.station_id &&
+                        parsed.station_id !== "STN-SP-KAIMUR" && parsed.station_id !== "STN-SP-HQ") {
+                        return parsed;
+                    }
+                }
+                // Clear legacy SP Central Control Room session so officer binds strictly to one of the 16 Thanas
+                localStorage.removeItem('police_officer_token');
+                localStorage.removeItem('police_officer_info');
+                sessionStorage.removeItem('police_officer_token');
+                sessionStorage.removeItem('police_officer_info');
+                return null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function checkPoliceOfficerAuth() {
+            const officerInfo = getLoggedInOfficerInfo();
+            const gateModal = document.getElementById('policeGateModal');
+
+            if (!officerInfo) {
+                if (gateModal) gateModal.style.display = 'flex';
+                return false;
+            }
+
+            if (gateModal) gateModal.style.display = 'none';
+            const officerTitle = document.getElementById('headerOfficerTitle');
+            const stationTitle = document.getElementById('headerStationTitle');
+            const myBadge = document.getElementById('myThanaJurisdictionBadge');
+            if (officerTitle) officerTitle.innerText = officerInfo.officer_name || officerInfo.officer_id || 'Officer';
+            if (stationTitle) stationTitle.innerText = officerInfo.station_name || officerInfo.station_id;
+            if (myBadge) {
+                myBadge.innerText = "★ " + (officerInfo.station_short || officerInfo.station_name);
+            }
+            return true;
+        }
+
+        function logoutOfficer() {
+            localStorage.removeItem('police_officer_token');
+            localStorage.removeItem('police_officer_info');
+            sessionStorage.removeItem('police_officer_token');
+            sessionStorage.removeItem('police_officer_info');
+            if (ws) {
+                try { ws.close(); } catch (e) {}
+            }
+            targets.forEach((_, tid) => removeTargetSession(tid));
+            const gateModal = document.getElementById('policeGateModal');
+            if (gateModal) gateModal.style.display = 'flex';
+        }
+
+        async function submitOfficerGateLogin() {
+            const name = (document.getElementById('gateOfficerName').value || '').trim();
+            const officerId = (document.getElementById('gateOfficerId').value || '').trim();
+            const stationId = document.getElementById('gateOfficerStation').value;
+            const secretKey = (document.getElementById('gateSecretPasskey').value || '').trim();
+            const errEl = document.getElementById('gateAuthError');
+
+            if (!officerId || !secretKey || !stationId) {
+                if (errEl) {
+                    errEl.innerText = "Officer PNO ID, Assigned Thana, and District Secret Passkey are strictly required.";
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+
+            try {
+                const resp = await fetch(`${getDashBackendHttpBase()}/api/police/auth`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        officer_id: officerId,
+                        station_id: stationId,
+                        secret_passkey: secretKey,
+                        officer_name: name || officerId
+                    })
+                });
+
+                const data = await resp.json();
+                if (data.success && data.token) {
+                    localStorage.setItem('police_officer_token', data.token);
+                    localStorage.setItem('police_officer_info', JSON.stringify(data.officer));
+                    sessionStorage.setItem('police_officer_token', data.token);
+                    sessionStorage.setItem('police_officer_info', JSON.stringify(data.officer));
+                    if (errEl) errEl.style.display = 'none';
+                    document.getElementById('policeGateModal').style.display = 'none';
+                    checkPoliceOfficerAuth();
+                    initWsCandidates();
+                    connectWebSocket();
+                } else {
+                    if (errEl) {
+                        errEl.innerText = data.error || "Authentication failed: Invalid credentials or unauthorized passkey.";
+                        errEl.style.display = 'block';
+                    }
+                }
+            } catch (e) {
+                if (errEl) {
+                    errEl.innerText = "Network / Verification error connecting to Police CAD server.";
+                    errEl.style.display = 'block';
+                }
+            }
+        }
+
+        async function loadGatePoliceStations() {
+            try {
+                const resp = await fetch(`${getDashBackendHttpBase()}/api/police/stations`);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const stations = Array.isArray(data) ? data : (data.stations || []);
+                    const offSelect = document.getElementById('gateOfficerStation');
+                    if (offSelect && stations && stations.length > 0) {
+                        offSelect.innerHTML = '';
+                        stations.forEach(stn => {
+                            const opt = document.createElement('option');
+                            opt.value = stn.id;
+                            opt.innerText = `${stn.name} (${stn.incharge})`;
+                            offSelect.appendChild(opt);
+                        });
+                    }
+                }
+            } catch (e) {
+                console.warn("Failed to load police stations:", e);
+            }
+        }
+
+        let currentStationFilter = 'all';
+
+        function setStationFilter(filter) {
+            currentStationFilter = filter;
+            targets.forEach((session, targetId) => {
+                const card = document.getElementById(`card-${targetId}`);
+                if (card) card.style.display = 'block';
+            });
+        }
+
+        function updateStationFilterCounts() {
+            const myBadge = document.getElementById('myStationCountBadge');
+            if (myBadge) myBadge.innerText = targets.size;
+        }
+
+        function updateTargetDualRouting(targetId, dualDispatch) {
+            if (!dualDispatch) return;
+            const session = targets.get(targetId);
+            if (session) session.dualDispatch = dualDispatch;
+
+            const nThana = document.getElementById(`nearest-thana-${targetId}`);
+            const nDist = document.getElementById(`nearest-dist-${targetId}`);
+            const rThana = document.getElementById(`resident-thana-${targetId}`);
+            const myBadge = document.getElementById(`my-thana-badge-${targetId}`);
+            const cardEl = document.getElementById(`card-${targetId}`);
+
+            if (nThana) nThana.innerText = dualDispatch.nearest_station_short || dualDispatch.nearest_station_name;
+            if (nDist) nDist.innerText = `${dualDispatch.nearest_distance_km} km`;
+            if (rThana) rThana.innerText = dualDispatch.resident_station_name;
+
+            const officerInfo = getLoggedInOfficerInfo();
+            const isNearest = officerInfo && officerInfo.station_id === dualDispatch.nearest_station_id;
+            const isResident = officerInfo && (
+                officerInfo.station_id === dualDispatch.resident_station_id ||
+                (officerInfo.station_name && dualDispatch.resident_station_name && dualDispatch.resident_station_name.includes(officerInfo.station_short || officerInfo.station_name))
+            );
+            const isMyThana = Boolean(isNearest || isResident);
+
+            if (session) session.isMyThana = isMyThana;
+
+            if (myBadge) {
+                if (isNearest && isResident) {
+                    myBadge.style.display = 'inline-flex';
+                    myBadge.innerText = "★ NEAREST & RESIDENT THANA";
+                } else if (isNearest) {
+                    myBadge.style.display = 'inline-flex';
+                    myBadge.innerText = "★ NEAREST THANA ALERT";
+                } else if (isResident) {
+                    myBadge.style.display = 'inline-flex';
+                    myBadge.innerText = "★ RESIDENT THANA ALERT";
+                } else {
+                    myBadge.style.display = 'none';
+                }
+            }
+
+            if (cardEl && isMyThana) {
+                cardEl.classList.add('my-thana-incident');
+            }
+
+            updateStationFilterCounts();
+        }
+
+        function updateTargetCitizenProfile(targetId, profile) {
+            if (!profile) return;
+            const session = targets.get(targetId);
+            if (session) session.citizenProfile = profile;
+
+            const citName = document.getElementById(`cit-name-${targetId}`);
+            const citPhone = document.getElementById(`cit-phone-${targetId}`);
+            const citEmg = document.getElementById(`cit-emg-${targetId}`);
+            const rThana = document.getElementById(`resident-thana-${targetId}`);
+
+            if (citName && profile.name) citName.innerText = profile.name;
+            if (citPhone) {
+                const contactParts = [];
+                if (profile.email) contactParts.push(`📧 ${profile.email}`);
+                if (profile.phone) contactParts.push(`📞 ${profile.phone}`);
+                if (contactParts.length > 0) citPhone.innerText = `(${contactParts.join(' • ')})`;
+            }
+            if (citEmg && profile.emergency_contact) citEmg.innerText = profile.emergency_contact;
+            if (rThana && profile.home_police_station) rThana.innerText = profile.home_police_station;
+        }
 
         function initWsCandidates() {
             const hostname = window.location.hostname;
             const port = window.location.port;
+            const token = localStorage.getItem('police_officer_token') || '';
+            const officerInfo = getLoggedInOfficerInfo();
+            const stationId = officerInfo ? (officerInfo.station_id || '') : '';
+            const queryParam = token ? `?token=${encodeURIComponent(token)}&station=${encodeURIComponent(stationId)}` : '';
+            const configuredWs = toDashWsUrl(getDashBackendHttpBase(), `/ws/controller${queryParam}`);
 
-            if (hostname === cloudHost) {
-                wsCandidateUrls = [`wss://${cloudHost}/ws/controller`];
+            if (localStorage.getItem('sajag_server_url') || window.__SAJAG_DESKTOP_MODE__) {
+                wsCandidateUrls = [configuredWs];
+            } else if (hostname === cloudHost) {
+                wsCandidateUrls = [`wss://${cloudHost}/ws/controller${queryParam}`];
             } else if (port === "8000") {
                 wsCandidateUrls = [
-                    `ws://${window.location.host}/ws/controller`,
-                    `wss://${cloudHost}/ws/controller`
+                    `ws://${window.location.host}/ws/controller${queryParam}`,
+                    `wss://${cloudHost}/ws/controller${queryParam}`
+                ];
+            } else if (hostname === "localhost" || hostname === "127.0.0.1") {
+                wsCandidateUrls = [
+                    `ws://${hostname}:8000/ws/controller${queryParam}`,
+                    `wss://${cloudHost}/ws/controller${queryParam}`
                 ];
             } else {
-                // Static dev servers (5500, 5173, etc.), LAN IPs, or file://
                 wsCandidateUrls = [
-                    `wss://${cloudHost}/ws/controller`,
-                    `ws://${hostname && hostname !== "" ? hostname : "localhost"}:8000/ws/controller`,
-                    `ws://localhost:8000/ws/controller`
+                    configuredWs,
+                    `wss://${cloudHost}/ws/controller${queryParam}`,
+                    `ws://${hostname && hostname !== "" ? hostname : "localhost"}:8000/ws/controller${queryParam}`,
+                    `ws://localhost:8000/ws/controller${queryParam}`
                 ];
             }
         }
         initWsCandidates();
 
-        const isFile = window.location.protocol.startsWith("file");
-        const isStaticDevServer = window.location.port !== "8000" && window.location.hostname !== cloudHost;
-        const targetFullUrl = (isFile || isStaticDevServer) ? `https://${cloudHost}/sos` : `${window.location.protocol}//${window.location.host}/sos`;
-        
-        const targetDisplayEl = document.getElementById('targetUrlDisplay');
-        if (targetDisplayEl) targetDisplayEl.innerText = targetFullUrl;
+        let targetFullUrl = `${getDashBackendHttpBase()}/sos`;
+        function updateCitizenLinkTargets() {
+            targetFullUrl = `${getDashBackendHttpBase()}/sos`;
+            const targetDisplayEl = document.getElementById('targetUrlDisplay');
+            if (targetDisplayEl) targetDisplayEl.innerText = targetFullUrl;
+            const openCitizenEl = document.getElementById('openCitizenAppLink');
+            if (openCitizenEl) openCitizenEl.href = targetFullUrl;
+        }
+        updateCitizenLinkTargets();
 
         function copyTargetLink() {
             navigator.clipboard.writeText(targetFullUrl).then(() => {
@@ -1304,7 +1946,7 @@
         const targets = new Map();
 
         // Master Siren & Alarm Controls
-        let isMasterAlarmMuted = localStorage.getItem('112_master_alarm_muted') === 'true';
+        let isMasterAlarmMuted = localStorage.getItem('kaimur_police_alarm_muted') === 'true';
         let activeSirenOsc = null;
         let activeSirenLfo = null;
         let activeSirenGain = null;
@@ -1349,7 +1991,7 @@
 
         function toggleMasterAlarm() {
             isMasterAlarmMuted = !isMasterAlarmMuted;
-            localStorage.setItem('112_master_alarm_muted', isMasterAlarmMuted);
+            localStorage.setItem('kaimur_police_alarm_muted', isMasterAlarmMuted);
             updateAlarmButtonUI();
             if (isMasterAlarmMuted) {
                 silenceCurrentAlarm();
@@ -1372,7 +2014,7 @@
                     if (isSirenActive && !isMasterAlarmMuted) {
                         startSirenOscillators(ctx);
                         const subtext = document.getElementById('alarmBannerSubtext');
-                        if (subtext) subtext.innerText = '112 Emergency SOS incident active. Click or press ESC to silence sound.';
+                        if (subtext) subtext.innerText = 'Kaimur Police Emergency SOS incident active. Click or press ESC to silence sound.';
                     }
                 }).catch(() => {});
             }
@@ -1397,7 +2039,7 @@
                 osc.type = 'sawtooth';
                 osc.frequency.setValueAtTime(800, ctx.currentTime);
 
-                // LFO for continuous 112 Hi-Lo alternating siren (980Hz <-> 620Hz)
+                // LFO for continuous Police alternating emergency siren (980Hz <-> 620Hz)
                 const lfo = ctx.createOscillator();
                 const lfoGain = ctx.createGain();
                 lfo.type = 'square';
@@ -1475,13 +2117,13 @@
                     ctx.resume().then(() => {
                         if (isSirenActive && !isMasterAlarmMuted) {
                             startSirenOscillators(ctx);
-                            if (subtext) subtext.innerText = '112 Emergency SOS incident active. Click or press ESC to silence sound.';
+                            if (subtext) subtext.innerText = 'Kaimur Police Emergency SOS incident active. Click or press ESC to silence sound.';
                         }
                     }).catch(() => {});
                     return;
                 }
 
-                if (subtext) subtext.innerText = '112 Emergency SOS incident active. Click or press ESC to silence sound.';
+                if (subtext) subtext.innerText = 'Kaimur Police Emergency SOS incident active. Click or press ESC to silence sound.';
                 startSirenOscillators(ctx);
             } catch (e) {
                 console.error("Error playing emergency siren:", e);
@@ -1498,16 +2140,19 @@
         setTimeout(updateAlarmButtonUI, 150);
 
         function updateCounts() {
-            document.getElementById('targetCount').innerText = targets.size;
+            const targetCountEl = document.getElementById('targetCount');
+            if (targetCountEl) targetCountEl.innerText = targets.size;
             let sosCount = 0;
             targets.forEach(s => { if (s.isSos) sosCount++; });
-            document.getElementById('sosCount').innerText = sosCount;
+            const sosCountEl = document.getElementById('sosCount');
+            if (sosCountEl) sosCountEl.innerText = sosCount;
+
+            const myBadge = document.getElementById('myStationCountBadge');
+            if (myBadge) myBadge.innerText = targets.size;
 
             const emptyState = document.getElementById('emptyState');
-            if (targets.size === 0) {
-                emptyState.style.display = 'block';
-            } else {
-                emptyState.style.display = 'none';
+            if (emptyState) {
+                emptyState.style.display = targets.size === 0 ? 'block' : 'none';
             }
         }
 
@@ -1515,6 +2160,9 @@
         function ensureTargetSession(targetId, initialMeta = {}) {
             let session = targets.get(targetId);
             if (session) return session;
+
+            const emptyEl = document.getElementById('emptyState');
+            if (emptyEl) emptyEl.style.display = 'none';
 
             const grid = document.getElementById('targetsGrid');
             const card = document.createElement('div');
@@ -1529,10 +2177,47 @@
                     </div>
                     <span class="target-status-badge" id="badge-${targetId}">🔒 STANDBY (PRIVACY SECURED)</span>
                 </div>
+
+                <!-- Dual-Station Jurisdiction & Citizen Safety Banner -->
+                <div class="dual-jurisdiction-banner" id="dual-banner-${targetId}">
+                    <div class="cit-profile-row">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 1.1rem;">👤</span>
+                            <span style="font-weight: 800; color: #0f172a; font-size: 0.88rem;" id="cit-name-${targetId}">Citizen (Waiting...)</span>
+                            <span style="color: #475569; font-size: 0.74rem; font-weight: 600;" id="cit-phone-${targetId}">(Contact: --)</span>
+                        </div>
+                        <div style="font-size: 0.74rem; color: #b91c1c; font-weight: 700;">
+                            🚨 Emg Contact: <b id="cit-emg-${targetId}">--</b>
+                        </div>
+                    </div>
+                    <div class="dual-stations-row">
+                        <div class="station-chip nearest" id="chip-nearest-${targetId}">
+                            <span style="font-size: 0.68rem; color: #0369a1; font-weight: 800;">📍 NEAREST POLICE STATION:</span>
+                            <b id="nearest-thana-${targetId}">Calculating distance...</b>
+                            <span id="nearest-dist-${targetId}" class="dist-badge">-- km</span>
+                        </div>
+                        <div class="station-chip resident" id="chip-resident-${targetId}">
+                            <span style="font-size: 0.68rem; color: #065f46; font-weight: 800;">🏠 RESIDENT POLICE STATION:</span>
+                            <b id="resident-thana-${targetId}">--</b>
+                            <span class="resident-badge">Citizen Home Thana</span>
+                        </div>
+                        <div class="thana-jurisdiction-badge" id="my-thana-badge-${targetId}" style="display: none;">
+                            ⭐ MY THANA ALERT
+                        </div>
+                    </div>
+                </div>
                 
                 <div class="target-dual-grid">
-                    <!-- Front Camera Window -->
-                    <div class="camera-pane" id="pane-front-${targetId}" onclick="switchCamera('${targetId}', 'user')" style="border: 2px solid #00f2fe;">
+                    <!-- Section 1: Front Camera Window -->
+                    <div class="camera-pane section-quadrant" id="pane-front-${targetId}" onclick="handleSectionClick('${targetId}', 'front', event)" style="border: 2px solid #00f2fe;" title="Click to view full screen">
+                        <button class="section-close-btn" id="close-btn-front-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'front')" title="Exit Fullscreen (ESC)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            <span>CLOSE</span>
+                        </button>
+                        <div class="quadrant-expand-indicator" title="Tap to expand to fullscreen">⛶ EXPAND</div>
                         <div class="camera-tag">
                             <span class="dot" id="dot-front-${targetId}" style="width: 6px; height: 6px; background: #00f2fe;"></span>
                             <span id="label-front-${targetId}">FRONT LENS <b style="color: #00f2fe;">(LIVE)</b></span>
@@ -1549,15 +2234,31 @@
 
                         <div class="video-overlay-loader" id="loader-${targetId}" style="display: none;">
                             <div class="dot" style="animation-duration: 0.8s;"></div>
-                            <span>Connecting 112 Feed...</span>
+                            <span>Connecting Live CAD Feed...</span>
+                        </div>
+
+                        <div class="fs-camera-controls" id="fs-controls-front-${targetId}">
+                            <button class="btn-action" onclick="event.stopPropagation(); switchCamera('${targetId}', 'environment'); openSectionFullscreen('${targetId}', 'rear');">🔄 Rear Lens</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); toggleMute('${targetId}')">🔊 Audio</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); cycleZoomLevel('${targetId}')">🔍 Zoom</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); toggleFovFit('${targetId}')">📐 Fit</button>
+                            <button class="btn-action emergency" onclick="closeSectionFullscreen(event, '${targetId}', 'front')">✕ Close</button>
                         </div>
                     </div>
 
-                    <!-- Rear Camera Window -->
-                    <div class="camera-pane" id="pane-rear-${targetId}" onclick="switchCamera('${targetId}', 'environment')" style="border: 1px solid rgba(255,255,255,0.15);">
+                    <!-- Section 2: Rear Camera Window -->
+                    <div class="camera-pane section-quadrant" id="pane-rear-${targetId}" onclick="handleSectionClick('${targetId}', 'rear', event)" style="border: 1px solid rgba(255,255,255,0.15);" title="Click to view full screen">
+                        <button class="section-close-btn" id="close-btn-rear-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'rear')" title="Exit Fullscreen (ESC)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            <span>CLOSE</span>
+                        </button>
+                        <div class="quadrant-expand-indicator" title="Tap to expand to fullscreen">⛶ EXPAND</div>
                         <div class="camera-tag">
                             <span class="dot" id="dot-rear-${targetId}" style="width: 6px; height: 6px; background: #94a3b8; box-shadow: none;"></span>
-                            <span id="label-rear-${targetId}">REAR LENS <span style="color: #94a3b8;">(SNAPSHOT)</span></span>
+                            <span id="label-rear-${targetId}">REAR LENS <span style="color: #475569; font-weight: 700;">(SNAPSHOT)</span></span>
                         </div>
                         <video id="video-rear-${targetId}" autoplay playsinline muted style="display: none;"></video>
                         <canvas id="canvas-rear-${targetId}" style="background: #080e1a;"></canvas>
@@ -1568,45 +2269,59 @@
                             <div class="privacy-lock-title">STANDBY MODE</div>
                             <div class="privacy-lock-sub">Waiting for SOS trigger</div>
                         </div>
+
+                        <div class="fs-camera-controls" id="fs-controls-rear-${targetId}">
+                            <button class="btn-action" onclick="event.stopPropagation(); switchCamera('${targetId}', 'user'); openSectionFullscreen('${targetId}', 'front');">🔄 Front Lens</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); toggleMute('${targetId}')">🔊 Audio</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); cycleZoomLevel('${targetId}')">🔍 Zoom</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); toggleFovFit('${targetId}')">📐 Fit</button>
+                            <button class="btn-action emergency" onclick="closeSectionFullscreen(event, '${targetId}', 'rear')">✕ Close</button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- GPS & CAD Dispatch Panel -->
+                <!-- GPS & CAD Dispatch Panel (Row 2 Architecture) -->
                 <div class="card-middle-section">
-                    <div class="map-container" id="map-wrap-${targetId}">
-                        <!-- Floating Fullscreen Exit Button -->
-                        <button class="btn-exit-fs" id="exitFsBtn-${targetId}" onclick="exitFullscreenMap('${targetId}')" title="Exit Fullscreen Map (or press ESC)">
+                    <!-- Section 3: GPS Map Window -->
+                    <div class="map-container section-quadrant" id="map-wrap-${targetId}" onclick="handleSectionClick('${targetId}', 'map', event)" title="Click to expand map to fullscreen">
+                        <!-- Floating Fullscreen Exit Cross Button -->
+                        <button class="section-close-btn" id="close-btn-map-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'map')" title="Exit Fullscreen (ESC)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            <span>CLOSE</span>
+                        </button>
+                        <div class="quadrant-expand-indicator" title="Tap to expand map to fullscreen">⛶ EXPAND</div>
+
+                        <button class="btn-exit-fs" id="exitFsBtn-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'map')" title="Exit Fullscreen Map (or press ESC)">
                             ✕ EXIT FULLSCREEN (ESC)
                         </button>
 
-                        <div class="map-toolbar" id="map-toolbar-${targetId}">
-                            <button class="btn-map-ctrl" onclick="recenterMap('${targetId}')" title="Fly to victim location">🎯 Center</button>
-                            <button class="btn-map-ctrl active-layer" id="layerBtn-roads-${targetId}" onclick="setMapLayer('${targetId}', 'roads')" title="Google Maps HD Roads & POIs">🗺️ Roads</button>
-                            <button class="btn-map-ctrl" id="layerBtn-hybrid-${targetId}" onclick="setMapLayer('${targetId}', 'hybrid')" title="Google Maps Satellite Hybrid">🛰️ Satellite</button>
-                            <button class="btn-map-ctrl" id="layerBtn-traffic-${targetId}" onclick="setMapLayer('${targetId}', 'traffic')" title="Google Maps Live Real-time Traffic">🚦 Traffic</button>
-                            <button class="btn-map-ctrl" id="layerBtn-terrain-${targetId}" onclick="setMapLayer('${targetId}', 'terrain')" title="Google Maps Topographic Terrain">⛰️ Terrain</button>
-                            <button class="btn-map-ctrl" id="tiltBtn-${targetId}" onclick="toggle3DTilt('${targetId}')" title="Toggle 3D Perspective Tilt View">🏢 3D Tilt</button>
-                            <button class="btn-map-ctrl" onclick="open3DTacticalModal('${targetId}')" title="Open In-Dashboard 3D Tactical Digital Twin & Multi-Floor Elevation Viewer">🌐 3D Building Twin</button>
-                            <button class="btn-map-ctrl" onclick="openGoogleMaps('${targetId}')" title="Open directly in Google Maps">↗️ Google Maps</button>
-                            <button class="btn-map-ctrl" onclick="openStreetView('${targetId}')" title="Open Google Street View">🚶 Street View</button>
-                            <button class="btn-map-ctrl" id="expandBtn-${targetId}" onclick="toggleExpandMap('${targetId}')" title="Expand / Minimize map view">⛶ Expand</button>
-                            <button class="btn-map-ctrl" id="fsBtn-${targetId}" onclick="fullscreenMap('${targetId}')" title="Toggle Fullscreen Map">⛶ Fullscreen</button>
+                        <div class="map-toolbar" id="map-toolbar-${targetId}" onclick="event.stopPropagation()">
+                            <button class="btn-map-ctrl" onclick="event.stopPropagation(); recenterMap('${targetId}')" title="Center on victim location">🎯 Center</button>
+                            <button class="btn-map-ctrl" id="layerBtn-hybrid-${targetId}" onclick="event.stopPropagation(); setMapLayer('${targetId}', 'hybrid')" title="Satellite View">🛰️ Satellite</button>
+                            <button class="btn-map-ctrl" id="layerBtn-traffic-${targetId}" onclick="event.stopPropagation(); setMapLayer('${targetId}', 'traffic')" title="Traffic View">🚦 Traffic</button>
+                            <button class="btn-map-ctrl" id="fsBtn-${targetId}" onclick="event.stopPropagation(); fullscreenMap('${targetId}')" title="Fullscreen Map">⛶ Fullscreen</button>
                         </div>
 
                         <div class="map-viewport" id="map-${targetId}"></div>
 
                         <div class="map-privacy-overlay" id="map-lock-${targetId}">
                             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--accent-cyan); margin-bottom: 4px;"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                            <strong style="color: #fff;">GPS Location Locked</strong>
+                            <strong style="color: #0f172a;">GPS Location Locked</strong>
                             <span>Real-time coordinates stream only upon 3-second SOS hold</span>
                         </div>
                     </div>
-                    <div class="telemetry-panel">
+
+                    <!-- Section 4: Telemetry & CAD Info Panel (non-expandable) -->
+                    <div class="telemetry-panel" id="telem-panel-${targetId}">
+
                         <div class="telemetry-grid">
                             <div class="address-box" id="address-box-${targetId}">
                                 <span style="font-size: 1.1rem; line-height: 1;">📍</span>
                                 <div>
-                                    <div style="font-size: 0.65rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">ESTIMATED STREET ADDRESS (GOOGLE DETAIL)</div>
+                                    <div style="font-size: 0.65rem; color: #475569; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">ESTIMATED STREET ADDRESS (GOOGLE DETAIL)</div>
                                     <div class="address-text" id="address-${targetId}">Standby (Awaiting Emergency GPS Fix)</div>
                                 </div>
                             </div>
@@ -1622,55 +2337,9 @@
                                 <div class="telem-label">Battery Level</div>
                                 <div class="telem-val" id="battery-${targetId}">--</div>
                             </div>
-                            <div class="telem-box">
-                                <div class="telem-label">CAD Dispatch Unit</div>
-                                <div class="telem-val" id="pcr-status-${targetId}" style="color: #f59e0b;">Standby (Ready)</div>
-                            </div>
-                            <div class="telem-box">
-                                <div class="telem-label">🏢 3D Floor / Elevation</div>
-                                <div class="telem-val" id="floor-${targetId}" style="color: #38bdf8;">6th Floor (+15.0m)</div>
-                            </div>
                             <div class="telem-box" id="crash-box-${targetId}">
                                 <div class="telem-label">🚗 Crash Telemetry</div>
                                 <div class="telem-val" id="crash-${targetId}" style="color: #10b981;">Normal (No Impact)</div>
-                            </div>
-                        </div>
-
-                        <!-- Live Audio Speech-to-Text & Threat Intelligence -->
-                        <div class="speech-intel-panel" id="speech-panel-${targetId}">
-                            <div class="speech-intel-header">
-                                <div style="display: flex; align-items: center; gap: 6px;">
-                                    <span class="speech-live-dot" id="speech-dot-${targetId}"></span>
-                                    <span style="font-weight: 700; font-size: 0.76rem; color: #38bdf8;">LIVE AUDIO SPEECH-TO-TEXT & THREAT NLP</span>
-                                </div>
-                                <div class="threat-tags-row" id="threat-tags-${targetId}">
-                                    <span class="threat-tag none" id="threat-level-${targetId}">THREAT: NORMAL</span>
-                                </div>
-                            </div>
-                            <div class="speech-transcript-box" id="transcript-${targetId}">
-                                <div class="transcript-placeholder" id="transcript-placeholder-${targetId}">Listening for ambient victim / background speech...</div>
-                            </div>
-                        </div>
-
-                        <!-- Multi-Agency CAD Fleet Dispatch Box (Police 112, Ambulance 108, Fire 101) -->
-                        <div class="pcr-dispatch-module" id="pcr-box-${targetId}">
-                            <div class="pcr-header">
-                                <span>NEAREST EMERGENCY FLEET ROUTING</span>
-                                <span id="pcr-dist-${targetId}">CALCULATING...</span>
-                            </div>
-                            <div class="agency-tabs">
-                                <div class="agency-pill active" id="pill-police-${targetId}" onclick="selectAgency('${targetId}', 'police')">🚓 Police 112</div>
-                                <div class="agency-pill" id="pill-ambulance-${targetId}" onclick="selectAgency('${targetId}', 'ambulance')">🚑 Ambulance 108</div>
-                                <div class="agency-pill" id="pill-fire-${targetId}" onclick="selectAgency('${targetId}', 'fire')">🚒 Fire 101</div>
-                            </div>
-                            <div class="pcr-details">
-                                <div>
-                                    <div class="pcr-unit-name" id="pcr-unit-${targetId}">PCR-112 PATROL</div>
-                                    <div style="font-size: 0.72rem; color: #94a3b8;" id="pcr-officer-${targetId}">Command Unit Assigned</div>
-                                </div>
-                                <button class="btn-dispatch disabled" id="btn-dispatch-${targetId}" onclick="dispatchSelectedAgencyVehicle('${targetId}')">
-                                    🚨 Dispatch 112 PCR
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -1683,8 +2352,7 @@
                         <button class="btn-action" id="muteBtn-${targetId}" onclick="toggleMute('${targetId}')">🔊 Unmute Audio</button>
                         <button class="btn-action" id="fitBtn-${targetId}" onclick="toggleFovFit('${targetId}')">📐 View: Fill</button>
                         <button class="btn-action" id="zoomBtn-${targetId}" onclick="cycleZoomLevel('${targetId}')">🔍 Zoom: 1x</button>
-                        <button class="btn-action emergency" style="background: linear-gradient(135deg, #4f46e5, #4338ca); border-color: #6366f1; color: #fff; font-weight: 700;" onclick="generateForensicDossier('${targetId}')">📄 Forensic PCR Dossier</button>
-                        <button class="btn-action emergency" onclick="shareLiveSurveillanceLink('${targetId}')">📡 Share Link with PCR</button>
+                        <button class="btn-action emergency" style="background: linear-gradient(135deg, #4f46e5, #4338ca); border-color: #6366f1; color: #fff; font-weight: 700;" onclick="generateForensicDossier('${targetId}')">📄 Forensic Dossier</button>
                         <button class="btn-action" onclick="fullscreenVideo('${targetId}')">Fullscreen</button>
                     </div>
                 </div>
@@ -1714,13 +2382,14 @@
             try {
                 const mapEl = card.querySelector(`#map-${targetId}`);
                 mapInstance = L.map(mapEl, {
-                    zoomControl: true,
+                    zoomControl: false,
                     attributionControl: false,
                     dragging: true,
                     touchZoom: true,
-                    scrollWheelZoom: true,
-                    doubleClickZoom: true,
-                    boxZoom: true,
+                    scrollWheelZoom: false,
+                    doubleClickZoom: false,
+                    boxZoom: false,
+                    keyboard: false,
                     maxZoom: 21
                 }).setView([28.6139, 77.2090], 15);
 
@@ -1779,25 +2448,12 @@
                 isMapExpanded: false,
                 isFullscreenMap: false,
                 gps: null,
-                floorTelemetry: (initialMeta && initialMeta.floor_telemetry) ? initialMeta.floor_telemetry : {
-                    floor: 6,
-                    floorLabel: "6th Floor",
-                    relativeAltitudeMeters: 15.0,
-                    verticalMotion: "stationary"
-                },
-                pcrAssigned: null,
                 lastGeocodeTime: 0
             };
 
             targets.set(targetId, session);
-            
-            const floorCardEl = card.querySelector(`#floor-${targetId}`);
-            if (floorCardEl && session.floorTelemetry) {
-                floorCardEl.innerText = session.floorTelemetry.floorLabel || `${session.floorTelemetry.floor}th Floor (+${(session.floorTelemetry.floor - 1) * 3}m)`;
-            }
 
             drawPlaceholder(canvasRear, "REAR CAMERA (CLICK TO ACTIVATE)");
-            assignNearestPcrUnit(targetId);
             updateCounts();
 
             // Auto-ResizeObserver & Periodic Invalidation to ensure Map takes 100% full height without black gaps
@@ -1811,288 +2467,14 @@
             setTimeout(() => { if (session.mapInstance) session.mapInstance.invalidateSize(); }, 100);
             setTimeout(() => { if (session.mapInstance) session.mapInstance.invalidateSize(); }, 500);
 
+            if (initialMeta && initialMeta.dual_dispatch) {
+                updateTargetDualRouting(targetId, initialMeta.dual_dispatch);
+            }
+            if (initialMeta && initialMeta.citizen_profile) {
+                updateTargetCitizenProfile(targetId, initialMeta.citizen_profile);
+            }
+
             return session;
-        }
-
-        // Toggle 3D Perspective Tilt Angle on Leaflet Map
-        function toggle3DTilt(targetId) {
-            const session = targets.get(targetId);
-            const mapEl = document.getElementById(`map-${targetId}`);
-            const btn = document.getElementById(`tiltBtn-${targetId}`);
-            if (!session || !mapEl || !session.mapInstance) return;
-
-            session.is3DTilt = !session.is3DTilt;
-            if (session.is3DTilt) {
-                mapEl.classList.add('tilt-3d');
-                if (btn) {
-                    btn.classList.add('active-layer');
-                    btn.innerText = "🏢 2D Flat";
-                }
-                // Automatically activate Satellite Hybrid for stunning 3D building perspective
-                if (session.currentLayerKey === 'roads') {
-                    setMapLayer(targetId, 'hybrid');
-                }
-            } else {
-                mapEl.classList.remove('tilt-3d');
-                if (btn) {
-                    btn.classList.remove('active-layer');
-                    btn.innerText = "🏢 3D Tilt";
-                }
-            }
-
-            setTimeout(() => {
-                session.mapInstance.invalidateSize();
-                if (session.gps) {
-                    session.mapInstance.panTo([session.gps.lat, session.gps.lng]);
-                }
-            }, 300);
-        }
-
-        let active3DTargetId = null;
-
-        // Open In-Dashboard 3D Tactical Digital Twin & Building Elevation Viewer Modal
-        async function open3DTacticalModal(targetId) {
-            const session = targets.get(targetId);
-            const modal = document.getElementById('modal3DTactical');
-            const iframe = document.getElementById('iframe3DView');
-            const subTitle = document.getElementById('modal3DSubtitle');
-            if (!modal || !iframe) return;
-
-            active3DTargetId = targetId;
-
-            let lat = 28.6139, lng = 77.2090;
-            if (session && session.gps && session.gps.lat && session.gps.lng) {
-                lat = session.gps.lat;
-                lng = session.gps.lng;
-            }
-            const curFloor = (session && session.floorTelemetry && session.floorTelemetry.floor) ? session.floorTelemetry.floor : 6;
-            const floorLabel = (session && session.floorTelemetry && session.floorTelemetry.floorLabel) ? session.floorTelemetry.floorLabel : "6th Floor";
-
-            if (subTitle) {
-                subTitle.innerHTML = `INCIDENT TARGET: <b>${targetId}</b> &bull; GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} &bull; <span style="color:#00f2fe; font-weight:800;">${floorLabel}</span>`;
-            }
-
-            // High-resolution satellite 3D aerial mesh iframe centered on victim
-            iframe.src = `https://maps.google.com/maps?q=${lat},${lng}&t=k&z=19&ie=UTF8&iwloc=&output=embed`;
-
-            renderBuildingFloors(targetId, curFloor);
-
-            modal.style.display = 'flex';
-        }
-
-        // Fully Autonomous Query to OpenStreetMap Overpass GIS for Building Structure
-        async function queryBuildingLevelsFromOsm(targetId, lat, lng) {
-            try {
-                const session = targets.get(targetId);
-                const query = `[out:json][timeout:3];way(around:60,${lat},${lng})["building"];out tags center;`;
-                const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
-                const res = await fetch(url);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data && data.elements && data.elements.length > 0) {
-                        for (let el of data.elements) {
-                            if (el.tags) {
-                                const buildingName = el.tags.name || el.tags['addr:housename'] || 'Identified Structure';
-                                const levels = parseInt(el.tags['building:levels'] || el.tags.levels || 11);
-                                if (session) {
-                                    session.buildingTotalFloors = Math.max(levels, session.buildingTotalFloors || 11);
-                                    session.buildingName = buildingName;
-                                }
-                                const nameEl = document.getElementById('modalBuildingNameText');
-                                if (nameEl) nameEl.innerText = buildingName;
-                                const badge = document.getElementById('osmBuildingTagBadge');
-                                if (badge) badge.innerText = `AUTO-GIS DETECTED (${levels}F)`;
-                                if (active3DTargetId === targetId) {
-                                    renderBuildingFloors(targetId, (session && session.floorTelemetry ? session.floorTelemetry.floor : 6));
-                                }
-                                break;
-                            }
-                        }
-                    }
-                }
-            } catch (e) {
-                console.log("Auto OSM building resolution note:", e);
-            }
-        }
-
-        // Autonomous Ground DEM Elevation & Barometric Calibration for CAD
-        async function fetchGroundElevationForCad(targetId, lat, lng) {
-            try {
-                const session = targets.get(targetId);
-                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=surface_pressure,pressure_msl`;
-                const res = await fetch(url);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (session && data && data.elevation !== undefined) {
-                        session.groundElevationMsl = data.elevation;
-                        session.groundSurfacePressure = data.current ? data.current.surface_pressure : 1013.25;
-                        
-                        // If victim has GPS altitude or relative elevation, calibrate
-                        if (session.gps && session.gps.alt !== null && session.gps.alt !== undefined) {
-                            const rel = Math.max(0, session.gps.alt - session.groundElevationMsl);
-                            if (rel > 1.5) {
-                                const calcFloor = Math.max(1, Math.round(rel / 3.0) + 1);
-                                if (!session.floorTelemetry) session.floorTelemetry = {};
-                                session.floorTelemetry.floor = calcFloor;
-                                session.floorTelemetry.relativeAltitudeMeters = Math.round(rel * 10) / 10;
-                                const ordinal = (n) => {
-                                    const s = ["th", "st", "nd", "rd"];
-                                    const v = n % 100;
-                                    return n + (s[(v - 20) % 10] || s[v] || s[0]);
-                                };
-                                session.floorTelemetry.floorLabel = calcFloor === 1 ? "1st Floor (Ground Level)" : `${ordinal(calcFloor)} Floor`;
-                                
-                                const floorEl = document.getElementById(`floor-${targetId}`);
-                                if (floorEl) floorEl.innerText = session.floorTelemetry.floorLabel;
-                                
-                                if (active3DTargetId === targetId) {
-                                    renderBuildingFloors(targetId, calcFloor);
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (e) {
-                console.log("CAD DEM lookup note:", e);
-            }
-        }
-
-        // Close 3D Tactical Modal
-        function close3DTacticalModal() {
-            const modal = document.getElementById('modal3DTactical');
-            const iframe = document.getElementById('iframe3DView');
-            if (iframe) iframe.src = 'about:blank';
-            if (modal) modal.style.display = 'none';
-            active3DTargetId = null;
-        }
-
-        function toggle3DModalFullscreen() {
-            const modal = document.getElementById('modal3DTactical');
-            if (!modal) return;
-            const box = modal.querySelector('.tactical-3d-box');
-            if (box) {
-                if (box.style.maxWidth === '100%') {
-                    box.style.maxWidth = '1100px';
-                    box.style.height = '85vh';
-                } else {
-                    box.style.maxWidth = '100%';
-                    box.style.height = '98vh';
-                }
-            }
-        }
-
-        function setCadTargetActiveFloor(targetId, floorNum) {
-            const session = targets.get(targetId);
-            if (!session) return;
-            const ordinal = (n) => {
-                const s = ["th", "st", "nd", "rd"];
-                const v = n % 100;
-                return n + (s[(v - 20) % 10] || s[v] || s[0]);
-            };
-            const label = floorNum === 1 ? "1st Floor (Ground Level)" : `${ordinal(floorNum)} Floor`;
-            if (!session.floorTelemetry) session.floorTelemetry = {};
-            session.floorTelemetry.floor = floorNum;
-            session.floorTelemetry.floorLabel = label;
-            session.floorTelemetry.relativeAltitudeMeters = (floorNum - 1) * 3;
-
-            const floorEl = document.getElementById(`floor-${targetId}`);
-            if (floorEl) floorEl.innerText = `${label} (+${(floorNum - 1) * 3}m)`;
-
-            const subTitle = document.getElementById('modal3DSubtitle');
-            if (subTitle && session.gps) {
-                subTitle.innerHTML = `INCIDENT TARGET: <b>${targetId}</b> &bull; GPS: ${session.gps.lat.toFixed(5)}, ${session.gps.lng.toFixed(5)} &bull; <span style="color:#00f2fe; font-weight:800;">${label}</span>`;
-            }
-
-            renderBuildingFloors(targetId, floorNum);
-        }
-
-        // Render Multi-Story Vertical Floor Stack in 3D Modal (100% System-Generated & Dynamic)
-        function renderBuildingFloors(targetId, activeFloorNum) {
-            const stack = document.getElementById('buildingFloorsStack');
-            const session = targets.get(targetId);
-            if (!stack) return;
-
-            // System automatically determines total floors from building structure + dynamic victim elevation
-            const detectedBuildingLevels = (session && session.buildingTotalFloors) ? session.buildingTotalFloors : 11;
-            const totalFloors = Math.max(activeFloorNum, detectedBuildingLevels);
-
-            const countText = document.getElementById('modalFloorsCountText');
-            if (countText) {
-                countText.innerText = `${totalFloors} Floors (+${totalFloors * 3}m)`;
-            }
-
-            const nameEl = document.getElementById('modalBuildingNameText');
-            if (nameEl && session && session.buildingName) {
-                nameEl.innerText = session.buildingName;
-            }
-
-            // Update Dynamic Motion Banner
-            const ft = session ? session.floorTelemetry : null;
-            const motionEl = document.getElementById('modalMotionStatus');
-            const elevEl = document.getElementById('modalElevText');
-            if (motionEl && ft) {
-                if (ft.verticalMotion === "ascending") {
-                    motionEl.innerHTML = `<span style="color:#00f2fe; animation: pulse-fast 0.8s infinite;">▲ ASCENDING (+${ft.verticalVelocity || 1.0} m/s)</span>`;
-                } else if (ft.verticalMotion === "descending") {
-                    motionEl.innerHTML = `<span style="color:#f59e0b; animation: pulse-fast 0.8s infinite;">▼ DESCENDING (-${ft.verticalVelocity || 1.0} m/s)</span>`;
-                } else {
-                    motionEl.innerHTML = `<span style="color:#10b981;">● STATIONARY (FLOOR ${activeFloorNum})</span>`;
-                }
-            }
-            if (elevEl && ft) {
-                elevEl.innerText = `+${ft.relativeAltitudeMeters || ((activeFloorNum - 1) * 3)}m (${ft.pressureHpa ? ft.pressureHpa + ' hPa' : '1013.2 hPa'})`;
-            }
-
-            let html = '';
-
-            html += `
-                <div class="floor-card-item ${activeFloorNum > totalFloors ? 'active-floor' : ''}" style="cursor: pointer;" onclick="setCadTargetActiveFloor('${targetId}', ${totalFloors + 1})">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                        <span>🏢</span>
-                        <b>Roof / Terrace Deck</b>
-                    </div>
-                    <span>+${totalFloors * 3}m</span>
-                </div>
-            `;
-
-            for (let f = totalFloors; f >= 1; f--) {
-                const isActive = (f === activeFloorNum);
-                const ordinal = (n) => {
-                    const s = ["th", "st", "nd", "rd"];
-                    const v = n % 100;
-                    return n + (s[(v - 20) % 10] || s[v] || s[0]);
-                };
-                const name = f === 1 ? "1st Floor (Ground Level)" : `${ordinal(f)} Floor`;
-                const elev = `+${(f - 1) * 3}m`;
-
-                html += `
-                    <div id="floor-card-row-${f}" class="floor-card-item ${isActive ? 'active-floor' : ''}" style="${isActive ? 'border-width: 2px;' : ''} cursor: pointer;" onclick="setCadTargetActiveFloor('${targetId}', ${f})" title="Click to inspect Floor ${f}">
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            ${isActive ? '<span style="font-size:1rem; animation: pulse-red 1s infinite;">📍</span>' : '<span style="color:#475569;">▫️</span>'}
-                            <b>${name}</b>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:6px;">
-                            <span style="font-size:0.72rem; color:${isActive ? '#00f2fe' : '#64748b'};">${elev}</span>
-                            ${isActive ? '<span class="floor-tag-indicator">VICTIM HERE</span>' : ''}
-                        </div>
-                    </div>
-                `;
-            }
-
-            stack.innerHTML = html;
-
-            // Auto-scroll active floor into view
-            setTimeout(() => {
-                const activeRow = document.getElementById(`floor-card-row-${activeFloorNum}`);
-                if (activeRow && stack) {
-                    activeRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-            }, 50);
-
-            const baroEl = document.getElementById('modal3DBaroText');
-            if (baroEl) {
-                baroEl.innerText = `Floor: ${activeFloorNum} • Elevation: +${(activeFloorNum - 1) * 3}m • Barometric Baseline: 1013.2 hPa`;
-            }
         }
 
         // Google Maps Layer Definitions
@@ -2123,27 +2505,29 @@
             }
         };
 
-        // Switch Google Maps Tile Layer
+        // Switch Google Maps Tile Layer (toggle back to default roads if already active)
         function setMapLayer(targetId, layerKey) {
             const session = targets.get(targetId);
-            if (!session || !session.mapInstance || !GOOGLE_MAP_LAYERS[layerKey]) return;
+            if (!session || !session.mapInstance) return;
+
+            const nextKey = (session.currentLayerKey === layerKey) ? 'roads' : layerKey;
+            if (!GOOGLE_MAP_LAYERS[nextKey]) return;
 
             if (session.activeLayer) {
                 session.mapInstance.removeLayer(session.activeLayer);
             }
 
-            const cfg = GOOGLE_MAP_LAYERS[layerKey];
-            session.currentLayerKey = layerKey;
+            const cfg = GOOGLE_MAP_LAYERS[nextKey];
+            session.currentLayerKey = nextKey;
             session.activeLayer = L.tileLayer(cfg.url, {
                 maxZoom: cfg.maxZoom,
                 subdomains: cfg.subdomains
             }).addTo(session.mapInstance);
 
-            // Update toolbar button active states
-            ['roads', 'hybrid', 'traffic', 'terrain'].forEach(k => {
+            ['hybrid', 'traffic'].forEach(k => {
                 const b = document.getElementById(`layerBtn-${k}-${targetId}`);
                 if (b) {
-                    if (k === layerKey) b.classList.add('active-layer');
+                    if (k === nextKey) b.classList.add('active-layer');
                     else b.classList.remove('active-layer');
                 }
             });
@@ -2235,57 +2619,165 @@
             }, 320);
         }
 
-        function fullscreenMap(targetId) {
-            const session = targets.get(targetId);
-            const mapWrap = document.getElementById(`map-wrap-${targetId}`) || document.getElementById(`map-${targetId}`);
-            const btn = document.getElementById(`fsBtn-${targetId}`);
-            if (!session || !mapWrap || !session.mapInstance) return;
+        // 4-Quadrant Architecture Fullscreen Subsystem (Phone & Desktop)
+        function handleSectionClick(targetId, sectionType, event) {
+            if (sectionType === 'telem') return;
+            const el = event.currentTarget;
+            if (!el) return;
 
-            session.isFullscreenMap = !session.isFullscreenMap;
-            if (session.isFullscreenMap) {
-                mapWrap.classList.add('fullscreen-mode');
-                if (btn) btn.innerText = "✕ Exit Fullscreen";
-            } else {
-                mapWrap.classList.remove('fullscreen-mode');
-                if (btn) btn.innerText = "⛶ Fullscreen";
+            // If this section is already in fullscreen mode, allow normal internal interactions
+            if (el.classList.contains('section-fullscreen-mode')) {
+                return;
             }
 
-            setTimeout(() => {
-                session.mapInstance.invalidateSize();
-                if (session.gps) {
-                    session.mapInstance.panTo([session.gps.lat, session.gps.lng]);
+            // Do not trigger if clicking the close cross button
+            if (event.target.closest('.section-close-btn')) {
+                return;
+            }
+
+            // Allow clicking toolbar controls directly without toggling fullscreen
+            if (event.target.closest('.map-toolbar button, .agency-pill, .btn-dispatch, .btn-action')) {
+                return;
+            }
+
+            // Open this section to fill the entire screen
+            openSectionFullscreen(targetId, sectionType);
+        }
+
+        function openSectionFullscreen(targetId, sectionType) {
+            const session = targets.get(targetId);
+
+            // Close any existing open fullscreen section first
+            closeAllSectionFullscreen();
+
+            let el = null;
+            if (sectionType === 'front') {
+                el = document.getElementById(`pane-front-${targetId}`);
+                if (session && session.activeCamera !== 'user') {
+                    switchCamera(targetId, 'user');
                 }
-            }, 250);
+            } else if (sectionType === 'rear') {
+                el = document.getElementById(`pane-rear-${targetId}`);
+                if (session && session.activeCamera !== 'environment') {
+                    switchCamera(targetId, 'environment');
+                }
+            } else if (sectionType === 'map') {
+                el = document.getElementById(`map-wrap-${targetId}`);
+                if (session) session.isFullscreenMap = true;
+                const fsBtn = document.getElementById(`fsBtn-${targetId}`);
+                if (fsBtn) fsBtn.innerText = "✕ Exit Fullscreen";
+            } else if (sectionType === 'telem') {
+                return;
+            }
+
+            if (!el) return;
+
+            el.classList.add('section-fullscreen-mode');
+            const parentCard = el.closest('.target-card');
+            if (parentCard) parentCard.classList.add('has-fullscreen-child');
+            document.body.classList.add('has-fullscreen-section');
+            if (session) session.fullscreenSection = sectionType;
+
+            // If map section, force Leaflet to invalidate size and pan to coordinates
+            if (sectionType === 'map' && session && session.mapInstance) {
+                const triggerResize = () => {
+                    session.mapInstance.invalidateSize();
+                    if (session.gps) {
+                        session.mapInstance.panTo([session.gps.lat, session.gps.lng]);
+                    }
+                };
+                triggerResize();
+                setTimeout(triggerResize, 60);
+                setTimeout(triggerResize, 200);
+                setTimeout(triggerResize, 450);
+            }
+        }
+
+        function closeSectionFullscreen(event, targetId, sectionType) {
+            if (event) {
+                event.stopPropagation();
+                event.preventDefault();
+            }
+            const session = targets.get(targetId);
+            let el = null;
+            if (sectionType === 'front') el = document.getElementById(`pane-front-${targetId}`);
+            else if (sectionType === 'rear') el = document.getElementById(`pane-rear-${targetId}`);
+            else if (sectionType === 'map') el = document.getElementById(`map-wrap-${targetId}`);
+            else if (sectionType === 'telem') el = document.getElementById(`telem-panel-${targetId}`);
+
+            if (el) {
+                el.classList.remove('section-fullscreen-mode');
+                const parentCard = el.closest('.target-card');
+                if (parentCard && !parentCard.querySelector('.section-fullscreen-mode')) {
+                    parentCard.classList.remove('has-fullscreen-child');
+                }
+            }
+
+            if (session) {
+                session.fullscreenSection = null;
+                if (sectionType === 'map') {
+                    session.isFullscreenMap = false;
+                    const fsBtn = document.getElementById(`fsBtn-${targetId}`);
+                    if (fsBtn) fsBtn.innerText = "⛶ Fullscreen";
+                }
+            }
+
+            const remaining = document.querySelectorAll('.section-fullscreen-mode');
+            if (remaining.length === 0) {
+                document.body.classList.remove('has-fullscreen-section');
+            }
+
+            // Restore Leaflet map rendering in quadrant
+            if (session && session.mapInstance) {
+                setTimeout(() => {
+                    session.mapInstance.invalidateSize();
+                    if (session.gps) {
+                        session.mapInstance.panTo([session.gps.lat, session.gps.lng]);
+                    }
+                }, 120);
+            }
+        }
+
+        function closeAllSectionFullscreen() {
+            document.querySelectorAll('.section-fullscreen-mode').forEach(el => {
+                el.classList.remove('section-fullscreen-mode');
+            });
+            document.querySelectorAll('.target-card.has-fullscreen-child').forEach(card => {
+                card.classList.remove('has-fullscreen-child');
+            });
+            document.body.classList.remove('has-fullscreen-section');
+            targets.forEach((session, targetId) => {
+                session.fullscreenSection = null;
+                session.isFullscreenMap = false;
+                const fsBtn = document.getElementById(`fsBtn-${targetId}`);
+                if (fsBtn) fsBtn.innerText = "⛶ Fullscreen";
+                if (session.mapInstance) {
+                    setTimeout(() => {
+                        session.mapInstance.invalidateSize();
+                    }, 120);
+                }
+            });
+        }
+
+        function fullscreenMap(targetId) {
+            const mapWrap = document.getElementById(`map-wrap-${targetId}`);
+            if (!mapWrap) return;
+            if (mapWrap.classList.contains('section-fullscreen-mode')) {
+                closeSectionFullscreen(null, targetId, 'map');
+            } else {
+                openSectionFullscreen(targetId, 'map');
+            }
         }
 
         // Direct Dedicated Function to Exit Fullscreen Map Mode
         function exitFullscreenMap(targetId) {
-            const session = targets.get(targetId);
-            const mapWrap = document.getElementById(`map-wrap-${targetId}`) || document.getElementById(`map-${targetId}`);
-            const btn = document.getElementById(`fsBtn-${targetId}`);
-            if (!session || !mapWrap || !session.mapInstance) return;
-
-            session.isFullscreenMap = false;
-            mapWrap.classList.remove('fullscreen-mode');
-            if (btn) btn.innerText = "⛶ Fullscreen";
-
-            setTimeout(() => {
-                session.mapInstance.invalidateSize();
-                if (session.gps) {
-                    session.mapInstance.panTo([session.gps.lat, session.gps.lng]);
-                }
-            }, 250);
+            closeSectionFullscreen(null, targetId, 'map');
         }
 
-        // Global ESC Keyboard Key Listener to exit any fullscreen map or 3D modal instantly
+        // Global ESC Keyboard Key Listener to exit any fullscreen section instantly
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' || e.key === 'Esc') {
-                close3DTacticalModal();
-                targets.forEach((session, targetId) => {
-                    if (session.isFullscreenMap) {
-                        exitFullscreenMap(targetId);
-                    }
-                });
+                closeAllSectionFullscreen();
             }
         });
 
@@ -2310,148 +2802,6 @@
             ctx.fillText(text, 320, 200);
         }
 
-        // Multi-Agency Emergency Fleet Definitions (Police 112, Ambulance 108, Fire 101)
-        const EMERGENCY_FLEET = {
-            police: [
-                { id: "PCR-112-ALPHA", name: "Police Patrol Van Alpha (North)", officer: "Insp. Sharma", dist: 1.2, eta: "3 mins", agency: "Police" },
-                { id: "PCR-112-BRAVO", name: "Police Rapid Response 04", officer: "Sub-Insp. Verma", dist: 2.1, eta: "5 mins", agency: "Police" },
-                { id: "PCR-112-CHARLIE", name: "Police Interceptor Unit 12", officer: "Officer Khan", dist: 0.9, eta: "2 mins", agency: "Police" }
-            ],
-            ambulance: [
-                { id: "AMB-108-LIFELINE", name: "Advance Life Support (ALS) 01", officer: "Dr. Roy & Paramedics", dist: 1.8, eta: "4 mins", agency: "Ambulance" },
-                { id: "AMB-108-TRAUMA", name: "Mobile ICU Trauma Response 08", officer: "Paramedic S. Rao", dist: 2.7, eta: "6 mins", agency: "Ambulance" }
-            ],
-            fire: [
-                { id: "FIRE-101-TENDER", name: "Water Tender Heavy Rescue 03", officer: "Station Officer Joshi", dist: 2.4, eta: "5 mins", agency: "Fire" },
-                { id: "FIRE-101-HAZMAT", name: "Hazmat & Crash Extrication Unit", officer: "Commander R. Gill", dist: 3.8, eta: "8 mins", agency: "Fire" }
-            ]
-        };
-
-        function assignNearestPcrUnit(targetId) {
-            selectAgency(targetId, 'police');
-        }
-
-        function selectAgency(targetId, agency) {
-            const session = targets.get(targetId);
-            if (!session) return;
-            session.selectedAgency = agency;
-
-            ['police', 'ambulance', 'fire'].forEach(a => {
-                const pill = document.getElementById(`pill-${a}-${targetId}`);
-                if (pill) {
-                    if (a === agency) pill.classList.add('active');
-                    else pill.classList.remove('active');
-                }
-            });
-
-            const fleetList = EMERGENCY_FLEET[agency] || EMERGENCY_FLEET.police;
-            const unit = fleetList[Math.floor(Math.random() * fleetList.length)];
-            session.pcrAssigned = unit;
-
-            const unitEl = document.getElementById(`pcr-unit-${targetId}`);
-            const distEl = document.getElementById(`pcr-dist-${targetId}`);
-            const officerEl = document.getElementById(`pcr-officer-${targetId}`);
-            const btn = document.getElementById(`btn-dispatch-${targetId}`);
-
-            if (unitEl) unitEl.innerText = `${unit.id} - ${unit.name}`;
-            if (distEl) distEl.innerText = `${unit.dist} KM (${unit.eta} ETA)`;
-            if (officerEl) officerEl.innerText = `${unit.agency} Lead: ${unit.officer}`;
-
-            if (btn && !btn.classList.contains('dispatched')) {
-                btn.innerText = `🚨 Dispatch ${unit.agency} (${unit.id})`;
-            }
-        }
-
-        function dispatchSelectedAgencyVehicle(targetId) {
-            const session = targets.get(targetId);
-            if (!session || !session.pcrAssigned) return;
-            if (!session.isSos) {
-                alert("Target is in standby mode. Emergency fleet dispatch unlocks when victim triggers emergency SOS.");
-                return;
-            }
-
-            const btn = document.getElementById(`btn-dispatch-${targetId}`);
-            const statusEl = document.getElementById(`pcr-status-${targetId}`);
-
-            btn.innerText = `✓ ${session.pcrAssigned.agency.toUpperCase()} DISPATCHED`;
-            btn.classList.add('dispatched');
-            if (statusEl) {
-                statusEl.innerText = `${session.pcrAssigned.id} (En Route)`;
-                statusEl.style.color = '#10b981';
-            }
-
-            // Send notification back to victim app
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    targetId,
-                    type: "dispatch_pcr",
-                    vehicleId: session.pcrAssigned.id,
-                    eta: session.pcrAssigned.eta
-                }));
-            }
-
-            alert(`🚨 EMERGENCY FLEET DISPATCH CONFIRMED:\nAgency: ${session.pcrAssigned.agency}\nUnit: ${session.pcrAssigned.id}\nLead Officer: ${session.pcrAssigned.officer}\nETA: ${session.pcrAssigned.eta}\nLive incident GPS and surveillance link transmitted to responder dashboard!`);
-        }
-
-        function shareLiveSurveillanceLink(targetId) {
-            const link = `${window.location.origin}/dashboard?target=${targetId}`;
-            navigator.clipboard.writeText(link).then(() => {
-                alert(`📡 Live Surveillance Link for Emergency Patrol Vehicle Copied:\n${link}`);
-            });
-        }
-
-        // Threat NLP Scanner & Live Transcript Renderer (Received directly from remote victim terminal)
-        const DANGER_KEYWORDS = [
-            "gun", "knife", "shoot", "blood", "bleeding", "fire", "attack", "kill", "accident", "hostage", "kidnap",
-            "save", "help", "police", "chaku", "goli", "bachao", "aag", "maar", "kat", "loot", "khoon", "emergency",
-            "ambulance", "dead", "injured", "weapon", "danger", "bomb", "blast", "threat", "breathe", "choke"
-        ];
-
-        function renderIncomingTranscript(targetId, transcriptText, timestamp) {
-            const session = targets.get(targetId);
-            if (!session || !transcriptText) return;
-
-            const box = document.getElementById(`transcript-${targetId}`);
-            const placeholder = document.getElementById(`transcript-placeholder-${targetId}`);
-            if (placeholder) placeholder.style.display = 'none';
-
-            const now = timestamp ? new Date(timestamp) : new Date();
-            const timeStr = now.toTimeString().split(' ')[0];
-
-            let highlightedText = transcriptText;
-            let matchedKeywords = [];
-
-            DANGER_KEYWORDS.forEach(kw => {
-                const regex = new RegExp(`\\b(${kw})\\b`, 'gi');
-                if (regex.test(transcriptText)) {
-                    matchedKeywords.push(kw.toUpperCase());
-                    highlightedText = highlightedText.replace(regex, `<span class="danger-keyword-highlight">$1</span>`);
-                }
-            });
-
-            if (matchedKeywords.length > 0) {
-                session.detectedThreatLevel = 'danger';
-                if (!session.threatKeywords) session.threatKeywords = [];
-                session.threatKeywords.push(...matchedKeywords);
-                const threatTag = document.getElementById(`threat-level-${targetId}`);
-                if (threatTag) {
-                    threatTag.className = 'threat-tag danger';
-                    threatTag.innerText = `🚨 THREAT: ${matchedKeywords.join(', ')}`;
-                }
-            }
-
-            if (!session.transcripts) session.transcripts = [];
-            session.transcripts.push({ time: timeStr, text: transcriptText, keywords: matchedKeywords });
-
-            if (box) {
-                const lineEl = document.createElement('div');
-                lineEl.className = 'speech-line';
-                lineEl.innerHTML = `<span class="speech-time">[${timeStr}]</span> ${highlightedText}`;
-                box.appendChild(lineEl);
-                box.scrollTop = box.scrollHeight;
-            }
-        }
-
         // Court-Admissible Forensic Police Incident Dossier Generator
         function generateForensicDossier(targetId) {
             const session = targets.get(targetId);
@@ -2463,11 +2813,10 @@
             const accuracy = session.gps ? `±${session.gps.accuracy}m` : "N/A";
             const speed = session.gps ? `${Math.round((session.gps.speed || 0) * 3.6)} km/h` : "0 km/h";
             const battery = (document.getElementById(`battery-${targetId}`) || {}).innerText || "100%";
-            const unit = session.pcrAssigned ? `${session.pcrAssigned.id} (${session.pcrAssigned.name})` : "PCR-112 Alpha";
-            const leadOfficer = session.pcrAssigned ? session.pcrAssigned.officer : "Duty Commander";
             const dateStr = new Date().toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'medium' });
-            const floorStr = session.floorTelemetry ? (session.floorTelemetry.floorLabel || `${session.floorTelemetry.floor}th Floor`) : "1st Floor (Ground Level)";
             const crashStr = session.crashTelemetry ? `${session.crashTelemetry.g_force}G Severe Impact (${session.crashTelemetry.speed_kmh} km/h)` : "Normal / No Crash Impact Detected";
+            const nearestThana = (session.dualDispatch && session.dualDispatch.nearest_station_name) || "Nearest Thana";
+            const residentThana = (session.dualDispatch && session.dualDispatch.resident_station_name) || "Resident Thana";
 
             captureCurrentActiveSnapshot(session);
             const frontImg = session.canvasFront ? session.canvasFront.toDataURL('image/jpeg', 0.85) : '';
@@ -2478,10 +2827,6 @@
             for (let i = 0; i < 64; i++) {
                 hashVal += "0123456789abcdef"[((i * 17) + hashRaw.length + (hashRaw.charCodeAt(i % hashRaw.length) || 0)) % 16];
             }
-
-            const transcriptHtml = (session.transcripts && session.transcripts.length > 0)
-                ? session.transcripts.map(t => `<div style="margin-bottom: 4px;"><b>[${t.time}]</b> ${t.text} ${t.keywords.length > 0 ? `<span style="color: #dc2626; font-weight: bold;">(Threat Flag: ${t.keywords.join(', ')})</span>` : ''}</div>`).join('')
-                : `<em>No ambient verbal speech recorded or victim maintained radio silence.</em>`;
 
             const dossierHtml = `
                 <!DOCTYPE html>
@@ -2516,8 +2861,8 @@
 
                     <div class="header">
                         <div>
-                            <div class="title">112 EMERGENCY RESPONSE SYSTEM</div>
-                            <div class="sub">State Emergency Operations Centre &bull; CAD Forensic Incident Dossier</div>
+                            <div class="title">KAIMUR DISTRICT POLICE EMERGENCY CAD SYSTEM</div>
+                            <div class="sub">Dual-Thana CAD Forensic Incident Dossier</div>
                         </div>
                         <div style="text-align: right;">
                             <div style="font-size: 16px; font-weight: 800; color: #dc2626;">CASE ID: ${incidentNum}</div>
@@ -2530,30 +2875,25 @@
                         <div class="meta-item"><span class="meta-label">Citizen Target Terminal ID</span><span class="meta-val">${targetId}</span></div>
                         <div class="meta-item"><span class="meta-label">Street Address Fix</span><span class="meta-val">${address}</span></div>
                         <div class="meta-item"><span class="meta-label">GPS Coordinates & Precision</span><span class="meta-val">${coords} (${accuracy} | ${speed})</span></div>
-                        <div class="meta-item"><span class="meta-label">3D Floor / Elevation</span><span class="meta-val">${floorStr}</span></div>
+                        <div class="meta-item"><span class="meta-label">Nearest Alerted Thana</span><span class="meta-val">${nearestThana}</span></div>
+                        <div class="meta-item"><span class="meta-label">Resident Alerted Thana</span><span class="meta-val">${residentThana}</span></div>
                         <div class="meta-item"><span class="meta-label">Vehicular Impact / Crash Status</span><span class="meta-val">${crashStr}</span></div>
-                        <div class="meta-item"><span class="meta-label">Dispatched Fleet Unit</span><span class="meta-val">${unit} (Lead: ${leadOfficer})</span></div>
                         <div class="meta-item"><span class="meta-label">Terminal Status & Battery</span><span class="meta-val">${battery} | WebRTC Encrypted Stream</span></div>
                     </div>
 
-                    <div class="section-title">1. Live Ambient Audio Intelligence & Threat NLP Log</div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; font-family: monospace; font-size: 11px; margin-bottom: 14px;">
-                        ${transcriptHtml}
-                    </div>
-
-                    <div class="section-title">2. Visual Forensic Camera Snapshots (Chain of Custody Captured)</div>
+                    <div class="section-title">Visual Forensic Camera Snapshots (Chain of Custody Captured)</div>
                     <div class="evidence-grid">
                         <div class="evidence-box">
-                            ${frontImg ? `<img src="${frontImg}" alt="Front Camera Snapshot" />` : `<div style="padding: 40px; color: #94a3b8;">Front camera snapshot recorded</div>`}
+                            ${frontImg ? `<img src="${frontImg}" alt="Front Camera Snapshot" />` : `<div style="padding: 40px; color: #475569;">Front camera snapshot recorded</div>`}
                             <div class="evidence-cap">EXHIBIT A: Front Camera Feed at Time of Trigger</div>
                         </div>
                         <div class="evidence-box">
-                            ${rearImg ? `<img src="${rearImg}" alt="Rear Camera Snapshot" />` : `<div style="padding: 40px; color: #94a3b8;">Rear camera snapshot recorded</div>`}
+                            ${rearImg ? `<img src="${rearImg}" alt="Rear Camera Snapshot" />` : `<div style="padding: 40px; color: #475569;">Rear camera snapshot recorded</div>`}
                             <div class="evidence-cap">EXHIBIT B: Rear Camera Scene Perspective</div>
                         </div>
                     </div>
 
-                    <div class="section-title">3. Digital Evidence Integrity & Cryptographic Hash</div>
+                    <div class="section-title">Digital Evidence Integrity & Cryptographic Hash</div>
                     <div class="hash-box">
                         SHA-256 DIGITAL CHAIN-OF-CUSTODY CHECKSUM:<br/>
                         ${hashVal}
@@ -2561,13 +2901,10 @@
 
                     <div class="signatures">
                         <div class="sig-block">
-                            <div class="sig-line">112 Dispatch Operator</div>
+                            <div class="sig-line">Thana Duty Officer</div>
                         </div>
                         <div class="sig-block">
-                            <div class="sig-line">Responding Field Officer (${leadOfficer})</div>
-                        </div>
-                        <div class="sig-block">
-                            <div class="sig-line">Duty Magistrate / Station Officer</div>
+                            <div class="sig-line">Station House Officer (SHO)</div>
                         </div>
                     </div>
                 </body>
@@ -2583,7 +2920,7 @@
         }
 
         // Update GPS on Leaflet Map with Google Maps Styling, Direction Heading & Live Route Trail
-        function updateTargetGps(targetId, gps, floorTelemetry, crashTelemetry) {
+        function updateTargetGps(targetId, gps, crashTelemetry) {
             const session = targets.get(targetId);
             if (!session || !gps) return;
             session.gps = gps;
@@ -2594,19 +2931,6 @@
             if (coordsEl) coordsEl.innerText = `${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}`;
             if (accEl) accEl.innerText = `±${gps.accuracy}m | ${gps.speed ? Math.round(gps.speed * 3.6) : 0} km/h`;
 
-            // Update 3D Floor Telemetry
-            if (floorTelemetry || (gps && gps.floor_telemetry)) {
-                const ft = floorTelemetry || gps.floor_telemetry;
-                session.floorTelemetry = ft;
-                const floorEl = document.getElementById(`floor-${targetId}`);
-                if (floorEl) floorEl.innerText = ft.floorLabel || `${ft.floor}th Floor`;
-            }
-
-            // Calibrate against ground surface DEM if not yet cached
-            if (!session.groundElevationMsl) {
-                fetchGroundElevationForCad(targetId, gps.lat, gps.lng);
-            }
-
             // Update Crash Telemetry
             if (crashTelemetry && crashTelemetry.crash_detected) {
                 session.crashTelemetry = crashTelemetry;
@@ -2615,7 +2939,7 @@
                     crashEl.innerHTML = `<b style="color: #ef4444;">💥 IMPACT: ${crashTelemetry.g_force}G (${crashTelemetry.speed_kmh} km/h)</b>`;
                 }
                 session.badgeEl.className = 'target-status-badge sos';
-                session.badgeEl.innerText = '💥 112 CRASH SOS (HIGH IMPACT)';
+                session.badgeEl.innerText = '💥 KAIMUR CRASH SOS (HIGH IMPACT)';
             }
 
             // Trigger street address reverse geocoding
@@ -2689,14 +3013,14 @@
         }
 
         // Mark Target as Emergency SOS Active (Unlocks video, audio & GPS!)
-        function markTargetSosActive(targetId, gps, battery, floorTelemetry, crashTelemetry) {
+        function markTargetSosActive(targetId, gps, battery, crashTelemetry) {
             const session = ensureTargetSession(targetId);
             const wasAlreadySos = session.isSos;
             session.isSos = true;
 
             session.cardEl.classList.add('sos-active');
             session.badgeEl.className = 'target-status-badge sos';
-            session.badgeEl.innerText = crashTelemetry && crashTelemetry.crash_detected ? '💥 112 CRASH SOS (IMPACT)' : '🚨 112 SOS TRIGGERED (LIVE)';
+            session.badgeEl.innerText = crashTelemetry && crashTelemetry.crash_detected ? '💥 KAIMUR CRASH SOS (IMPACT)' : '🚨 KAIMUR SOS TRIGGERED (LIVE)';
 
             const headerStatusEl = document.getElementById(`header-status-${targetId}`);
             if (headerStatusEl) headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `<b style="color: #ef4444;">💥 VEHICULAR CRASH SOS ACTIVE</b>` : `<b style="color: #ef4444;">EMERGENCY SOS ACTIVE</b>`;
@@ -2712,22 +3036,19 @@
             if (rearLock) rearLock.style.display = 'none';
             if (mapLock) mapLock.style.display = 'none';
 
-            // Enable 112 Dispatch Button
-            const dispatchBtn = document.getElementById(`btn-dispatch-${targetId}`);
-            if (dispatchBtn) dispatchBtn.classList.remove('disabled');
-
-            const pcrStatusEl = document.getElementById(`pcr-status-${targetId}`);
-            if (pcrStatusEl) {
-                pcrStatusEl.innerText = `Emergency (Ready for Dispatch)`;
-                pcrStatusEl.style.color = '#ef4444';
-            }
-
             if (battery) {
                 const bEl = document.getElementById(`battery-${targetId}`);
                 if (bEl) bEl.innerText = `${battery.level}% ${battery.charging ? '⚡' : ''}`;
             }
 
-            if (gps) updateTargetGps(targetId, gps, floorTelemetry, crashTelemetry);
+            if (gps) updateTargetGps(targetId, gps, crashTelemetry);
+
+            // Request live WebRTC camera/audio stream immediately when SOS activates or Thana connects
+            if (ws && ws.readyState === WebSocket.OPEN &&
+                (!session.pc || session.pc.connectionState === 'closed' || session.pc.connectionState === 'failed' || !session.activeStream)) {
+                if (session.loaderEl) session.loaderEl.style.display = 'flex';
+                ws.send(JSON.stringify({ targetId, type: "request_offer" }));
+            }
 
             // Play siren ONLY ON INITIAL TRIGGER (prevent continuous irritating repeating beeps)
             if (!wasAlreadySos) {
@@ -2736,51 +3057,9 @@
             updateCounts();
         }
 
-        // Mark Target SOS as Cancelled / Ended by Citizen
+        // Mark Target SOS as Cancelled / Ended by Citizen (remove from active SOS view)
         function markTargetSosCancelled(targetId) {
-            const session = ensureTargetSession(targetId);
-            session.isSos = false;
-
-            session.cardEl.classList.remove('sos-active');
-            session.badgeEl.className = 'target-status-badge standby';
-            session.badgeEl.innerText = 'ARMED (PRIVACY SECURED)';
-            
-            const headerStatusEl = document.getElementById(`header-status-${targetId}`);
-            if (headerStatusEl) headerStatusEl.innerHTML = `<span>STANDBY (ARMED)</span>`;
-
-            const dotEl = document.getElementById(`dot-status-${targetId}`);
-            if (dotEl) dotEl.className = 'dot ready';
-
-            // Restore Privacy Lock Overlays
-            const frontLock = document.getElementById(`lock-overlay-front-${targetId}`);
-            const rearLock = document.getElementById(`lock-overlay-rear-${targetId}`);
-            const mapLock = document.getElementById(`map-lock-${targetId}`);
-            if (frontLock) frontLock.style.display = 'flex';
-            if (rearLock) rearLock.style.display = 'flex';
-            if (mapLock) mapLock.style.display = 'flex';
-
-            const dispatchBtn = document.getElementById(`btn-dispatch-${targetId}`);
-            if (dispatchBtn) dispatchBtn.classList.add('disabled');
-
-            const pcrStatusEl = document.getElementById(`pcr-status-${targetId}`);
-            if (pcrStatusEl) {
-                pcrStatusEl.innerText = 'Standby (Resolved)';
-                pcrStatusEl.style.color = '#10b981';
-            }
-
-            if (session.pc) {
-                try { session.pc.close(); } catch(e){}
-                session.pc = null;
-            }
-
-            // If no other SOS is active, silence alarm banner
-            let hasActiveSos = false;
-            targets.forEach(s => { if (s.isSos) hasActiveSos = true; });
-            if (!hasActiveSos) {
-                silenceCurrentAlarm();
-            }
-
-            updateCounts();
+            removeTargetSession(targetId);
         }
 
         // WebRTC Camera Controls
@@ -2850,7 +3129,7 @@
                 if (paneRear) paneRear.style.border = "2px solid #10b981";
                 if (dotFront) { dotFront.style.background = "#94a3b8"; dotFront.style.boxShadow = "none"; }
                 if (dotRear) { dotRear.style.background = "#10b981"; dotRear.style.boxShadow = "0 0 8px #10b981"; }
-                if (labelFront) labelFront.innerHTML = 'FRONT LENS <span style="color: #94a3b8;">(SNAPSHOT)</span>';
+                if (labelFront) labelFront.innerHTML = 'FRONT LENS <span style="color: #475569; font-weight: 700;">(SNAPSHOT)</span>';
                 if (labelRear) labelRear.innerHTML = 'REAR LENS <b style="color: #10b981;">(LIVE)</b>';
 
                 if (session.canvasFront) session.canvasFront.style.display = 'block';
@@ -2872,7 +3151,7 @@
                 if (dotFront) { dotFront.style.background = "#00f2fe"; dotFront.style.boxShadow = "0 0 8px #00f2fe"; }
                 if (dotRear) { dotRear.style.background = "#94a3b8"; dotRear.style.boxShadow = "none"; }
                 if (labelFront) labelFront.innerHTML = 'FRONT LENS <b style="color: #00f2fe;">(LIVE)</b>';
-                if (labelRear) labelRear.innerHTML = 'REAR LENS <span style="color: #94a3b8;">(SNAPSHOT)</span>';
+                if (labelRear) labelRear.innerHTML = 'REAR LENS <span style="color: #475569; font-weight: 700;">(SNAPSHOT)</span>';
 
                 if (session.canvasRear) session.canvasRear.style.display = 'block';
                 if (session.videoRear) session.videoRear.style.display = 'none';
@@ -2893,6 +3172,10 @@
 
         // WebSocket Connection with Multi-Endpoint Auto-Failover
         function connectWebSocket() {
+            if (!checkPoliceOfficerAuth()) {
+                console.warn("[CAD] Police authentication required before connecting controller socket.");
+                return;
+            }
             const serverDot = document.getElementById('serverDot');
             const serverStatusText = document.getElementById('serverStatusText');
             const serverHostBadge = document.getElementById('serverHostBadge');
@@ -2965,64 +3248,52 @@
                     if (msg.type === "active_targets") {
                         if (msg.targets_data && msg.targets_data.length > 0) {
                             msg.targets_data.forEach(meta => {
-                                const session = ensureTargetSession(meta.targetId, meta);
-                                if (meta.floor_telemetry) {
-                                    session.floorTelemetry = meta.floor_telemetry;
-                                    const floorEl = document.getElementById(`floor-${meta.targetId}`);
-                                    if (floorEl) floorEl.innerText = meta.floor_telemetry.floorLabel || `${meta.floor_telemetry.floor}th Floor`;
-                                }
-                                if (meta.sos_active) {
-                                    markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.floor_telemetry, meta.crash_telemetry);
-                                }
-                            });
-                        } else if (msg.targets) {
-                            msg.targets.forEach(targetId => {
-                                ensureTargetSession(targetId);
+                                if (!meta.sos_active) return;
+                                ensureTargetSession(meta.targetId, meta);
+                                if (meta.dual_dispatch) updateTargetDualRouting(meta.targetId, meta.dual_dispatch);
+                                if (meta.citizen_profile) updateTargetCitizenProfile(meta.targetId, meta.citizen_profile);
+                                markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.crash_telemetry);
                             });
                         }
+                        updateCounts();
                     } else if (msg.type === "target_joined" || msg.type === "target_standby") {
                         const meta = msg.meta || msg;
-                        const session = ensureTargetSession(msg.targetId, meta);
-                        const ft = meta.floor_telemetry || msg.floor_telemetry;
-                        if (ft) {
-                            session.floorTelemetry = ft;
-                            const floorEl = document.getElementById(`floor-${msg.targetId}`);
-                            if (floorEl) floorEl.innerText = ft.floorLabel || `${ft.floor}th Floor`;
+                        if (!meta.sos_active && !msg.is_sos) return;
+                        ensureTargetSession(msg.targetId, meta);
+                        if (meta.dual_dispatch) updateTargetDualRouting(msg.targetId, meta.dual_dispatch);
+                        if (meta.citizen_profile) updateTargetCitizenProfile(msg.targetId, meta.citizen_profile);
+                        if (meta.sos_active || msg.is_sos) {
+                            markTargetSosActive(msg.targetId, meta.gps, meta.battery, meta.crash_telemetry);
                         }
+                        updateCounts();
                     } else if (msg.type === "target_left") {
                         removeTargetSession(msg.targetId);
-                    } else if (msg.type === "sos_alert") {
-                        markTargetSosActive(msg.targetId, msg.gps, msg.battery, msg.floor_telemetry, msg.crash_telemetry);
-                    } else if (msg.type === "sos_cancelled") {
+                    } else if (msg.type === "sos_alert" || msg.type === "sos_trigger" || msg.type === "sos_activated" || msg.type === "emergency") {
+                        if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
+                        if (msg.citizen_profile) updateTargetCitizenProfile(msg.targetId, msg.citizen_profile);
+                        markTargetSosActive(msg.targetId, msg.gps, msg.battery, msg.crash_telemetry);
+                    } else if (msg.type === "sos_cancelled" || msg.type === "sos_stop" || msg.type === "stop_sos") {
                         markTargetSosCancelled(msg.targetId);
                     } else if (msg.type === "gps_update" && msg.targetId) {
+                        if (!targets.has(msg.targetId) && !msg.is_sos) return;
                         const session = ensureTargetSession(msg.targetId);
+                        if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
+                        if (msg.citizen_profile) updateTargetCitizenProfile(msg.targetId, msg.citizen_profile);
                         if (msg.is_sos && !session.isSos) {
-                            markTargetSosActive(msg.targetId, msg.gps, null, msg.floor_telemetry, msg.crash_telemetry);
+                            markTargetSosActive(msg.targetId, msg.gps, null, msg.crash_telemetry);
                         } else if (msg.gps) {
-                            updateTargetGps(msg.targetId, msg.gps, msg.floor_telemetry, msg.crash_telemetry);
+                            updateTargetGps(msg.targetId, msg.gps, msg.crash_telemetry);
                         }
-                    } else if (msg.type === "floor_update" && msg.targetId) {
-                        const session = ensureTargetSession(msg.targetId);
-                        if (msg.floor_telemetry) {
-                            session.floorTelemetry = msg.floor_telemetry;
-                            const floorEl = document.getElementById(`floor-${msg.targetId}`);
-                            if (floorEl) floorEl.innerText = msg.floor_telemetry.floorLabel || `${msg.floor_telemetry.floor}th Floor`;
-                            if (active3DTargetId === msg.targetId) {
-                                renderBuildingFloors(msg.targetId, msg.floor_telemetry.floor || 6);
-                                const subTitle = document.getElementById('modal3DSubtitle');
-                                if (subTitle && session.gps) {
-                                    subTitle.innerHTML = `INCIDENT TARGET: <b>${msg.targetId}</b> &bull; GPS: ${session.gps.lat.toFixed(5)}, ${session.gps.lng.toFixed(5)} &bull; <span style="color:#00f2fe; font-weight:800;">${msg.floor_telemetry.floorLabel}</span>`;
-                                }
-                            }
-                        }
-                    } else if (msg.type === "speech_transcript" && msg.targetId) {
-                        renderIncomingTranscript(msg.targetId, msg.text, msg.timestamp);
                     } else if (msg.type === "camera_info" && msg.targetId) {
                         updateCameraUI(msg.targetId, msg.camera, msg.label, msg.error);
+                    } else if (msg.type === "native_camera_frame" && msg.targetId && msg.image) {
+                        renderNativeCameraFrame(msg.targetId, msg.image, msg.camera || 'user');
+                    } else if (msg.type === "audio_stream" && msg.targetId && msg.data) {
+                        playNativePcmAudio(msg.targetId, msg.data, msg.rate || 16000);
                     } else if (msg.type === "offer" && msg.targetId) {
                         const session = ensureTargetSession(msg.targetId);
-                        if (!session.isSos) markTargetSosActive(msg.targetId, msg.gps, null, msg.floor_telemetry, msg.crash_telemetry);
+                        if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
+                        if (!session.isSos) markTargetSosActive(msg.targetId, msg.gps, null, msg.crash_telemetry);
                         await handleTargetOffer(msg.targetId, msg.data);
                     } else if (msg.type === "ice" && msg.targetId) {
                         const session = ensureTargetSession(msg.targetId);
@@ -3045,11 +3316,26 @@
                 if (serverStatusText) serverStatusText.innerText = "SWITCHING...";
             };
 
-            ws.onclose = () => {
+            ws.onclose = (event) => {
                 if (wsConnectionTimeout) clearTimeout(wsConnectionTimeout);
                 if (pingInterval) clearInterval(pingInterval);
                 if (serverDot) serverDot.classList.add('offline');
                 if (serverStatusText) serverStatusText.innerText = "RECONNECTING...";
+
+                if (event && event.code === 4003) {
+                    console.warn("[CAD] 4003 Forbidden: Police Token Rejected by SP Gate.");
+                    localStorage.removeItem('police_officer_token');
+                    localStorage.removeItem('police_officer_info');
+                    const errEl = document.getElementById('gateAuthError');
+                    if (errEl) {
+                        errEl.innerText = "Access Denied (4003 Forbidden): Invalid officer passkey or session expired.";
+                        errEl.style.display = 'block';
+                    }
+                    const gateModal = document.getElementById('policeGateModal');
+                    if (gateModal) gateModal.style.display = 'flex';
+                    return;
+                }
+
                 if (!openedSuccessfully) {
                     currentWsIndex++; // Try next backend endpoint candidate
                 }
@@ -3089,9 +3375,13 @@
                 }
 
                 if (session.activeCamera === 'user' && session.videoFront) {
+                    session.videoFront.style.display = 'block';
+                    if (session.canvasFront) session.canvasFront.style.display = 'none';
                     session.videoFront.srcObject = stream;
                     session.videoFront.play().catch(() => {});
                 } else if (session.activeCamera === 'environment' && session.videoRear) {
+                    session.videoRear.style.display = 'block';
+                    if (session.canvasRear) session.canvasRear.style.display = 'none';
                     session.videoRear.srcObject = stream;
                     session.videoRear.play().catch(() => {});
                 }
@@ -3148,6 +3438,11 @@
                 session.cardEl.remove();
             }
             targets.delete(targetId);
+            let hasActiveSos = false;
+            targets.forEach(s => { if (s.isSos) hasActiveSos = true; });
+            if (!hasActiveSos) {
+                silenceCurrentAlarm();
+            }
             updateCounts();
         }
 
@@ -3210,15 +3505,97 @@
         function fullscreenVideo(targetId) {
             const session = targets.get(targetId);
             if (!session) return;
-            const activeVideo = session.activeCamera === 'environment' ? session.videoRear : session.videoFront;
-            if (activeVideo) {
-                if (activeVideo.requestFullscreen) activeVideo.requestFullscreen();
-                else if (activeVideo.webkitRequestFullscreen) activeVideo.webkitRequestFullscreen();
-            }
+            const camType = session.activeCamera === 'environment' ? 'rear' : 'front';
+            openSectionFullscreen(targetId, camType);
         }
 
-        // Start connection
-        connectWebSocket();
+        // Fallback Live Frame Renderer (when phone screen is locked or WebRTC is throttled by mobile OS)
+        function renderNativeCameraFrame(targetId, imageDataUrl, cameraMode) {
+            const session = ensureTargetSession(targetId);
+            if (!session) return;
+
+            const isRear = cameraMode === 'environment';
+            const canvas = isRear ? session.canvasRear : session.canvasFront;
+            const video = isRear ? session.videoRear : session.videoFront;
+            if (!canvas) return;
+
+            const img = new Image();
+            img.onload = () => {
+                canvas.width = img.width || 640;
+                canvas.height = img.height || 480;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                // Display canvas when WebRTC video has no live playing frames
+                const webrtcPlaying = video && video.srcObject && !video.paused && video.readyState >= 2 && video.videoWidth > 0;
+                if (!webrtcPlaying) {
+                    if (video) video.style.display = 'none';
+                    canvas.style.display = 'block';
+                    if (session.loaderEl) session.loaderEl.style.display = 'none';
+                }
+            };
+            img.src = imageDataUrl.startsWith('data:') ? imageDataUrl : ('data:image/jpeg;base64,' + imageDataUrl);
+        }
+
+        // Fallback Native Background PCM Audio Player
+        let nativeAudioCtx = null;
+        let nativeNextPlayTime = 0;
+        function playNativePcmAudio(targetId, base64Pcm, sampleRate) {
+            const session = targets.get(targetId);
+            if (!session) return;
+            // Respect officer mute toggle (default muted until officer unmutes audio)
+            const isMuted = session.videoFront ? session.videoFront.muted : true;
+            if (isMuted) return;
+
+            try {
+                if (!nativeAudioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    nativeAudioCtx = new Ctx();
+                }
+                if (nativeAudioCtx.state === 'suspended') {
+                    nativeAudioCtx.resume().catch(() => {});
+                }
+                const binary = atob(base64Pcm);
+                const len = binary.length;
+                const samplesCount = Math.floor(len / 2);
+                if (samplesCount <= 0) return;
+
+                const floatSamples = new Float32Array(samplesCount);
+                for (let i = 0; i < samplesCount; i++) {
+                    const lo = binary.charCodeAt(i * 2);
+                    const hi = binary.charCodeAt(i * 2 + 1);
+                    let val = (hi << 8) | lo;
+                    if (val >= 0x8000) val -= 0x10000;
+                    floatSamples[i] = val / 32768.0;
+                }
+
+                const buffer = nativeAudioCtx.createBuffer(1, samplesCount, sampleRate || 16000);
+                buffer.getChannelData(0).set(floatSamples);
+
+                const src = nativeAudioCtx.createBufferSource();
+                src.buffer = buffer;
+                src.connect(nativeAudioCtx.destination);
+
+                const now = nativeAudioCtx.currentTime;
+                if (nativeNextPlayTime < now) nativeNextPlayTime = now;
+                src.start(nativeNextPlayTime);
+                nativeNextPlayTime += buffer.duration;
+            } catch (e) {}
+        }
+
+        // Purge any stale legacy PWA Service Worker cache on load
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+        }
+        if (window.caches) {
+            caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
+        }
+
+        // Initialize District Pilot Police Dashboard
+        loadGatePoliceStations();
+        if (checkPoliceOfficerAuth()) {
+            connectWebSocket();
+        }
     </script>
 </body>
 

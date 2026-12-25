@@ -1,5 +1,7 @@
 package com.sos112.system;
 
+import android.Manifest;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -7,28 +9,48 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.graphics.ImageFormat;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
+import android.media.Image;
+import android.media.ImageReader;
 import android.media.MediaRecorder;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
+import android.telephony.SmsManager;
 import android.util.Base64;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONObject;
 
+import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -43,44 +65,69 @@ import okhttp3.WebSocketListener;
 public class SosForegroundService extends Service implements LocationListener {
 
     private static final String TAG = "SosForegroundService";
-    private static final String CHANNEL_ID = "sos_persistent_channel";
+    private static final String CHANNEL_ID = "sajag_sos_persistent_channel";
+    private static final String PREFS_SOS = "SajagSosServicePrefs";
     private static final int NOTIFICATION_ID = 112001;
 
     public static final String ACTION_START = "ACTION_START_SOS";
     public static final String ACTION_STOP = "ACTION_STOP_SOS";
+    public static final String ACTION_CAMERA_FALLBACK_ON = "ACTION_CAMERA_FALLBACK_ON";
+    public static final String ACTION_CAMERA_FALLBACK_OFF = "ACTION_CAMERA_FALLBACK_OFF";
     public static final String EXTRA_SERVER_URL = "EXTRA_SERVER_URL";
     public static final String EXTRA_TARGET_ID = "EXTRA_TARGET_ID";
+    public static final String EXTRA_CITIZEN_PROFILE = "EXTRA_CITIZEN_PROFILE";
 
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
     private LocationManager locationManager;
     private OkHttpClient httpClient;
     private WebSocket webSocket;
     private String serverWsUrl = "wss://hangon-k31m.onrender.com/ws/target/";
-    private String targetId = "T-APP-" + System.currentTimeMillis();
+    private String targetId = "SOS-APP-" + System.currentTimeMillis();
+    private String citizenProfileJson = "";
 
     private boolean isSosActive = false;
     private boolean isRecordingAudio = false;
+    private boolean isCameraFallbackActive = false;
+    private Runnable pendingCameraOpenRunnable;
     private Thread audioThread;
     private Handler reconnectHandler;
+    private Location lastKnownLocation = null;
+    private long lastSmsSentTimestamp = 0;
+    private static final long SMS_COOLDOWN_MS = 60000;
+
+    // Background Camera2 Fallback fields (used when screen locks or WebView camera is throttled by OEM)
+    private HandlerThread cameraBgThread;
+    private Handler cameraBgHandler;
+    private CameraDevice cameraDevice;
+    private CameraCaptureSession captureSession;
+    private ImageReader imageReader;
+    private long lastFrameSentMs = 0;
+    private static final long FRAME_INTERVAL_MS = 1200;
 
     @Override
     public void onCreate() {
         super.onCreate();
         reconnectHandler = new Handler(Looper.getMainLooper());
-        acquireWakeLock();
+        acquireWakeAndWifiLocks();
         createNotificationChannel();
         initLocationManager();
     }
 
-    private void acquireWakeLock() {
+    private void acquireWakeAndWifiLocks() {
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null) {
-                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SosSystem:KeepAliveLock");
-                wakeLock.acquire(24 * 60 * 60 * 1000L); // 24 hours
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KaimurPoliceSos:KeepAliveLock");
+                wakeLock.acquire(24 * 60 * 60 * 1000L);
+            }
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KaimurPoliceSos:WifiLock");
+                wifiLock.acquire();
             }
         } catch (Exception e) {
-            Log.e(TAG, "Error acquiring wake lock", e);
+            Log.e(TAG, "Error acquiring wake/wifi lock", e);
         }
     }
 
@@ -88,10 +135,10 @@ public class SosForegroundService extends Service implements LocationListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "112 SOS Active Emergency System",
+                    getString(R.string.sos_service_channel),
                     NotificationManager.IMPORTANCE_HIGH
             );
-            channel.setDescription("Continuous Emergency GPS & Audio Streaming (Persistence Active)");
+            channel.setDescription(getString(R.string.sos_service_desc));
             channel.enableVibration(true);
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) {
@@ -109,8 +156,8 @@ public class SosForegroundService extends Service implements LocationListener {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("🚨 112 SOS EMERGENCY BROADCAST ACTIVE")
-                .setContentText("Continuous Live GPS & Audio Streaming active in background")
+                .setContentTitle("🚨 SAJAG EMERGENCY SOS ACTIVE")
+                .setContentText("Live GPS, Camera & Audio Streaming with Your Consent")
                 .setSmallIcon(android.R.drawable.stat_notify_more)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -119,15 +166,94 @@ public class SosForegroundService extends Service implements LocationListener {
                 .build();
     }
 
+    private void startForegroundWithRuntimeTypes(Notification notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            int fgTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
+            boolean hasFineLoc = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean hasCoarseLoc = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean hasCam = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+
+            if (hasFineLoc || hasCoarseLoc) {
+                fgTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+            }
+            if (hasMic) {
+                fgTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            }
+            if (hasCam && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fgTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+            }
+
+            try {
+                startForeground(NOTIFICATION_ID, notification, fgTypes);
+            } catch (Exception fgsEx) {
+                Log.w(TAG, "Fallback startForeground with dataSync/location: " + fgsEx.getMessage());
+                try {
+                    startForeground(NOTIFICATION_ID, notification);
+                } catch (Exception fallbackEx) {
+                    Log.e(TAG, "Critical startForeground fallback failed", fallbackEx);
+                }
+            }
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private void persistSosState(boolean active) {
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS_SOS, MODE_PRIVATE);
+            prefs.edit()
+                    .putBoolean("is_sos_active", active)
+                    .putString("server_ws_url", serverWsUrl)
+                    .putString("target_id", targetId)
+                    .putString("citizen_profile_json", citizenProfileJson)
+                    .apply();
+        } catch (Exception e) {
+            Log.w(TAG, "Could not persist SOS state: " + e.getMessage());
+        }
+    }
+
+    private boolean restoreSosStateIfActive() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS_SOS, MODE_PRIVATE);
+            boolean wasActive = prefs.getBoolean("is_sos_active", false);
+            if (!wasActive) return false;
+            String savedUrl = prefs.getString("server_ws_url", "");
+            String savedTarget = prefs.getString("target_id", "");
+            String savedProfile = prefs.getString("citizen_profile_json", "");
+            if (!savedUrl.isEmpty()) serverWsUrl = savedUrl;
+            if (!savedTarget.isEmpty()) targetId = savedTarget;
+            if (!savedProfile.isEmpty()) citizenProfileJson = savedProfile;
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null) {
+        if (intent == null) {
+            // OS restarted START_STICKY service after process termination
+            if (!restoreSosStateIfActive()) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+        } else {
             String action = intent.getAction();
             if (ACTION_STOP.equals(action)) {
+                persistSosState(false);
                 stopSosBroadcasting();
                 stopForeground(true);
                 stopSelf();
                 return START_NOT_STICKY;
+            } else if (ACTION_CAMERA_FALLBACK_ON.equals(action)) {
+                if (isSosActive) {
+                    startNativeCameraCapture();
+                }
+                return START_STICKY;
+            } else if (ACTION_CAMERA_FALLBACK_OFF.equals(action)) {
+                stopNativeCameraCapture();
+                return START_STICKY;
             }
 
             if (intent.hasExtra(EXTRA_SERVER_URL)) {
@@ -140,37 +266,62 @@ public class SosForegroundService extends Service implements LocationListener {
                 }
             }
             if (intent.hasExtra(EXTRA_TARGET_ID)) {
-                targetId = intent.getStringExtra(EXTRA_TARGET_ID);
+                String extraTarget = intent.getStringExtra(EXTRA_TARGET_ID);
+                if (extraTarget != null && !extraTarget.isEmpty()) {
+                    targetId = extraTarget;
+                }
+            }
+            if (intent.hasExtra(EXTRA_CITIZEN_PROFILE)) {
+                String extraProfile = intent.getStringExtra(EXTRA_CITIZEN_PROFILE);
+                if (extraProfile != null && !extraProfile.isEmpty()) {
+                    citizenProfileJson = extraProfile;
+                }
             }
         }
 
         try {
             Notification notification = buildNotification();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                try {
-                    startForeground(NOTIFICATION_ID, notification,
-                            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-                } catch (Exception fgsEx) {
-                    Log.w(TAG, "Fallback startForeground without strict types: " + fgsEx.getMessage());
-                    try {
-                        startForeground(NOTIFICATION_ID, notification);
-                    } catch (Exception fallbackEx) {
-                        Log.e(TAG, "Critical startForeground fallback failed", fallbackEx);
-                    }
-                }
-            } else {
-                startForeground(NOTIFICATION_ID, notification);
-            }
+            startForegroundWithRuntimeTypes(notification);
         } catch (Exception e) {
             Log.e(TAG, "Notification startForeground failed: " + e.getMessage());
         }
 
+        persistSosState(true);
         try {
             startSosBroadcasting();
         } catch (Exception e) {
             Log.e(TAG, "Error in startSosBroadcasting", e);
         }
         return START_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        if (!isSosActive) return;
+
+        // If user or OS swipes task away from Recents during active SOS, keep Camera2 + service alive
+        startNativeCameraCapture();
+        try {
+            Intent restartIntent = new Intent(getApplicationContext(), SosForegroundService.class);
+            restartIntent.setAction(ACTION_START);
+            restartIntent.putExtra(EXTRA_SERVER_URL, serverWsUrl);
+            restartIntent.putExtra(EXTRA_TARGET_ID, targetId);
+            if (!citizenProfileJson.isEmpty()) {
+                restartIntent.putExtra(EXTRA_CITIZEN_PROFILE, citizenProfileJson);
+            }
+            int piFlags = PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent restartPi = PendingIntent.getService(getApplicationContext(), 11299, restartIntent, piFlags);
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am != null) {
+                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 1000L, restartPi);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "onTaskRemoved restart scheduling failed: " + e.getMessage());
+        }
     }
 
     private void startSosBroadcasting() {
@@ -184,6 +335,7 @@ public class SosForegroundService extends Service implements LocationListener {
 
     private void stopSosBroadcasting() {
         isSosActive = false;
+        stopNativeCameraCapture();
         stopLocationTracking();
         stopAudioStreaming();
         if (webSocket != null) {
@@ -217,13 +369,19 @@ public class SosForegroundService extends Service implements LocationListener {
                 @Override
                 public void onOpen(WebSocket ws, Response response) {
                     Log.d(TAG, "Native SOS WebSocket Connected to " + serverWsUrl);
-                    // Send initial handshake / SOS alert signal recognized by server
                     try {
                         JSONObject sosMsg = new JSONObject();
                         sosMsg.put("type", "sos_alert");
                         sosMsg.put("is_sos", true);
                         sosMsg.put("targetId", targetId);
                         sosMsg.put("mode", "native_background_persistence");
+                        if (citizenProfileJson != null && !citizenProfileJson.isEmpty()) {
+                            JSONObject profileObj = new JSONObject(citizenProfileJson);
+                            sosMsg.put("citizen_profile", profileObj);
+                            if (profileObj.has("home_police_station")) {
+                                sosMsg.put("home_police_station", profileObj.getString("home_police_station"));
+                            }
+                        }
                         ws.send(sosMsg.toString());
                     } catch (Exception e) {
                         Log.e(TAG, "Handshake error", e);
@@ -237,14 +395,18 @@ public class SosForegroundService extends Service implements LocationListener {
 
                 @Override
                 public void onFailure(WebSocket ws, Throwable t, @Nullable Response response) {
-                    Log.w(TAG, "WebSocket failure, scheduling reconnect in 3s...", t);
+                    Log.w(TAG, "WebSocket failure, triggering autonomous 2G SMS and reconnecting in 3s...", t);
+                    triggerAutomatedFallbackSms();
                     scheduleReconnect();
                 }
 
                 @Override
                 public void onClosed(WebSocket ws, int code, String reason) {
                     Log.d(TAG, "WebSocket closed: " + reason);
-                    if (isSosActive) scheduleReconnect();
+                    if (isSosActive) {
+                        triggerAutomatedFallbackSms();
+                        scheduleReconnect();
+                    }
                 }
             });
         } catch (Exception e) {
@@ -258,6 +420,43 @@ public class SosForegroundService extends Service implements LocationListener {
         reconnectHandler.postDelayed(() -> {
             if (isSosActive) connectWebSocket();
         }, 3000);
+    }
+
+    private void triggerAutomatedFallbackSms() {
+        if (!isSosActive || lastKnownLocation == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastSmsSentTimestamp < SMS_COOLDOWN_MS) return;
+
+        try {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                SmsManager smsManager;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    smsManager = getSystemService(SmsManager.class);
+                } else {
+                    smsManager = SmsManager.getDefault();
+                }
+                if (smsManager == null) {
+                    smsManager = SmsManager.getDefault();
+                }
+
+                String mapsUrl = "https://maps.google.com/?q=" + String.format(Locale.US, "%.5f,%.5f", lastKnownLocation.getLatitude(), lastKnownLocation.getLongitude());
+                String smsBody = "KAIMUR POLICE SOS: Immediate Thana dispatch required! Victim GPS: " + mapsUrl + " (ID: " + targetId + ")";
+                String fallbackPhone = "9431822987";
+
+                ArrayList<String> parts = smsManager.divideMessage(smsBody);
+                if (parts.size() > 1) {
+                    smsManager.sendMultipartTextMessage(fallbackPhone, null, parts, null, null);
+                } else {
+                    smsManager.sendTextMessage(fallbackPhone, null, smsBody, null, null);
+                }
+                lastSmsSentTimestamp = now;
+                Log.i(TAG, "Autonomous background 2G SMS sent to Kaimur Police Helpline with GPS: " + mapsUrl);
+            } else {
+                Log.w(TAG, "Cannot send automated SMS: SEND_SMS permission not granted");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed autonomous background SMS dispatch", e);
+        }
     }
 
     private void initLocationManager() {
@@ -289,6 +488,7 @@ public class SosForegroundService extends Service implements LocationListener {
     @Override
     public void onLocationChanged(Location loc) {
         if (!isSosActive || loc == null) return;
+        lastKnownLocation = loc;
 
         try {
             JSONObject gpsObj = new JSONObject();
@@ -306,7 +506,7 @@ public class SosForegroundService extends Service implements LocationListener {
             JSONObject payload = new JSONObject();
             payload.put("type", "gps_update");
             payload.put("is_sos", true);
-            payload.put("target_id", targetId);
+            payload.put("targetId", targetId);
             payload.put("gps", gpsObj);
 
             if (webSocket != null) {
@@ -322,6 +522,9 @@ public class SosForegroundService extends Service implements LocationListener {
     @Override public void onProviderDisabled(String provider) {}
 
     private void startAudioStreaming() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
         isRecordingAudio = true;
         audioThread = new Thread(() -> {
             int sampleRate = 16000;
@@ -354,7 +557,7 @@ public class SosForegroundService extends Service implements LocationListener {
                         String b64Audio = Base64.encodeToString(audioBuffer, 0, readBytes, Base64.NO_WRAP);
                         JSONObject audioPayload = new JSONObject();
                         audioPayload.put("type", "audio_stream");
-                        audioPayload.put("target_id", targetId);
+                        audioPayload.put("targetId", targetId);
                         audioPayload.put("data", b64Audio);
                         audioPayload.put("rate", sampleRate);
                         webSocket.send(audioPayload.toString());
@@ -384,11 +587,177 @@ public class SosForegroundService extends Service implements LocationListener {
         }
     }
 
+    // Native Camera2 Screen-Off / Background Capture Fallback
+    private void startNativeCameraCapture() {
+        if (isCameraFallbackActive || !isSosActive) return;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        isCameraFallbackActive = true;
+
+        try {
+            cameraBgThread = new HandlerThread("SosCameraBgThread");
+            cameraBgThread.start();
+            cameraBgHandler = new Handler(cameraBgThread.getLooper());
+
+            CameraManager manager = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+            if (manager == null) {
+                isCameraFallbackActive = false;
+                return;
+            }
+
+            String selectedCameraId = null;
+            for (String cid : manager.getCameraIdList()) {
+                CameraCharacteristics chars = manager.getCameraCharacteristics(cid);
+                Integer facing = chars.get(CameraCharacteristics.LENS_FACING);
+                if (facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT) {
+                    selectedCameraId = cid;
+                    break;
+                }
+                if (selectedCameraId == null) selectedCameraId = cid;
+            }
+
+            if (selectedCameraId == null) {
+                isCameraFallbackActive = false;
+                return;
+            }
+            final String cameraIdToOpen = selectedCameraId;
+
+            imageReader = ImageReader.newInstance(480, 360, ImageFormat.JPEG, 2);
+            imageReader.setOnImageAvailableListener(reader -> {
+                Image image = null;
+                try {
+                    image = reader.acquireLatestImage();
+                    if (image == null || !isCameraFallbackActive || webSocket == null) return;
+                    long now = System.currentTimeMillis();
+                    if (now - lastFrameSentMs < FRAME_INTERVAL_MS) return;
+                    lastFrameSentMs = now;
+
+                    ByteBuffer buffer = image.getPlanes()[0].getBuffer();
+                    byte[] bytes = new byte[buffer.remaining()];
+                    buffer.get(bytes);
+
+                    String b64Img = Base64.encodeToString(bytes, Base64.NO_WRAP);
+                    JSONObject frameMsg = new JSONObject();
+                    frameMsg.put("type", "native_camera_frame");
+                    frameMsg.put("targetId", targetId);
+                    frameMsg.put("camera", "user");
+                    frameMsg.put("image", "data:image/jpeg;base64," + b64Img);
+                    webSocket.send(frameMsg.toString());
+                } catch (Exception e) {
+                    Log.w(TAG, "Frame encode/send warning: " + e.getMessage());
+                } finally {
+                    if (image != null) image.close();
+                }
+            }, cameraBgHandler);
+
+            // Delay Camera2 open slightly so WebView finishes releasing hardware camera cleanly
+            pendingCameraOpenRunnable = () -> {
+                if (!isCameraFallbackActive || !isSosActive) return;
+                try {
+                    manager.openCamera(cameraIdToOpen, new CameraDevice.StateCallback() {
+                        @Override
+                        public void onOpened(@NonNull CameraDevice camera) {
+                            if (!isCameraFallbackActive) {
+                                camera.close();
+                                return;
+                            }
+                            cameraDevice = camera;
+                            try {
+                                CaptureRequest.Builder reqBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                                reqBuilder.addTarget(imageReader.getSurface());
+                                reqBuilder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+
+                                cameraDevice.createCaptureSession(Collections.singletonList(imageReader.getSurface()),
+                                        new CameraCaptureSession.StateCallback() {
+                                            @Override
+                                            public void onConfigured(@NonNull CameraCaptureSession session) {
+                                                if (cameraDevice == null || !isCameraFallbackActive) return;
+                                                captureSession = session;
+                                                try {
+                                                    captureSession.setRepeatingRequest(reqBuilder.build(), null, cameraBgHandler);
+                                                    Log.i(TAG, "Background Camera2 stream running (Screen Locked / Minimized)");
+                                                } catch (CameraAccessException e) {
+                                                    Log.e(TAG, "Camera2 repeating request error", e);
+                                                }
+                                            }
+
+                                            @Override
+                                            public void onConfigureFailed(@NonNull CameraCaptureSession session) {
+                                                Log.w(TAG, "Camera2 background session config failed");
+                                            }
+                                        }, cameraBgHandler);
+                            } catch (Exception e) {
+                                Log.e(TAG, "Camera2 preview setup failed", e);
+                            }
+                        }
+
+                        @Override
+                        public void onDisconnected(@NonNull CameraDevice camera) {
+                            camera.close();
+                            cameraDevice = null;
+                        }
+
+                        @Override
+                        public void onError(@NonNull CameraDevice camera, int error) {
+                            camera.close();
+                            cameraDevice = null;
+                            isCameraFallbackActive = false;
+                        }
+                    }, cameraBgHandler);
+                } catch (SecurityException se) {
+                    Log.w(TAG, "Background Camera2 permission denied by OS", se);
+                    isCameraFallbackActive = false;
+                } catch (Exception e) {
+                    Log.e(TAG, "Error opening delayed background Camera2", e);
+                    isCameraFallbackActive = false;
+                }
+            };
+            cameraBgHandler.postDelayed(pendingCameraOpenRunnable, 400);
+        } catch (SecurityException se) {
+            Log.w(TAG, "Background Camera2 permission denied by OS", se);
+            isCameraFallbackActive = false;
+        } catch (Exception e) {
+            Log.e(TAG, "Error starting background Camera2", e);
+            isCameraFallbackActive = false;
+        }
+    }
+
+    private void stopNativeCameraCapture() {
+        isCameraFallbackActive = false;
+        try {
+            if (cameraBgHandler != null && pendingCameraOpenRunnable != null) {
+                cameraBgHandler.removeCallbacks(pendingCameraOpenRunnable);
+                pendingCameraOpenRunnable = null;
+            }
+            if (captureSession != null) {
+                captureSession.close();
+                captureSession = null;
+            }
+            if (cameraDevice != null) {
+                cameraDevice.close();
+                cameraDevice = null;
+            }
+            if (imageReader != null) {
+                imageReader.close();
+                imageReader = null;
+            }
+            if (cameraBgThread != null) {
+                cameraBgThread.quitSafely();
+                cameraBgThread = null;
+                cameraBgHandler = null;
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public void onDestroy() {
         stopSosBroadcasting();
         if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
+        }
+        if (wifiLock != null && wifiLock.isHeld()) {
+            wifiLock.release();
         }
         super.onDestroy();
     }

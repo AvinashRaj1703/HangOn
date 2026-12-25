@@ -3,13 +3,17 @@ package com.sos112.system;
 import android.Manifest;
 import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.util.Log;
 import android.util.Rational;
-import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -30,18 +34,24 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
     private static final int PERMISSION_REQ_CODE = 1121;
+    private static final String PREFS_NAME = "SajagSosPrefs";
+    private static final String DEFAULT_SERVER_BASE = "https://hangon-k31m.onrender.com";
 
     private WebView webView;
     private boolean isSosActive = false;
+    private boolean isScreenOff = false;
     private android.content.BroadcastReceiver powerButtonReceiver;
     private int powerClickCount = 0;
     private long firstPowerClickTime = 0;
+    private String lastServerUrl = "wss://hangon-k31m.onrender.com/ws/target";
+    private String lastTargetId = "";
 
     private final String[] REQUIRED_PERMISSIONS = new String[]{
             Manifest.permission.CAMERA,
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.SEND_SMS
     };
 
     @Override
@@ -55,6 +65,11 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
 
+        String savedWs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("server_ws_url", "");
+        if (!savedWs.isEmpty()) {
+            lastServerUrl = savedWs;
+        }
+
         setupWindowStyles();
         setupWebView();
         checkAndRequestPermissions();
@@ -65,49 +80,162 @@ public class MainActivity extends AppCompatActivity {
         android.content.IntentFilter filter = new android.content.IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
 
         powerButtonReceiver = new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(android.content.Context context, Intent intent) {
-                long now = System.currentTimeMillis();
-                if (now - firstPowerClickTime > 3500) {
-                    powerClickCount = 1;
-                    firstPowerClickTime = now;
-                } else {
-                    powerClickCount++;
+                String action = intent != null ? intent.getAction() : "";
+                if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                    isScreenOff = true;
+                    if (isSosActive) {
+                        toggleNativeCameraFallback(true);
+                    }
+                } else if (Intent.ACTION_SCREEN_ON.equals(action) || Intent.ACTION_USER_PRESENT.equals(action)) {
+                    isScreenOff = false;
+                    if (isSosActive && !isInPictureInPictureModeSafely()) {
+                        toggleNativeCameraFallback(false);
+                    }
                 }
 
-                Log.d(TAG, "Power button event registered: count = " + powerClickCount);
+                if (Intent.ACTION_SCREEN_OFF.equals(action) || Intent.ACTION_SCREEN_ON.equals(action)) {
+                    long now = System.currentTimeMillis();
+                    if (now - firstPowerClickTime > 3500) {
+                        powerClickCount = 1;
+                        firstPowerClickTime = now;
+                    } else {
+                        powerClickCount++;
+                    }
 
-                if (powerClickCount >= 5) {
-                    powerClickCount = 0;
-                    Log.w(TAG, "5-Click Power Button Sequence Triggered! Starting SOS...");
-                    triggerSecretPowerSos();
+                    Log.d(TAG, "Power button event registered: count = " + powerClickCount);
+
+                    if (powerClickCount >= 5) {
+                        powerClickCount = 0;
+                        Log.w(TAG, "5-Click Power Button Sequence Triggered! Starting SOS...");
+                        triggerSecretPowerSos();
+                    }
                 }
             }
         };
 
-        registerReceiver(powerButtonReceiver, filter);
+        ContextCompat.registerReceiver(this, powerButtonReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+    }
+
+    private boolean isInPictureInPictureModeSafely() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            return isInPictureInPictureMode();
+        }
+        return false;
+    }
+
+    private void toggleNativeCameraFallback(boolean enable) {
+        try {
+            if (webView != null) {
+                if (enable) {
+                    webView.evaluateJavascript("if (typeof pauseWebCameraForBackground === 'function') { pauseWebCameraForBackground(); }", null);
+                } else {
+                    webView.postDelayed(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript("if (typeof resumeWebCameraFromBackground === 'function') { resumeWebCameraFromBackground(); }", null);
+                        }
+                    }, 350);
+                }
+            }
+            Intent intent = new Intent(MainActivity.this, SosForegroundService.class);
+            intent.setAction(enable ? SosForegroundService.ACTION_CAMERA_FALLBACK_ON : SosForegroundService.ACTION_CAMERA_FALLBACK_OFF);
+            startService(intent);
+        } catch (Exception e) {
+            Log.e(TAG, "Error toggling camera fallback", e);
+        }
     }
 
     private void triggerSecretPowerSos() {
         runOnUiThread(() -> {
             try {
+                isSosActive = true;
                 if (webView != null) {
-                    webView.evaluateJavascript("if (typeof triggerEmergencySos === 'function') { triggerEmergencySos(false); }", null);
+                    webView.evaluateJavascript("if (typeof triggerEmergencySos === 'function') { triggerEmergencySos(); }", null);
                 }
                 Intent serviceIntent = new Intent(MainActivity.this, SosForegroundService.class);
                 serviceIntent.setAction(SosForegroundService.ACTION_START);
+                if (!lastServerUrl.isEmpty()) serviceIntent.putExtra(SosForegroundService.EXTRA_SERVER_URL, lastServerUrl);
+                if (!lastTargetId.isEmpty()) serviceIntent.putExtra(SosForegroundService.EXTRA_TARGET_ID, lastTargetId);
+
+                String savedProfile = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("citizen_profile_json", "");
+                if (!savedProfile.isEmpty()) serviceIntent.putExtra(SosForegroundService.EXTRA_CITIZEN_PROFILE, savedProfile);
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     startForegroundService(serviceIntent);
                 } else {
                     startService(serviceIntent);
                 }
-                Toast.makeText(MainActivity.this, "🚨 112 SOS TRIGGERED VIA 5-CLICK POWER KEY", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "🚨 SAJAG SOS TRIGGERED VIA 5-CLICK POWER KEY", Toast.LENGTH_LONG).show();
             } catch (Exception e) {
                 Log.e(TAG, "Error in triggerSecretPowerSos", e);
             }
         });
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // Automatically enter Picture-in-Picture on Android 8-16 during active SOS so Chromium WebView never pauses camera capture
+        if (isSosActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            try {
+                PictureInPictureParams params = new PictureInPictureParams.Builder()
+                        .setAspectRatio(new Rational(9, 16))
+                        .build();
+                enterPictureInPictureMode(params);
+            } catch (Exception e) {
+                Log.w(TAG, "Could not enter PiP automatically: " + e.getMessage());
+            }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isSosActive) {
+            if (isInPictureInPictureMode) {
+                toggleNativeCameraFallback(false);
+                if (webView != null) {
+                    webView.onResume();
+                    webView.resumeTimers();
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+        }
+        if (isSosActive && !isScreenOff) {
+            toggleNativeCameraFallback(false);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Keep WebView JS/WebRTC active during PiP or active SOS
+        if (isSosActive && webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // If minimized without Picture-in-Picture or screen turned off, hand over camera to ForegroundService Camera2!
+        if (isSosActive && !isInPictureInPictureModeSafely()) {
+            toggleNativeCameraFallback(true);
+        }
     }
 
     @Override
@@ -122,9 +250,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupWindowStyles() {
         if (getSupportActionBar() != null) getSupportActionBar().hide();
-        getWindow().getDecorView().setBackgroundColor(Color.parseColor("#050811"));
-        getWindow().setStatusBarColor(Color.parseColor("#050811"));
-        getWindow().setNavigationBarColor(Color.parseColor("#050811"));
+        getWindow().getDecorView().setBackgroundColor(Color.parseColor("#f0f4f9"));
+        getWindow().setStatusBarColor(Color.parseColor("#f0f4f9"));
+        getWindow().setNavigationBarColor(Color.parseColor("#f0f4f9"));
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -142,7 +270,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        webView.setBackgroundColor(Color.parseColor("#050811"));
+        webView.setBackgroundColor(Color.parseColor("#f0f4f9"));
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -165,9 +293,9 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                if (url != null && (url.startsWith("tel:") || url.startsWith("mailto:"))) {
+                if (url != null && (url.startsWith("sms:") || url.startsWith("mailto:"))) {
                     try {
-                        Intent intent = new Intent(Intent.ACTION_DIAL, android.net.Uri.parse(url));
+                        Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.parse(url));
                         startActivity(intent);
                     } catch (Exception ignored) {}
                     return true;
@@ -199,6 +327,40 @@ public class MainActivity extends AppCompatActivity {
 
         if (!missing.isEmpty()) {
             ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), PERMISSION_REQ_CODE);
+        } else {
+            ensureBackgroundLocationAndBatteryExemption();
+        }
+    }
+
+    private void ensureBackgroundLocationAndBatteryExemption() {
+        // 1. Background Location ("Allow all the time") on Android 10-16
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean hasBg = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            if (hasFine && !hasBg) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 1122);
+                return;
+            }
+        }
+
+        // 2. Background reliability check (user-initiated from Setup Checklist for Play Store compliance)
+    }
+
+    private void openBatterySettingsScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                // Opens Sajag's App Info screen so the user can set Battery = Unrestricted on any OEM
+                Intent appSettings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                appSettings.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(appSettings);
+                Toast.makeText(this, "Tap Battery → Select Unrestricted for reliable background SOS", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                } catch (Exception ex) {
+                    Log.w(TAG, "Battery settings screen unavailable: " + ex.getMessage());
+                }
+            }
         }
     }
 
@@ -206,26 +368,44 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERMISSION_REQ_CODE) {
-            // Check for background location on Android 10+
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                    ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 1122);
-                }
-            }
+            ensureBackgroundLocationAndBatteryExemption();
+        } else if (requestCode == 1122) {
+            ensureBackgroundLocationAndBatteryExemption();
         }
     }
 
     public class AndroidBridge {
 
         @JavascriptInterface
+        public void setCitizenProfileJson(String profileJson) {
+            try {
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                prefs.edit().putString("citizen_profile_json", profileJson != null ? profileJson : "").apply();
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void ensureUnrestrictedPermissions() {
+            runOnUiThread(() -> checkAndRequestPermissions());
+        }
+
+        @JavascriptInterface
         public void startNativeSosService(String serverUrl, String targetId) {
             runOnUiThread(() -> {
                 try {
                     isSosActive = true;
+                    if (serverUrl != null && !serverUrl.isEmpty()) lastServerUrl = serverUrl;
+                    if (targetId != null && !targetId.isEmpty()) lastTargetId = targetId;
+
                     Intent serviceIntent = new Intent(MainActivity.this, SosForegroundService.class);
                     serviceIntent.setAction(SosForegroundService.ACTION_START);
                     serviceIntent.putExtra(SosForegroundService.EXTRA_SERVER_URL, serverUrl);
                     serviceIntent.putExtra(SosForegroundService.EXTRA_TARGET_ID, targetId);
+
+                    String savedProfile = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("citizen_profile_json", "");
+                    if (!savedProfile.isEmpty()) {
+                        serviceIntent.putExtra(SosForegroundService.EXTRA_CITIZEN_PROFILE, savedProfile);
+                    }
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         startForegroundService(serviceIntent);
@@ -255,6 +435,101 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public boolean isNativeApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public void setServerUrl(String rawUrl) {
+            try {
+                if (rawUrl == null || rawUrl.trim().isEmpty()) return;
+                String clean = rawUrl.trim().replaceAll("/+$", "");
+                String wsUrl;
+                if (clean.startsWith("https://")) {
+                    wsUrl = "wss://" + clean.substring(8) + "/ws/target";
+                } else if (clean.startsWith("http://")) {
+                    wsUrl = "ws://" + clean.substring(7) + "/ws/target";
+                } else if (clean.startsWith("wss://") || clean.startsWith("ws://")) {
+                    wsUrl = clean.endsWith("/ws/target") ? clean : clean + "/ws/target";
+                } else {
+                    wsUrl = "wss://" + clean + "/ws/target";
+                }
+                lastServerUrl = wsUrl;
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                prefs.edit()
+                        .putString("server_http_base", clean)
+                        .putString("server_ws_url", wsUrl)
+                        .apply();
+            } catch (Exception e) {
+                Log.w(TAG, "Error saving server URL: " + e.getMessage());
+            }
+        }
+
+        @JavascriptInterface
+        public String getServerUrl() {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            return prefs.getString("server_http_base", DEFAULT_SERVER_BASE);
+        }
+
+        @JavascriptInterface
+        public void openBatteryAndBackgroundSettings() {
+            runOnUiThread(() -> openBatterySettingsScreen());
+        }
+
+        @JavascriptInterface
+        public String getBackgroundReadinessJson() {
+            try {
+                boolean cam = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+                boolean mic = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                boolean fineLoc = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean bgLoc = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                        ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean sms = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED;
+                boolean notif = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                boolean batteryOk = true;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                    batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+                }
+                return String.format(
+                        "{\"camera\":%s,\"mic\":%s,\"fineLocation\":%s,\"backgroundLocation\":%s,\"sms\":%s,\"notifications\":%s,\"batteryUnrestricted\":%s}",
+                        cam, mic, fineLoc, bgLoc, sms, notif, batteryOk
+                );
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean sendAutomatedEmergencySms(String phoneNumber, String message) {
+            try {
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+                    Log.w(TAG, "SEND_SMS permission not granted");
+                    return false;
+                }
+
+                android.telephony.SmsManager smsManager;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    smsManager = getSystemService(android.telephony.SmsManager.class);
+                } else {
+                    smsManager = android.telephony.SmsManager.getDefault();
+                }
+                if (smsManager == null) {
+                    smsManager = android.telephony.SmsManager.getDefault();
+                }
+
+                String targetPhone = (phoneNumber != null && !phoneNumber.trim().isEmpty()) ? phoneNumber.trim() : "9431822987";
+                ArrayList<String> parts = smsManager.divideMessage(message);
+                if (parts.size() > 1) {
+                    smsManager.sendMultipartTextMessage(targetPhone, null, parts, null, null);
+                } else {
+                    smsManager.sendTextMessage(targetPhone, null, message, null, null);
+                }
+                Log.i(TAG, "Automated 2G emergency SMS successfully dispatched to " + targetPhone);
+                return true;
+            } catch (Exception e) {
+                Log.e(TAG, "Error sending automated emergency SMS", e);
+                return false;
+            }
         }
     }
 

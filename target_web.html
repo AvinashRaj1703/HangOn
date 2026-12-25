@@ -3,27 +3,40 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>112 Emergency SOS - Rapid Police Response</title>
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Sajag - Emergency SOS &amp; Dual-Thana Dispatch</title>
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#dc2626">
+    <meta name="theme-color" content="#f0f4f9">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap"
+        rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #080c14;
-            --bg-card: #0f172a;
-            --danger-red: #ef4444;
-            --danger-glow: rgba(239, 68, 68, 0.45);
-            --danger-active: #dc2626;
-            --accent-cyan: #00f2fe;
-            --accent-green: #10b981;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --border-glass: rgba(255, 255, 255, 0.1);
+            --bg-page: #f0f4f9;
+            --bg-glass: rgba(255, 255, 255, 0.72);
+            --bg-glass-card: rgba(255, 255, 255, 0.82);
+            --bg-glass-input: rgba(255, 255, 255, 0.92);
+            --border-glass: rgba(255, 255, 255, 0.9);
+            --border-subtle: rgba(148, 163, 184, 0.35);
+            --text-main: #0f172a;
+            --text-slate: #1e293b;
+            --text-muted: #475569;
+            --text-faint: #64748b;
+            --accent-blue: #0284c7;
+            --accent-navy: #1e3a8a;
+            --accent-sky: #38bdf8;
+            --accent-cyan: #06b6d4;
+            --accent-green: #059669;
+            --danger-red: #dc2626;
+            --danger-glow: rgba(220, 38, 38, 0.35);
+            --shadow-liquid: 0 14px 38px -6px rgba(15, 45, 95, 0.08), 0 4px 14px rgba(15, 45, 95, 0.04), inset 0 1px 1px 0 rgba(255, 255, 255, 0.95);
+            --shadow-card: 0 10px 30px -4px rgba(2, 60, 120, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+            --glass-blur: blur(28px) saturate(185%);
         }
 
         * {
@@ -37,7 +50,7 @@
 
         html {
             min-height: 100%;
-            background: var(--bg-dark);
+            background: var(--bg-page);
         }
 
         body {
@@ -45,50 +58,101 @@
             min-height: 100dvh;
             overflow-x: hidden;
             overflow-y: auto;
-            background: var(--bg-dark);
+            background:
+                radial-gradient(circle at 10% 12%, rgba(186, 230, 253, 0.55) 0%, transparent 42%),
+                radial-gradient(circle at 90% 18%, rgba(224, 242, 254, 0.65) 0%, transparent 45%),
+                radial-gradient(circle at 50% 60%, rgba(219, 234, 254, 0.45) 0%, transparent 55%),
+                radial-gradient(circle at 85% 90%, rgba(199, 210, 254, 0.4) 0%, transparent 40%),
+                var(--bg-page);
             color: var(--text-main);
             font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: space-between;
-            padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+            justify-content: flex-start;
+            padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
             -webkit-overflow-scrolling: touch;
+        }
+
+        /* Common Liquid Glass Card */
+        .liquid-glass-card {
+            background: var(--bg-glass);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1.5px solid var(--border-glass);
+            box-shadow: var(--shadow-liquid);
+            border-radius: 22px;
+            color: var(--text-main);
         }
 
         /* Top Header */
         header {
             width: 100%;
-            max-width: 440px;
+            max-width: 450px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 6px 0 10px;
+            padding: 6px 0 12px;
             gap: 8px;
+            position: relative;
+            z-index: 50;
         }
 
         .brand-badge {
             display: flex;
             align-items: center;
             gap: 8px;
-            background: rgba(239, 68, 68, 0.12);
-            border: 1px solid rgba(239, 68, 68, 0.3);
+            background: rgba(2, 132, 199, 0.1);
+            border: 1px solid rgba(2, 132, 199, 0.25);
             padding: 6px 12px;
             border-radius: 999px;
             flex-shrink: 0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .brand-badge:active {
+            transform: scale(0.97);
         }
 
         .brand-badge svg {
             width: 18px;
             height: 18px;
-            color: var(--danger-red);
+            color: var(--accent-blue);
         }
 
         .brand-badge span {
             font-weight: 800;
-            font-size: 0.9rem;
+            font-size: 0.82rem;
             letter-spacing: 0.5px;
-            color: #fff;
+            color: var(--accent-navy);
+        }
+
+        .header-pill-btn {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            color: var(--text-slate);
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            box-shadow: 0 2px 6px rgba(15, 45, 95, 0.05);
+            transition: all 0.2s ease;
+        }
+
+        .header-pill-btn:active {
+            transform: scale(0.96);
+            background: #fff;
+        }
+
+        .header-pill-btn.police-link {
+            background: rgba(30, 64, 175, 0.1);
+            border-color: rgba(30, 64, 175, 0.3);
+            color: var(--accent-navy);
         }
 
         .system-pill {
@@ -96,22 +160,22 @@
             align-items: center;
             gap: 6px;
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
+            font-weight: 700;
             color: var(--text-muted);
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.85);
             padding: 5px 10px;
             border-radius: 999px;
             border: 1px solid var(--border-glass);
             white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            box-shadow: 0 2px 6px rgba(15, 45, 95, 0.04);
         }
 
         .dot-status {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #64748b;
+            background: #94a3b8;
             flex-shrink: 0;
         }
 
@@ -127,81 +191,196 @@
         }
 
         @keyframes pulse-red {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(1.2); }
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.4;
+                transform: scale(1.2);
+            }
         }
 
-        /* Container */
+        /* App Container */
         .app-container {
             width: 100%;
-            max-width: 440px;
+            max-width: 450px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            margin: auto 0;
-            text-align: center;
-            padding: 4px 0;
+            gap: 14px;
+            position: relative;
+            z-index: 10;
         }
 
-        /* Permission Onboarding Card */
-        .permission-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-glass);
-            border-radius: 20px;
-            padding: 26px 20px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(16px);
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Active Status & App Layout */
+
+        /* GEOFENCE OUT OF BOUNDS ALERT CARD */
+        .liquid-oob-card {
             width: 100%;
-            animation: fadeIn 0.4s ease-out;
+            background: rgba(254, 242, 242, 0.92);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 2px solid #ef4444;
+            border-radius: 18px;
+            padding: 14px 16px;
+            text-align: left;
+            box-shadow: 0 10px 28px -4px rgba(239, 68, 68, 0.25);
+            animation: pulse-border 2s infinite ease-in-out;
+            margin-bottom: 12px;
+        }
+
+        @keyframes pulse-border {
+
+            0%,
+            100% {
+                border-color: #ef4444;
+            }
+
+            50% {
+                border-color: #b91c1c;
+            }
+        }
+
+        .oob-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .oob-icon {
+            font-size: 1.5rem;
+            flex-shrink: 0;
+            animation: shake 2s infinite ease-in-out;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: rotate(0);
+            }
+
+            10%,
+            30% {
+                transform: rotate(-5deg);
+            }
+
+            20%,
+            40% {
+                transform: rotate(5deg);
+            }
+
+            50% {
+                transform: rotate(0);
+            }
+        }
+
+        .oob-title {
+            font-size: 0.88rem;
+            font-weight: 900;
+            color: #991b1b;
+            letter-spacing: 0.3px;
+        }
+
+        .oob-badge-text {
+            font-size: 0.68rem;
+            color: #b91c1c;
+            font-weight: 700;
+        }
+
+        .oob-message {
+            font-size: 0.76rem;
+            color: #7f1d1d;
+            line-height: 1.4;
+            margin-bottom: 4px;
+        }
+
+        /* In-Bounds Pilot Badge */
+        .liquid-in-bounds-badge {
+            width: 100%;
+            background: rgba(240, 253, 244, 0.85);
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            border-radius: 12px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #166534;
+            box-shadow: 0 2px 8px rgba(34, 197, 94, 0.08);
+            margin-bottom: 10px;
+        }
+
+        .live-dot-green {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #16a34a;
+            box-shadow: 0 0 8px #16a34a;
+            flex-shrink: 0;
+        }
+
+        /* Permission & Setup Cards */
+        .permission-card {
+            width: 100%;
+            background: var(--bg-glass);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1.5px solid var(--border-glass);
+            border-radius: 24px;
+            padding: 24px 20px;
+            text-align: center;
+            box-shadow: var(--shadow-liquid);
         }
 
         .shield-icon {
-            width: 64px;
-            height: 64px;
-            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.4));
-            border: 2px solid rgba(239, 68, 68, 0.5);
-            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            border-radius: 20px;
+            background: rgba(2, 132, 199, 0.12);
+            border: 1px solid rgba(2, 132, 199, 0.3);
             display: flex;
             align-items: center;
             justify-content: center;
             margin: 0 auto 14px;
-            color: #ef4444;
+            color: var(--accent-blue);
         }
 
         .shield-icon svg {
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
         }
 
         .permission-card h2 {
-            font-size: 1.3rem;
+            font-size: 1.25rem;
             font-weight: 800;
-            color: #fff;
-            margin-bottom: 8px;
-        }
-
-        .privacy-highlight-box {
-            font-size: 0.86rem;
-            color: #f1f5f9;
-            line-height: 1.5;
-            margin-bottom: 18px;
-            text-align: left;
-            background: rgba(16, 185, 129, 0.1);
-            padding: 12px 14px;
-            border-radius: 12px;
-            border-left: 3px solid var(--accent-green);
-        }
-
-        .privacy-highlight-box strong {
-            color: #34d399;
+            color: #0f172a;
+            margin-bottom: 6px;
         }
 
         .permission-list {
+            margin: 18px 0;
             display: flex;
             flex-direction: column;
             gap: 10px;
-            margin-bottom: 22px;
             text-align: left;
         }
 
@@ -209,241 +388,261 @@
             display: flex;
             align-items: center;
             gap: 12px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-glass);
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 14px;
             padding: 10px 14px;
-            border-radius: 10px;
-            font-size: 0.85rem;
+            box-shadow: 0 2px 6px rgba(15, 45, 95, 0.03);
         }
 
         .perm-icon {
-            color: var(--accent-cyan);
-            display: flex;
+            font-size: 1.3rem;
         }
 
         .perm-title {
-            font-weight: 600;
-            color: #f1f5f9;
+            font-weight: 800;
+            font-size: 0.84rem;
+            color: #0f172a;
         }
 
         .perm-desc {
-            font-size: 0.74rem;
-            color: var(--text-muted);
+            font-size: 0.72rem;
+            color: #64748b;
         }
 
         .btn-arm {
-            background: linear-gradient(135deg, #ef4444, #b91c1c);
-            color: white;
-            border: none;
-            padding: 14px 24px;
-            font-size: 1rem;
-            font-weight: 700;
-            border-radius: 12px;
             width: 100%;
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            padding: 14px 20px;
+            font-size: 0.95rem;
+            font-weight: 800;
             cursor: pointer;
-            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
-            transition: all 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
+            gap: 8px;
+            box-shadow: 0 8px 24px -4px rgba(2, 132, 199, 0.4);
+            transition: all 0.2s ease;
         }
 
         .btn-arm:active {
             transform: scale(0.98);
         }
 
-        /* Armed SOS Trigger State */
-        .sos-armed-container {
-            display: none;
+        /* Form Inputs */
+        input[type="text"],
+        input[type="email"],
+        input[type="tel"],
+        input[type="url"],
+        input[type="password"],
+        select {
             width: 100%;
+            box-sizing: border-box;
+            padding: 12px 14px;
+            background: var(--bg-glass-input);
+            border: 1.5px solid rgba(148, 163, 184, 0.4);
+            border-radius: 12px;
+            color: #0f172a;
+            font-size: 16px;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(15, 45, 95, 0.04);
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: #0284c7;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+        }
+
+        /* SOS Armed Container */
+        .sos-armed-container {
+            width: 100%;
+            display: none;
             flex-direction: column;
             align-items: center;
+            gap: 14px;
+            animation: fadeIn 0.3s ease-out;
         }
 
         .privacy-banner-armed {
-            background: rgba(16, 185, 129, 0.08);
-            border: 1px solid rgba(16, 185, 129, 0.25);
-            padding: 10px 14px;
-            border-radius: 10px;
-            font-size: 0.82rem;
-            color: #a7f3d0;
-            margin-bottom: 20px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 12px;
+            padding: 8px 12px;
             display: flex;
             align-items: center;
             gap: 8px;
-            text-align: left;
-            line-height: 1.4;
+            font-size: 0.72rem;
+            color: #475569;
+            box-shadow: 0 2px 6px rgba(15, 45, 95, 0.03);
+        }
+
+        .privacy-banner-armed svg {
+            color: #059669;
+            flex-shrink: 0;
         }
 
         .sos-instruction {
-            margin-bottom: 16px;
+            text-align: center;
+            margin: 4px 0 8px;
         }
 
         .sos-instruction h1 {
-            font-size: 1.45rem;
-            font-weight: 800;
-            color: #fff;
-            margin-bottom: 6px;
+            font-size: 1.15rem;
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: -0.2px;
         }
 
         .sos-instruction p {
-            font-size: 0.85rem;
-            color: var(--text-muted);
+            font-size: 0.76rem;
+            color: #64748b;
+            margin-top: 2px;
         }
 
-        /* 3-Second Hold Button with Radial SVG Meter (Responsive Clamp) */
+        /* Hold Button */
         .hold-btn-wrapper {
             position: relative;
-            width: clamp(180px, 48vw, 225px);
-            height: clamp(180px, 48vw, 225px);
-            margin: 6px auto 14px;
+            width: 220px;
+            height: 220px;
             display: flex;
             align-items: center;
             justify-content: center;
+            margin: 8px 0;
             cursor: pointer;
-            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .progress-ring {
             position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
+            top: 0;
+            left: 0;
+            width: 220px;
+            height: 220px;
             transform: rotate(-90deg);
         }
 
         .progress-ring-bg {
             fill: none;
-            stroke: rgba(239, 68, 68, 0.2);
+            stroke: rgba(148, 163, 184, 0.25);
             stroke-width: 10;
         }
 
         .progress-ring-circle {
             fill: none;
-            stroke: #ef4444;
+            stroke: #dc2626;
             stroke-width: 10;
+            stroke-dasharray: 691;
+            stroke-dashoffset: 691;
             stroke-linecap: round;
-            stroke-dasharray: 691.15;
-            stroke-dashoffset: 691.15;
-            transition: stroke-dashoffset 0.05s linear;
+            transition: stroke-dashoffset 0.1s linear;
         }
 
         .hold-btn-core {
-            width: 82%;
-            height: 82%;
+            width: 180px;
+            height: 180px;
             border-radius: 50%;
-            background: radial-gradient(circle at 35% 35%, #ef4444, #991b1b 85%);
-            border: 3px solid rgba(255, 255, 255, 0.25);
+            background: linear-gradient(145deg, #ef4444, #dc2626);
+            border: 4px solid #ffffff;
+            box-shadow: 0 14px 40px -4px rgba(220, 38, 38, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.5);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            color: white;
-            box-shadow: 0 0 35px var(--danger-glow), inset 0 2px 6px rgba(255, 255, 255, 0.4);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
-            z-index: 5;
+            color: #fff;
+            transition: all 0.15s ease;
         }
 
-        .hold-btn-wrapper.active .hold-btn-core {
-            transform: scale(0.94);
-            box-shadow: 0 0 50px rgba(239, 68, 68, 0.8), inset 0 2px 10px rgba(255, 255, 255, 0.6);
+        .hold-btn-core:active {
+            transform: scale(0.95);
+            box-shadow: 0 8px 24px -2px rgba(220, 38, 38, 0.5);
         }
 
         .btn-sos-icon {
-            width: clamp(32px, 8vw, 42px);
-            height: clamp(32px, 8vw, 42px);
+            width: 36px;
+            height: 36px;
             margin-bottom: 2px;
-            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
         }
 
         .btn-sos-text {
-            font-size: clamp(1.1rem, 3.8vw, 1.35rem);
+            font-size: 1.25rem;
             font-weight: 900;
-            letter-spacing: 1.2px;
-            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
 
         .btn-sos-sub {
-            font-size: clamp(0.62rem, 1.8vw, 0.72rem);
-            font-weight: 700;
+            font-size: 0.65rem;
+            font-weight: 800;
+            letter-spacing: 1px;
             opacity: 0.9;
-            letter-spacing: 0.5px;
-            margin-top: 1px;
         }
 
         .hold-timer-display {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: var(--accent-cyan);
-            margin-bottom: 8px;
-            min-height: 20px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            color: #dc2626;
+            letter-spacing: 0.5px;
         }
 
         .touch-guard-hint {
-            font-size: 0.75rem;
-            color: #94a3b8;
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 6px;
+            gap: 5px;
+            font-size: 0.7rem;
+            color: #64748b;
         }
 
-        @media (max-height: 700px) {
-            .hold-btn-wrapper {
-                width: 170px;
-                height: 170px;
-                margin: 4px auto 8px;
-            }
-            .sos-instruction h1 {
-                font-size: 1.2rem;
-                margin-bottom: 2px;
-            }
-            .privacy-banner-armed {
-                margin-bottom: 10px;
-                padding: 6px 10px;
-                font-size: 0.75rem;
-            }
-            .permission-card {
-                padding: 16px 14px;
-            }
-            .shield-icon {
-                width: 44px;
-                height: 44px;
-                margin-bottom: 6px;
-            }
-            .permission-list {
-                gap: 6px;
-                margin-bottom: 14px;
-            }
-            .perm-item {
-                padding: 8px 10px;
-            }
-        }
-
-        @media (max-width: 360px) {
-            .brand-badge span {
-                font-size: 0.82rem;
-            }
-            .system-pill {
-                font-size: 0.65rem;
-                padding: 4px 6px;
-            }
-            .live-stats-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* Emergency Active View */
-        .emergency-active-card {
-            display: none;
-            background: linear-gradient(180deg, rgba(220, 38, 38, 0.25), rgba(15, 23, 42, 0.95));
-            border: 2px solid var(--danger-red);
-            border-radius: 20px;
-            padding: 24px 20px;
-            box-shadow: 0 0 40px rgba(239, 68, 68, 0.35);
+        /* Dual Thana Broadcast Card */
+        .dual-dispatch-card {
             width: 100%;
+            background: var(--bg-glass);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 1.5px solid var(--border-glass);
+            border-radius: 18px;
+            padding: 14px 16px;
+            text-align: left;
+            box-shadow: var(--shadow-card);
+        }
+
+        .dual-dispatch-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #0284c7;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .dual-dispatch-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.78rem;
+            color: #1e293b;
+        }
+
+        /* Emergency Active Screen */
+        .emergency-active-card {
+            width: 100%;
+            display: none;
+            background: rgba(255, 255, 255, 0.85);
+            -webkit-backdrop-filter: var(--glass-blur);
+            backdrop-filter: var(--glass-blur);
+            border: 2px solid #dc2626;
+            border-radius: 22px;
+            padding: 20px 18px;
+            text-align: center;
+            box-shadow: 0 16px 42px -6px rgba(220, 38, 38, 0.25);
             animation: fadeIn 0.3s ease-out;
         }
 
@@ -451,450 +650,347 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-            background: #ef4444;
-            color: white;
-            padding: 10px;
-            border-radius: 10px;
+            gap: 8px;
+            background: rgba(220, 38, 38, 0.12);
+            border: 1px solid rgba(220, 38, 38, 0.3);
+            border-radius: 12px;
+            padding: 10px 12px;
             font-weight: 800;
-            font-size: 0.95rem;
-            letter-spacing: 0.5px;
-            margin-bottom: 16px;
-            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
-            animation: pulse-red 1.2s infinite;
+            font-size: 0.84rem;
+            color: #dc2626;
+            margin-bottom: 14px;
         }
 
         .live-stats-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 18px;
+            gap: 8px;
+            margin-bottom: 14px;
             text-align: left;
         }
 
         .live-stat-box {
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid var(--border-glass);
-            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 12px;
             padding: 10px 12px;
+            box-shadow: 0 2px 6px rgba(15, 45, 95, 0.04);
         }
 
         .live-stat-box .title {
-            font-size: 0.72rem;
-            color: var(--text-muted);
+            font-size: 0.68rem;
+            color: #64748b;
+            font-weight: 700;
             text-transform: uppercase;
-            font-weight: 600;
         }
 
         .live-stat-box .value {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.85rem;
-            color: var(--accent-cyan);
-            font-weight: 700;
-            margin-top: 4px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin-top: 3px;
+        }
+
+        /* Offline Fallback Card */
+        .offline-fallback-card {
+            width: 100%;
+            background: rgba(254, 242, 242, 0.9);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            border-radius: 14px;
+            padding: 12px 14px;
+            text-align: left;
+            margin-bottom: 14px;
+            display: none;
+        }
+
+        .btn-sms-fallback {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            background: #dc2626;
+            color: #fff;
+            text-decoration: none;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            margin-top: 10px;
         }
 
         .actions-col {
             display: flex;
             flex-direction: column;
             gap: 10px;
+            width: 100%;
         }
 
-        .btn-call-112 {
-            background: #10b981;
-            color: #fff;
-            border: none;
-            padding: 12px;
-            border-radius: 10px;
-            font-size: 0.95rem;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            text-decoration: none;
-            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
-        }
 
-        .btn-stealth {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid var(--border-glass);
-            color: #f8fafc;
-            padding: 12px;
-            border-radius: 10px;
-            font-size: 0.88rem;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-
-        .btn-stealth:active {
-            background: rgba(255, 255, 255, 0.15);
-        }
 
         .btn-cancel-sos {
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.4);
-            color: #fca5a5;
-            padding: 12px;
-            border-radius: 10px;
-            font-size: 0.88rem;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            transition: all 0.2s ease;
-        }
-
-        .btn-cancel-sos:active {
-            background: rgba(239, 68, 68, 0.35);
-            color: #ffffff;
-        }
-
-        /* Fullscreen Stealth Mode Screen */
-        #stealthScreen {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: #000;
-            z-index: 99999;
-            color: #334155;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-between;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            padding: 24px 20px 30px;
-            box-sizing: border-box;
-            user-select: none;
-        }
-
-        /* Calculator Disguise Layout */
-        .calc-wrapper {
             width: 100%;
-            max-width: 360px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            margin: auto;
-        }
-
-        .calc-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            color: #64748b;
-            font-size: 0.85rem;
-            padding: 0 4px;
-            cursor: pointer;
-        }
-
-        .calc-screen {
-            background: #111827;
-            border: 1px solid #1f2937;
-            border-radius: 16px;
-            padding: 20px 18px;
-            text-align: right;
-            color: #f8fafc;
-            font-size: 2.8rem;
-            font-weight: 300;
-            font-family: 'JetBrains Mono', monospace;
-            overflow-x: auto;
-            white-space: nowrap;
-            letter-spacing: 1px;
-            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
-        }
-
-        .calc-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-        }
-
-        .calc-btn {
-            height: 64px;
-            border-radius: 50px;
-            border: none;
-            font-size: 1.4rem;
-            font-weight: 500;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: opacity 0.15s, transform 0.1s;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        .calc-btn:active {
-            opacity: 0.65;
-            transform: scale(0.96);
-        }
-
-        .calc-btn.num {
-            background: #27272a;
-            color: #ffffff;
-        }
-
-        .calc-btn.op {
-            background: #ea580c;
-            color: #ffffff;
-            font-size: 1.6rem;
-            font-weight: 600;
-        }
-
-        .calc-btn.fn {
-            background: #52525b;
-            color: #ffffff;
-        }
-
-        .calc-btn.zero {
-            grid-column: span 2;
-            border-radius: 32px;
-            justify-content: flex-start;
-            padding-left: 28px;
-        }
-
-        /* Offline SMS Fallback Alert Card */
-        .offline-fallback-card {
-            display: none;
-            background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(185, 28, 28, 0.3));
-            border: 2px solid #ef4444;
-            border-radius: 14px;
-            padding: 14px 16px;
-            margin-bottom: 16px;
-            text-align: left;
-            animation: pulse-border 1.5s infinite;
-        }
-
-        .btn-sms-fallback {
-            width: 100%;
-            background: #ef4444;
-            color: #ffffff;
-            border: none;
+            background: rgba(220, 38, 38, 0.1);
+            border: 1px solid rgba(220, 38, 38, 0.35);
+            color: #dc2626;
             padding: 12px 16px;
-            border-radius: 10px;
-            font-size: 0.95rem;
+            border-radius: 12px;
+            font-size: 0.84rem;
             font-weight: 800;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            margin-top: 10px;
-            text-decoration: none;
-            box-shadow: 0 4px 14px rgba(239, 68, 68, 0.5);
-            transition: all 0.2s;
         }
 
-        .btn-sms-fallback:active {
-            transform: scale(0.98);
-            background: #dc2626;
-        }
+        @media (max-width: 380px) {
+            header {
+                flex-wrap: wrap;
+                gap: 6px;
+            }
 
-        /* Auto-Crash Grace Period Modal */
-        #crashModal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(10, 10, 15, 0.95);
-            backdrop-filter: blur(16px);
-            z-index: 100000;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            text-align: center;
-            box-sizing: border-box;
-            animation: fadeIn 0.2s ease-out;
-        }
+            .permission-card,
+            .emergency-active-card {
+                padding: 18px 14px;
+                border-radius: 18px;
+            }
 
-        .crash-alert-box {
-            background: rgba(239, 68, 68, 0.15);
-            border: 2px solid #ef4444;
-            border-radius: 20px;
-            padding: 28px 22px;
-            width: 100%;
-            max-width: 380px;
-            box-shadow: 0 0 40px rgba(239, 68, 68, 0.5), inset 0 0 20px rgba(239, 68, 68, 0.2);
-            animation: pulse-border 1s infinite;
-        }
+            .live-stats-grid {
+                grid-template-columns: 1fr;
+            }
 
-        .crash-countdown-circle {
-            width: 110px;
-            height: 110px;
-            border-radius: 50%;
-            background: #dc2626;
-            color: #ffffff;
-            font-size: 3.2rem;
-            font-weight: 900;
-            font-family: 'JetBrains Mono', monospace;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 16px auto;
-            box-shadow: 0 0 30px rgba(239, 68, 68, 0.8);
-            animation: pulse-rapid 0.8s infinite;
-        }
+            .hold-btn-wrapper {
+                width: 196px;
+                height: 196px;
+            }
 
-        .btn-cancel-crash {
-            width: 100%;
-            background: #ffffff;
-            color: #111827;
-            border: none;
-            padding: 16px 20px;
-            border-radius: 12px;
-            font-size: 1.05rem;
-            font-weight: 800;
-            cursor: pointer;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-            transition: all 0.15s;
-            margin-top: 18px;
-        }
+            .progress-ring {
+                width: 196px;
+                height: 196px;
+            }
 
-        .btn-cancel-crash:active {
-            transform: scale(0.96);
-            background: #f1f5f9;
-        }
-
-        .crash-meta-chip {
-            display: inline-block;
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            padding: 4px 10px;
-            border-radius: 20px;
-            font-size: 0.75rem;
-            color: #fca5a5;
-            font-family: 'JetBrains Mono', monospace;
-            margin-top: 8px;
-        }
-
-        video#hiddenVideo {
-            position: absolute;
-            top: -9999px;
-            left: -9999px;
-            width: 1px;
-            height: 1px;
-            opacity: 0.001;
-            pointer-events: none;
-        }
-
-        footer {
-            width: 100%;
-            max-width: 440px;
-            text-align: center;
-            font-size: 0.72rem;
-            color: #64748b;
-            padding-top: 10px;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
+            .hold-btn-core {
+                width: 158px;
+                height: 158px;
+            }
         }
     </style>
 </head>
 
 <body>
-    <!-- Top Bar -->
-    <header>
+    <!-- Citizen Safety Header -->
+    <header id="mainAppHeader">
         <div class="brand-badge">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             </svg>
-            <span>112 EMERGENCY</span>
+            <span>SAJAG</span>
         </div>
-        <div class="system-pill">
-            <span class="dot-status" id="sysDot"></span>
-            <span id="sysStatus">INITIALIZING</span>
+        <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" onclick="openServerSettingsModal()" class="header-pill-btn"
+                title="Configure Backend Server URL">
+                <span>⚙️</span>
+            </button>
+            <button type="button" onclick="openCitizenProfileEditor()" class="header-pill-btn"
+                title="Edit Profile & Resident Thana">
+                <span>👤</span>
+                <span id="headerCitName">Profile</span>
+            </button>
+            <div class="system-pill">
+                <span class="dot-status" id="sysDot"></span>
+                <span id="sysStatus">READY</span>
+            </div>
         </div>
     </header>
 
-    <!-- One-Tap Install & Native APK Download Bar -->
-    <div id="pwaInstallBanner" style="width: 100%; max-width: 440px; margin-bottom: 12px; background: rgba(0, 242, 254, 0.12); border: 1px solid rgba(0, 242, 254, 0.35); border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 4px 16px rgba(0, 242, 254, 0.15);">
-        <div style="font-size: 0.8rem; color: #e0f2fe; text-align: left;">
-            🤖 <b>Native Android App:</b> 100% Background GPS tracking even if swiped away
-        </div>
-        <div style="display: flex; gap: 6px;">
-            <a href="/download-apk" download="112_SOS_System.apk" style="background: #00f2fe; color: #060910; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 0.78rem; font-weight: 800; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">⬇️ APK</a>
-            <button onclick="installPwaApp()" style="background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.25); padding: 6px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap;">PWA</button>
+    <!-- Server URL Configuration Modal -->
+    <div id="serverSettingsModal"
+        style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); backdrop-filter:blur(6px); z-index:200; align-items:center; justify-content:center; padding:16px; overflow-y:auto;">
+        <div class="liquid-glass-card"
+            style="width:100%; max-width:400px; padding:22px 20px; background:rgba(255,255,255,0.97);">
+            <h3 style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:6px;">🌐 Sajag Server Connection
+            </h3>
+            <p style="font-size:0.75rem; color:#475569; margin-bottom:12px; line-height:1.45;">
+                Default connects to the live cloud server. Update this URL if you deploy to your own domain or VPS.
+            </p>
+            <label style="font-size:0.72rem; font-weight:800; color:#334155; display:block; margin-bottom:4px;">BACKEND
+                SERVER URL</label>
+            <input type="url" id="inputServerUrl" placeholder="https://hangon-k31m.onrender.com"
+                style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:0.84rem; margin-bottom:12px; user-select:text; -webkit-user-select:text;">
+            <div style="display:flex; gap:8px;">
+                <button type="button" onclick="saveServerSettings()" class="btn-arm"
+                    style="flex:1; margin-top:0; padding:10px;">Save &amp; Reconnect</button>
+                <button type="button" onclick="closeServerSettingsModal()"
+                    style="padding:10px 14px; border-radius:12px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer;">Cancel</button>
+            </div>
         </div>
     </div>
 
-    <div class="app-container">
-        <!-- Step 1: Upfront Transparent Pre-Arming Permission View -->
-        <div class="permission-card" id="permissionCard">
+    <!-- MAIN CITIZEN APP FLOW WRAPPER -->
+    <div class="app-container" id="mainAppFlow">
+
+        <!-- Citizen Registration & Resident Police Station Setup Card -->
+        <div class="permission-card" id="citizenProfileCard" style="display: none;">
             <div class="shield-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+            </div>
+            <h2>Build Your Sajag Profile</h2>
+            <p style="font-size: 0.8rem; color: #64748b; margin-top: 4px; margin-bottom: 16px;">
+                Set up your details and native police station. Nothing is shared until you hit the SOS button.
+            </p>
+
+            <div style="display: flex; flex-direction: column; gap: 12px; text-align: left; width: 100%;">
+                <div>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">YOUR
+                        FULL NAME (पूरा नाम) *</label>
+                    <input type="text" id="inputCitName" placeholder="e.g. Rahul Kumar">
+                </div>
+                <div>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">EMAIL
+                        ID (ईमेल आईडी) *</label>
+                    <input type="email" id="inputCitEmail" placeholder="e.g. rahul@example.com">
+                </div>
+                <div>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">MOBILE
+                        NUMBER (मोबाइल नंबर - Optional)</label>
+                    <input type="tel" id="inputCitPhone" placeholder="e.g. 9876543210">
+                </div>
+                <div>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 800; color: #0284c7; display: block; margin-bottom: 4px;">NATIVE
+                        POLICE STATION (मूल / स्थानीय थाना) *</label>
+                    <select id="selectResidentStation">
+                        <option value="Bhabhua Police Station (भभुआ थाना)">Bhabhua Police Station (भभुआ थाना)</option>
+                        <option value="Bhagwanpur Police Station (भगवानपुर थाना)">Bhagwanpur Police Station (भगवानपुर
+                            थाना)</option>
+                        <option value="Adhaura Police Station (अधौरा थाना)">Adhaura Police Station (अधौरा थाना)</option>
+                        <option value="Sonhan Police Station (सोनहन थाना)">Sonhan Police Station (सोनहन थाना)</option>
+                        <option value="Karamchat Police Station (करमचट थाना)">Karamchat Police Station (करमचट थाना)
+                        </option>
+                        <option value="Belaon Police Station (बेलांव थाना)">Belaon Police Station (बेलांव थाना)</option>
+                        <option value="Chand Police Station (चांद थाना)">Chand Police Station (चांद थाना)</option>
+                        <option value="Chainpur Police Station (चैनपुर थाना)">Chainpur Police Station (चैनपुर थाना)
+                        </option>
+                        <option value="Mohania Police Station (मोहनिया थाना)">Mohania Police Station (मोहनिया थाना)
+                        </option>
+                        <option value="Durgawati Police Station (दुर्गावती थाना)">Durgawati Police Station (दुर्गावती
+                            थाना)</option>
+                        <option value="Kudra Police Station (कुदरा थाना)">Kudra Police Station (कुदरा थाना)</option>
+                        <option value="Ramgarh Police Station (रामगढ़ थाना)">Ramgarh Police Station (रामगढ़ थाना)
+                        </option>
+                        <option value="Kurdhni Police Station (कुढ़नी थाना)">Kurdhni Police Station (कुढ़नी थाना)
+                        </option>
+                        <option value="Kucchila Police Station (कुच्छीला थाना)">Kucchila Police Station (कुच्छीला थाना)
+                        </option>
+                        <option value="Nuaon Police Station (नुआंव थाना)">Nuaon Police Station (नुआंव थाना)</option>
+                        <option value="Lohra Police Station (लोहरा थाना)">Lohra Police Station (लोहरा थाना)</option>
+                    </select>
+                    <span style="font-size: 0.7rem; color: #64748b; display: block; margin-top: 4px;">
+                        🚨 Only when you hit the SOS button in an emergency, Sajag shares your alert with your <b>Native
+                            Police Station</b> and the <b>Nearest Police Station</b>.
+                    </span>
+                </div>
+            </div>
+
+            <button type="button" class="btn-arm" onclick="saveCitizenProfileAndProceed()" style="margin-top: 18px;">
+                <span>CONTINUE TO PERMISSIONS &rarr;</span>
+            </button>
+        </div>
+
+        <!-- Step 1: Upfront Transparent Pre-Arming Permission View -->
+        <div class="permission-card" id="permissionCard" style="display: none;">
+            <div class="shield-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     <path d="M12 8v4" />
                     <path d="M12 16h.01" />
                 </svg>
             </div>
-            <h2>Pre-Arm 112 Protection</h2>
-            
-            <div class="privacy-highlight-box">
-                🛡️ <b>Strict Privacy Guarantee:</b> Pre-granting access primes your browser so zero permission popups delay you during danger. <strong>Your camera, microphone, and live GPS are NEVER streamed or shared with anyone until you press and hold the HELP ME button for 3 seconds.</strong>
-            </div>
+            <h2>Permissions Required for SOS</h2>
+            <p style="font-size: 0.8rem; color: #475569; margin-top: 4px; margin-bottom: 16px; line-height: 1.45;">
+                In an emergency, <b>when you hit the SOS button</b>, Sajag will share your <b>Camera</b>,
+                <b>Microphone</b>, and <b>Live Location</b> with the local police station. Nothing is shown on the
+                police dashboard before you press SOS.
+            </p>
 
             <div class="permission-list">
                 <div class="perm-item">
-                    <div class="perm-icon">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-                    </div>
+                    <div class="perm-icon">📹</div>
                     <div>
-                        <div class="perm-title">Live Video Camera (Front/Rear)</div>
-                        <div class="perm-desc">Shared ONLY upon 3-second SOS trigger</div>
+                        <div class="perm-title">Camera &amp; Microphone Access</div>
+                        <div class="perm-desc">Shared with local police ONLY when you hit the SOS button</div>
                     </div>
                 </div>
-
                 <div class="perm-item">
-                    <div class="perm-icon">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                    </div>
+                    <div class="perm-icon">📍</div>
                     <div>
-                        <div class="perm-title">Live Microphone Audio</div>
-                        <div class="perm-desc">Shared ONLY upon 3-second SOS trigger</div>
+                        <div class="perm-title">Live GPS Location Access</div>
+                        <div class="perm-desc">Pinpoints you for the local &amp; native police station during an active
+                            SOS</div>
                     </div>
                 </div>
-
                 <div class="perm-item">
-                    <div class="perm-icon">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-                    </div>
+                    <div class="perm-icon">🔋</div>
                     <div>
-                        <div class="perm-title">High-Accuracy GPS Location</div>
-                        <div class="perm-desc">Shared ONLY upon 3-second SOS trigger</div>
+                        <div class="perm-title">Unrestricted Background Battery</div>
+                        <div class="perm-desc">Allows emergency camera, mic &amp; GPS to stay active even if screen
+                            locks</div>
                     </div>
                 </div>
             </div>
 
             <button class="btn-arm" id="armBtn" onclick="requestAllPermissionsAndArm()">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Grant Permissions & Arm System
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+                Allow Camera, Mic &amp; Location
             </button>
-
-            <div style="margin-top: 14px; text-align: center;">
-                <a href="/download-apk" download="112_SOS_System.apk" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px 16px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; color: #e2e8f0; font-size: 0.82rem; font-weight: 700; text-decoration: none; transition: all 0.2s ease;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4483.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.996-3.4572c.1561-.2704.0634-.6163-.207-.7725-.2706-.1562-.6165-.0635-.7727.2071l-2.0221 3.5024c-1.4646-.6692-3.1179-1.0427-4.8757-1.0427s-3.4111.3735-4.8757 1.0427L5.1029 5.3011c-.1562-.2706-.5021-.3633-.7727-.2071-.2704.1562-.3631.5021-.207.7725l1.996 3.4572C2.6849 11.2335.3435 14.8622 0 19.1673h24c-.3435-4.3051-2.6849-7.9338-6.1185-9.8459"/></svg>
-                    Download Native Android APK (Persistent Tracking)
-                </a>
-            </div>
+            <button type="button" id="btnBatterySetupPerm" onclick="openBackgroundBatterySetup()"
+                style="display:none; width:100%; margin-top:10px; padding:10px 14px; border-radius:12px; border:1.5px solid rgba(2,132,199,0.35); background:rgba(2,132,199,0.08); color:#0369a1; font-size:0.78rem; font-weight:800; cursor:pointer;">
+                🔋 Set Battery to Unrestricted (Recommended)
+            </button>
         </div>
 
         <!-- Step 2: Armed Ready State with 3-Second Hold Button -->
         <div class="sos-armed-container" id="armedContainer">
+
+            <!-- GEOFENCE ALERT BANNER: Shown if victim is outside Kaimur District -->
+            <div id="outOfBoundsAlertCard" class="liquid-oob-card" style="display: none;">
+                <div class="oob-header">
+                    <span class="oob-icon">⚠️</span>
+                    <div>
+                        <div class="oob-title">OUT OF PILOT COVERING AREA</div>
+                        <div class="oob-badge-text">Kaimur District Pilot Zone Boundary</div>
+                    </div>
+                </div>
+                <p class="oob-message">
+                    You are currently outside the pilot covering area (Kaimur District). Direct Dual-Thana live dispatch
+                    operates within Kaimur District only.
+                </p>
+            </div>
+
+            <!-- In-Bounds Active Pilot Badge -->
+            <div id="inBoundsNoticeCard" class="liquid-in-bounds-badge">
+                <span class="live-dot-green"></span>
+                <span>🟢 <b>Kaimur Pilot Zone Active:</b> Direct Dual-Thana CAD Dispatch Armed</span>
+            </div>
+
             <div class="privacy-banner-armed">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                <span><b>Privacy Active:</b> No camera, mic, or GPS data is transmitted until SOS is triggered.</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span><b>Privacy Protected:</b> No camera, mic, or GPS data is transmitted until SOS is held.</span>
             </div>
 
             <div class="sos-instruction">
@@ -908,7 +1004,8 @@
                     <circle class="progress-ring-circle" id="progressRingCircle" cx="120" cy="120" r="110" />
                 </svg>
                 <div class="hold-btn-core" id="holdBtnCore">
-                    <svg class="btn-sos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="btn-sos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                     </svg>
                     <span class="btn-sos-text">HELP ME</span>
@@ -919,239 +1016,382 @@
             <div class="hold-timer-display" id="holdTimerText">TOUCH & HOLD TO TRIGGER</div>
 
             <div class="touch-guard-hint">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <polyline points="9 12 11 14 15 10" />
+                </svg>
                 <span>Accidental Touch Protection Active</span>
             </div>
 
-            <!-- Next-Gen Sensors Status Row (100% Autonomous Hands-Free Protection with 3D Floor Calibration) -->
-            <div style="margin-top: 14px; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 10px; padding: 8px 10px; text-align: left;">
-                    <div style="font-size: 0.68rem; color: #fca5a5; font-weight: 800; text-transform: uppercase;">🚗 Auto-Crash Guard</div>
-                    <div style="font-size: 0.74rem; color: #fff; font-weight: 700; margin-top: 4px;" id="crashStatusBadge">Armed (>18G Impact)</div>
-                </div>
-                <div style="background: rgba(0, 242, 254, 0.1); border: 1px solid rgba(0, 242, 254, 0.25); border-radius: 10px; padding: 8px 10px; text-align: left;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <div style="font-size: 0.68rem; color: #7dd3fc; font-weight: 800; text-transform: uppercase;">🏢 3D Indoor Floor</div>
-                        <div style="display: flex; align-items: center; gap: 4px;">
-                            <button type="button" onclick="changeVictimFloor(-1); event.stopPropagation();" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 4px; width: 20px; height: 20px; cursor: pointer; font-weight: 900; font-size: 0.75rem; display: flex; align-items: center; justify-content: center;">-</button>
-                            <button type="button" onclick="changeVictimFloor(1); event.stopPropagation();" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 4px; width: 20px; height: 20px; cursor: pointer; font-weight: 900; font-size: 0.75rem; display: flex; align-items: center; justify-content: center;">+</button>
-                        </div>
-                    </div>
-                    <div style="margin-top: 4px;">
-                        <select id="victimFloorDropdown" onchange="setVictimFloor(parseInt(this.value));" style="background: #0f172a; color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 6px; font-weight: 700; font-size: 0.74rem; padding: 3px 4px; width: 100%; outline: none; cursor: pointer;">
-                            <option value="1">1st Floor (Ground Level - 0m)</option>
-                            <option value="2">2nd Floor (+3.0m)</option>
-                            <option value="3">3rd Floor (+6.0m)</option>
-                            <option value="4">4th Floor (+9.0m)</option>
-                            <option value="5">5th Floor (+12.0m)</option>
-                            <option value="6" selected>6th Floor (+15.0m - MU Hostel)</option>
-                            <option value="7">7th Floor (+18.0m)</option>
-                            <option value="8">8th Floor (+21.0m)</option>
-                            <option value="9">9th Floor (+24.0m)</option>
-                            <option value="10">10th Floor (+27.0m)</option>
-                            <option value="11">11th Floor (+30.0m)</option>
-                        </select>
-                    </div>
+            <!-- Crash Guard Row -->
+            <div style="margin-top: 10px; width: 100%;">
+                <div
+                    style="background: rgba(220, 38, 38, 0.08); border: 1px solid rgba(220, 38, 38, 0.25); border-radius: 12px; padding: 10px 14px; text-align: left; display: flex; align-items: center; justify-content: space-between;">
+                    <div style="font-size: 0.72rem; color: #dc2626; font-weight: 800; text-transform: uppercase;">🚗
+                        Auto-Crash Guard</div>
+                    <div style="font-size: 0.76rem; color: #0f172a; font-weight: 700;" id="crashStatusBadge">Armed
+                        (&gt;18G Impact)</div>
                 </div>
             </div>
+
+            <!-- Background Battery Readiness Alert (shown in native app if battery is still restricted) -->
+            <div id="batteryChecklistBanner"
+                style="display:none; width:100%; background:rgba(254,243,199,0.92); border:1.5px solid rgba(217,119,6,0.45); border-radius:14px; padding:10px 12px; text-align:left;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <div style="font-size:0.74rem; color:#92400e; font-weight:700; line-height:1.35;">
+                        🔋 <b>Background Guard:</b> Tap to set Battery to <b>Unrestricted</b> so screen-off SOS never
+                        pauses.
+                    </div>
+                    <button type="button" onclick="openBackgroundBatterySetup()"
+                        style="flex-shrink:0; background:#d97706; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.72rem; font-weight:800; cursor:pointer;">
+                        Fix Now
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dual Thana Info Card Preview -->
+            <div class="dual-dispatch-card">
+                <div class="dual-dispatch-title">🛡️ DUAL POLICE STATION ROUTING</div>
+                <div class="dual-dispatch-row">
+                    <div id="dualNearestThanaText">📍 <b>Nearest Police Station:</b> Calibrating to live GPS...</div>
+                    <div id="dualResidentThanaText">🏠 <b>Resident Police Station:</b> Alerting registered Thana...
+                    </div>
+                    <div style="font-size: 0.7rem; color: #475569; margin-top: 2px; font-weight: 600;">🔒 End-to-End
+                        Privacy: Streamed strictly to these 2 Thanas only.</div>
+                </div>
+            </div>
+
+
         </div>
 
         <!-- Step 3: Emergency Active Screen -->
         <div class="emergency-active-card" id="emergencyCard">
             <div class="alert-banner">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                <span>🚨 112 EMERGENCY RESCUE ACTIVE</span>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path
+                        d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span>🚨 KAIMUR POLICE EMERGENCY RESCUE ACTIVE</span>
             </div>
 
-            <div class="handsfree-notice" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; text-align: left; display: flex; align-items: center; gap: 12px;">
-                <div style="font-size: 1.6rem;">🛡️</div>
-                <div style="font-size: 0.85rem; color: #e2e8f0; line-height: 1.4;">
-                    <b style="color: #10b981; font-size: 0.92rem; display: block; margin-bottom: 2px;">HANDS-FREE STREAMING ACTIVE</b>
-                    Your live camera, microphone, and real-time GPS location are transmitting to 112 control. You do not need to hold or touch your phone.
+            <div class="dual-dispatch-card"
+                style="margin-bottom: 12px; background: rgba(2, 132, 199, 0.08); border-color: rgba(2, 132, 199, 0.3);">
+                <div class="dual-dispatch-title">🛡️ LIVE CAD BROADCAST IN PROGRESS</div>
+                <div class="dual-dispatch-row">
+                    <div id="activeNearestThanaText">📍 <b>Nearest Police Station:</b> Routing to closest unit...</div>
+                    <div id="activeResidentThanaText">🏠 <b>Resident Police Station:</b> Alerting home station...</div>
+                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600;">🔒 Encrypted Direct Feed: Active
+                        ONLY at Nearest & Resident Thanas.</div>
                 </div>
             </div>
 
             <div class="live-stats-grid">
                 <div class="live-stat-box">
-                    <div class="title">GPS Location</div>
-                    <div class="value" id="liveGpsVal">Acquiring Lock...</div>
+                    <div class="title">Live GPS Location</div>
+                    <div class="value" id="liveGpsVal">Acquiring...</div>
                 </div>
                 <div class="live-stat-box">
-                    <div class="title">Camera Feed</div>
-                    <div class="value" id="liveStreamVal" style="color: #10b981;">● Live Stream Active</div>
+                    <div class="title">Video Stream</div>
+                    <div class="value" id="liveStreamVal" style="color: #059669;">● Live 1080p WebRTC</div>
                 </div>
                 <div class="live-stat-box">
-                    <div class="title">Dispatched 112 Unit</div>
-                    <div class="value" id="liveDispatchedVal">Locating Nearest...</div>
+                    <div class="title">Alerted Thanas</div>
+                    <div class="value" id="liveDispatchedVal">Nearest + Resident</div>
                 </div>
                 <div class="live-stat-box">
                     <div class="title">Audio Stream</div>
-                    <div class="value" style="color: #10b981;">● Live Ambient Mic</div>
-                </div>
-                <div class="live-stat-box" style="grid-column: span 2; background: rgba(0, 242, 254, 0.08); border-color: rgba(0, 242, 254, 0.3);">
-                    <div class="title" style="color: #7dd3fc; display: flex; justify-content: space-between; align-items: center;">
-                        <span>🏢 3D Indoor Floor Position</span>
-                        <span style="font-size: 0.68rem; color: #94a3b8;">Syncing with 112 CAD</span>
-                    </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
-                        <div class="value" id="activeEmergencyFloorText" style="color: #38bdf8; font-size: 0.92rem; font-weight: 800;">6th Floor (+15.0m)</div>
-                        <div style="display: flex; gap: 4px;">
-                            <button type="button" onclick="changeVictimFloor(-1)" style="background: rgba(255,255,255,0.15); border: none; color: #fff; border-radius: 4px; width: 26px; height: 24px; cursor: pointer; font-weight: bold; font-size: 0.85rem;">-</button>
-                            <button type="button" onclick="changeVictimFloor(1)" style="background: rgba(255,255,255,0.15); border: none; color: #fff; border-radius: 4px; width: 26px; height: 24px; cursor: pointer; font-weight: bold; font-size: 0.85rem;">+</button>
-                        </div>
-                    </div>
+                    <div class="value" style="color: #059669;">● Live Ambient Mic</div>
                 </div>
             </div>
 
-            <!-- Zero-Network / Offline SMS Fallback Alert (Auto-shows if data drops) -->
+            <!-- Zero-Network / Offline Fallback Card -->
             <div class="offline-fallback-card" id="offlineFallbackCard">
-                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 800; color: #fca5a5;">
-                    <span style="font-size: 1.2rem;">📡</span>
-                    <span>NO DATA NETWORK DETECTED</span>
+                <div
+                    style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 800; color: #dc2626;">
+                    <span>📡</span>
+                    <span id="offlineCardTitle">NO CELLULAR DATA DETECTED</span>
                 </div>
-                <div style="font-size: 0.76rem; color: #fee2e2; margin-top: 4px; line-height: 1.35;">
-                    Cellular internet is unavailable. Your live GPS coordinates are locked locally. Send direct emergency SMS via 2G network to 112:
+                <div id="offlineCardSubtext" style="font-size: 0.74rem; color: #7f1d1d; margin-top: 4px;">
+                    Mobile internet dropped. GPS locked locally. Send direct emergency SMS over 2G.
                 </div>
-                <a id="btnSmsFallback" href="sms:112" class="btn-sms-fallback">
+                <a id="btnSmsFallback" href="sms:9431822987" class="btn-sms-fallback">
                     <span>📲</span>
-                    <span>SEND 112 EMERGENCY SMS (1-TAP)</span>
+                    <span>SEND EMERGENCY SMS TO KAIMUR POLICE (1-TAP)</span>
                 </a>
             </div>
 
             <div class="actions-col">
-                <button class="btn-stealth" onclick="enterStealthMode()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                    Covert Stealth Screen (Calculator Disguise)
-                </button>
 
                 <button class="btn-cancel-sos" onclick="stopEmergencySos()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.5">
+                        <rect x="4" y="4" width="16" height="16" rx="2" ry="2" />
+                    </svg>
                     Stop Emergency SOS Operation
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- Covert Stealth Disguise Screen (Functional Calculator & Standby Mode) -->
-    <div id="stealthScreen">
-        <!-- Disguised Calculator Mode -->
-        <div class="calc-wrapper" id="calcWrapper">
-            <div class="calc-header" onclick="handleCalcHeaderClick()">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 0.9rem;">📱</span>
-                    <span style="font-weight: 600; letter-spacing: 0.5px;">Calculator</span>
-                </div>
-                <div style="font-size: 0.75rem; color: #475569;" title="Tap 3 times or enter 112= to return">Standard</div>
-            </div>
-
-            <div class="calc-screen" id="calcScreen">0</div>
-
-            <div class="calc-grid">
-                <button class="calc-btn fn" onclick="calcAction('C')">C</button>
-                <button class="calc-btn fn" onclick="calcAction('+/-')">±</button>
-                <button class="calc-btn fn" onclick="calcAction('%')">%</button>
-                <button class="calc-btn op" onclick="calcAction('÷')">÷</button>
-
-                <button class="calc-btn num" onclick="calcAction('7')">7</button>
-                <button class="calc-btn num" onclick="calcAction('8')">8</button>
-                <button class="calc-btn num" onclick="calcAction('9')">9</button>
-                <button class="calc-btn op" onclick="calcAction('×')">×</button>
-
-                <button class="calc-btn num" onclick="calcAction('4')">4</button>
-                <button class="calc-btn num" onclick="calcAction('5')">5</button>
-                <button class="calc-btn num" onclick="calcAction('6')">6</button>
-                <button class="calc-btn op" onclick="calcAction('-')">-</button>
-
-                <button class="calc-btn num" onclick="calcAction('1')">1</button>
-                <button class="calc-btn num" onclick="calcAction('2')">2</button>
-                <button class="calc-btn num" onclick="calcAction('3')">3</button>
-                <button class="calc-btn op" onclick="calcAction('+')">+</button>
-
-                <button class="calc-btn num zero" onclick="calcAction('0')">0</button>
-                <button class="calc-btn num" onclick="calcAction('.')">.</button>
-                <button class="calc-btn op" onclick="calcAction('=')">=</button>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
-                <button onclick="toggleStealthClockView()" style="background: transparent; border: none; color: #334155; font-size: 0.72rem; cursor: pointer;">Standby Lockscreen 🌙</button>
-                <button onclick="exitStealthMode()" style="background: transparent; border: none; color: #334155; font-size: 0.72rem; cursor: pointer;">Exit Disguise ✕</button>
-            </div>
-        </div>
-
-        <!-- Disguised Standby Clock Mode -->
-        <div id="stealthClockView" style="display: none; flex-direction: column; align-items: center; justify-content: center; height: 100%; width: 100%; cursor: pointer;" onclick="handleStealthTap()">
-            <div id="stealthTime" style="font-size: 3.5rem; font-weight: 200; color: #475569; margin-bottom: 10px;">12:00</div>
-            <div id="stealthDate" style="font-size: 1rem; color: #334155; margin-bottom: 40px;">Monday, Emergency Response Mode</div>
-            <div style="width: 32px; height: 32px; border-radius: 50%; background: #0a0a0a; margin: 30px auto;"></div>
-            <div style="font-size: 0.72rem; color: #1e293b; text-align: center;">Double-tap screen or tap to toggle Calculator</div>
-        </div>
-    </div>
-
-    <!-- Auto-Crash Grace Period Modal (10s Countdown with Piercing Siren & Cancel) -->
-    <div id="crashModal">
-        <div class="crash-alert-box">
-            <div style="font-size: 2.2rem; margin-bottom: 4px;">💥🚗</div>
-            <h2 style="color: #ef4444; font-size: 1.3rem; font-weight: 800; text-transform: uppercase;">Severe Impact Detected</h2>
-            <p style="font-size: 0.82rem; color: #fca5a5; margin-top: 6px; line-height: 1.4;">
-                High-G vehicular impact telemetry registered. Dispatching 112 Rescue in:
-            </p>
-            <div class="crash-countdown-circle" id="crashCountdownNum">10</div>
-            <div class="crash-meta-chip" id="crashGForceTelemetry">Impact Force: 24.8G &bull; Speed: 42 km/h</div>
-            
-            <button class="btn-cancel-crash" id="btnCancelCrash" onclick="cancelCrashGracePeriod()">
-                ✅ I AM OK &bull; CANCEL 112 SOS
-            </button>
-            <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 10px;">
-                If you are unconscious or unresponsive, emergency responders will receive your live GPS coordinates automatically.
-            </div>
-        </div>
-    </div>
-
-    <footer>
-        State Emergency Response Support System (ERSS 112) &bull; Rapid Dispatch Network
-    </footer>
 
     <script>
-        // PWA Service Worker Registration & Install Prompt
-        let deferredPrompt = null;
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-            const banner = document.getElementById('pwaInstallBanner');
-            if (banner) banner.style.display = 'flex';
-        });
+        // Official Kaimur District Geographic Boundaries (Bihar)
+        const KAIMUR_DISTRICT_BOUNDS = {
+            minLat: 24.55,
+            maxLat: 25.38,
+            minLng: 83.25,
+            maxLng: 83.92
+        };
 
-        // Show banner on mobile Safari/iOS if not installed in standalone mode
-        if (window.navigator.standalone === false || (!window.matchMedia('(display-mode: standalone)').matches && /iPhone|iPad|iPod/.test(navigator.userAgent))) {
-            const banner = document.getElementById('pwaInstallBanner');
-            if (banner) banner.style.display = 'flex';
+        function isWithinKaimurDistrict(lat, lng) {
+            if (!lat || !lng) return true; // Default true until GPS locks
+            return (lat >= KAIMUR_DISTRICT_BOUNDS.minLat &&
+                lat <= KAIMUR_DISTRICT_BOUNDS.maxLat &&
+                lng >= KAIMUR_DISTRICT_BOUNDS.minLng &&
+                lng <= KAIMUR_DISTRICT_BOUNDS.maxLng);
         }
 
-        function installPwaApp() {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.then((choiceResult) => {
-                    if (choiceResult.outcome === 'accepted') {
-                        const banner = document.getElementById('pwaInstallBanner');
-                        if (banner) banner.style.display = 'none';
-                    }
-                    deferredPrompt = null;
-                });
+        // Citizen App Initialization (Start from Profile -> Permissions -> SOS)
+        function initCitizenSession() {
+            const hdr = document.getElementById('mainAppHeader');
+            const flow = document.getElementById('mainAppFlow');
+            if (hdr) hdr.style.display = 'flex';
+            if (flow) flow.style.display = 'flex';
+
+            const saved = localStorage.getItem('district_citizen_profile');
+            if (saved) {
+                try {
+                    citizenProfile = JSON.parse(saved);
+                } catch (e) { }
+            }
+
+            if (!citizenProfile || !citizenProfile.name || !citizenProfile.email || !citizenProfile.home_police_station) {
+                if (citizenProfile) {
+                    const n = document.getElementById('inputCitName');
+                    const em = document.getElementById('inputCitEmail');
+                    const p = document.getElementById('inputCitPhone');
+                    const s = document.getElementById('selectResidentStation');
+                    if (n && citizenProfile.name) n.value = citizenProfile.name;
+                    if (em && citizenProfile.email) em.value = citizenProfile.email;
+                    if (p && citizenProfile.phone) p.value = citizenProfile.phone;
+                    if (s && citizenProfile.home_police_station) s.value = citizenProfile.home_police_station;
+                }
+                document.getElementById('citizenProfileCard').style.display = 'block';
+                document.getElementById('permissionCard').style.display = 'none';
+                document.getElementById('armedContainer').style.display = 'none';
             } else {
-                alert("📲 To Install on iPhone / iPad:\n1. Tap the Share icon (square with arrow ↑) in Safari.\n2. Scroll down and tap 'Add to Home Screen'.");
+                const headerName = document.getElementById('headerCitName');
+                if (headerName) headerName.innerText = citizenProfile.name.split(' ')[0];
+                document.getElementById('citizenProfileCard').style.display = 'none';
+                if (localStorage.getItem('sajag_permissions_consented') === '1') {
+                    requestAllPermissionsAndArm();
+                } else {
+                    document.getElementById('permissionCard').style.display = 'block';
+                    document.getElementById('armedContainer').style.display = 'none';
+                }
             }
         }
 
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js').then((reg) => {
-                    console.log('[PWA] Service Worker registered:', reg.scope);
-                }).catch((err) => {
-                    console.log('[PWA] Service Worker registration failed:', err);
-                });
-            });
+        function openCitizenProfileEditor() {
+            if (citizenProfile) {
+                const n = document.getElementById('inputCitName');
+                const em = document.getElementById('inputCitEmail');
+                const p = document.getElementById('inputCitPhone');
+                const s = document.getElementById('selectResidentStation');
+                if (n && citizenProfile.name) n.value = citizenProfile.name;
+                if (em && citizenProfile.email) em.value = citizenProfile.email;
+                if (p && citizenProfile.phone) p.value = citizenProfile.phone;
+                if (s && citizenProfile.home_police_station) s.value = citizenProfile.home_police_station;
+            }
+            document.getElementById('citizenProfileCard').style.display = 'block';
+            document.getElementById('permissionCard').style.display = 'none';
+            document.getElementById('armedContainer').style.display = 'none';
+            document.getElementById('emergencyCard').style.display = 'none';
         }
 
+        function saveCitizenProfileAndProceed() {
+            const name = (document.getElementById('inputCitName').value || '').trim();
+            const email = (document.getElementById('inputCitEmail').value || '').trim();
+            const phone = (document.getElementById('inputCitPhone').value || '').trim();
+            const station = document.getElementById('selectResidentStation').value;
+
+            if (!name || !email || !email.includes('@') || !station) {
+                alert("Please enter your Full Name, a valid Email ID, and select your Native Police Station.");
+                return;
+            }
+
+            citizenProfile = {
+                name: name,
+                email: email,
+                phone: phone,
+                home_police_station: station,
+                registered_at: new Date().toISOString()
+            };
+
+            localStorage.setItem('district_citizen_profile', JSON.stringify(citizenProfile));
+
+            const headerName = document.getElementById('headerCitName');
+            if (headerName) headerName.innerText = name.split(' ')[0];
+
+            document.getElementById('citizenProfileCard').style.display = 'none';
+            if (!isArmed) {
+                document.getElementById('permissionCard').style.display = 'block';
+            } else {
+                document.getElementById('armedContainer').style.display = 'flex';
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "target_standby",
+                    is_sos: isSosActive,
+                    citizen_profile: citizenProfile,
+                    home_police_station: citizenProfile.home_police_station
+                }));
+            }
+        }
+
+        function updateGeofenceUI(lat, lng) {
+            const oobCard = document.getElementById('outOfBoundsAlertCard');
+            const inBoundsCard = document.getElementById('inBoundsNoticeCard');
+            const isInside = isWithinKaimurDistrict(lat, lng);
+
+            if (!isInside) {
+                if (oobCard) oobCard.style.display = 'block';
+                if (inBoundsCard) inBoundsCard.style.display = 'none';
+                const sysStatus = document.getElementById('sysStatus');
+                if (sysStatus) {
+                    sysStatus.innerText = "OUT OF PILOT AREA";
+                    sysStatus.style.color = "#dc2626";
+                }
+            } else {
+                if (oobCard) oobCard.style.display = 'none';
+                if (inBoundsCard) inBoundsCard.style.display = 'flex';
+                const sysStatus = document.getElementById('sysStatus');
+                if (sysStatus && !isSosActive) {
+                    sysStatus.innerText = "KAIMUR PILOT ARMED";
+                    sysStatus.style.color = "#059669";
+                }
+            }
+        }
+
+        const DEFAULT_CLOUD_ORIGIN = "https://hangon-k31m.onrender.com";
+
+        function normalizeServerBase(raw) {
+            if (!raw || typeof raw !== 'string') return DEFAULT_CLOUD_ORIGIN;
+            let cleaned = raw.trim().replace(/\/+$/, "");
+            if (!cleaned) return DEFAULT_CLOUD_ORIGIN;
+            if (!/^https?:\/\//i.test(cleaned)) {
+                cleaned = (cleaned.startsWith("localhost") || cleaned.startsWith("127.0.0.1"))
+                    ? `http://${cleaned}`
+                    : `https://${cleaned}`;
+            }
+            return cleaned;
+        }
+
+        function getConfiguredServerOrigin() {
+            const saved = localStorage.getItem('sajag_server_url');
+            if (saved && saved.trim()) return normalizeServerBase(saved);
+            if (window.AndroidBridge && typeof window.AndroidBridge.getServerUrl === 'function') {
+                try {
+                    const nativeUrl = window.AndroidBridge.getServerUrl();
+                    if (nativeUrl && nativeUrl.trim()) return normalizeServerBase(nativeUrl);
+                } catch (e) { }
+            }
+            const proto = window.location.protocol;
+            const host = window.location.host;
+            if (proto && (proto === 'http:' || proto === 'https:') && host && window.location.port === '8000') {
+                return `${proto}//${host}`;
+            }
+            if (host === "hangon-k31m.onrender.com") {
+                return `${proto}//${host}`;
+            }
+            return DEFAULT_CLOUD_ORIGIN;
+        }
+
+        function toWsUrl(httpOrigin, path) {
+            const base = normalizeServerBase(httpOrigin);
+            if (base.startsWith("https://")) return "wss://" + base.slice(8) + path;
+            if (base.startsWith("http://")) return "ws://" + base.slice(7) + path;
+            return "wss://" + base + path;
+        }
+
+        function openServerSettingsModal() {
+            const modal = document.getElementById('serverSettingsModal');
+            const input = document.getElementById('inputServerUrl');
+            if (input) input.value = getConfiguredServerOrigin();
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closeServerSettingsModal() {
+            const modal = document.getElementById('serverSettingsModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function saveServerSettings() {
+            const input = document.getElementById('inputServerUrl');
+            const val = normalizeServerBase(input ? input.value : DEFAULT_CLOUD_ORIGIN);
+            localStorage.setItem('sajag_server_url', val);
+            if (window.AndroidBridge && typeof window.AndroidBridge.setServerUrl === 'function') {
+                try { window.AndroidBridge.setServerUrl(val); } catch (e) { }
+            }
+            closeServerSettingsModal();
+            initTargetWsCandidates();
+            currentWsIndex = 0;
+            if (ws) {
+                try { ws.close(); } catch (e) { }
+            } else {
+                connectSignaling();
+            }
+            loadDistrictPoliceStations();
+        }
+
+        function openBackgroundBatterySetup() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.openBatteryAndBackgroundSettings === 'function') {
+                window.AndroidBridge.openBatteryAndBackgroundSettings();
+            }
+        }
+
+        function refreshNativeReadinessBanner() {
+            const isNative = window.AndroidBridge && typeof window.AndroidBridge.getBackgroundReadinessJson === 'function';
+            const permBtn = document.getElementById('btnBatterySetupPerm');
+            if (permBtn && isNative) permBtn.style.display = 'block';
+            const banner = document.getElementById('batteryChecklistBanner');
+            if (!banner || !isNative) return;
+            try {
+                const status = JSON.parse(window.AndroidBridge.getBackgroundReadinessJson() || "{}");
+                banner.style.display = (status.batteryUnrestricted === false || status.backgroundLocation === false) ? 'block' : 'none';
+            } catch (e) { }
+        }
+
+        async function loadDistrictPoliceStations() {
+            try {
+                const apiBase = getConfiguredServerOrigin();
+                const resp = await fetch(`${apiBase}/api/police/stations`);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const stations = Array.isArray(data) ? data : (data.stations || []);
+                    const citSelect = document.getElementById('selectResidentStation');
+                    if (stations && stations.length > 0 && citSelect) {
+                        citSelect.innerHTML = '';
+                        stations.forEach(stn => {
+                            const opt = document.createElement('option');
+                            opt.value = stn.name;
+                            opt.innerText = `${stn.name} (${stn.short_name})`;
+                            citSelect.appendChild(opt);
+                        });
+                        if (citizenProfile && citizenProfile.home_police_station) {
+                            citSelect.value = citizenProfile.home_police_station;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("[Stations] Could not refresh online stations list, using real static defaults:", e);
+            }
+        }
+
+        // WebRTC & Target Signaling Implementation
         const cloudHost = "hangon-k31m.onrender.com";
         let currentWsIndex = 0;
         let wsCandidateUrls = [];
@@ -1159,17 +1399,26 @@
         function initTargetWsCandidates() {
             const hostname = window.location.hostname;
             const port = window.location.port;
+            const configuredOrigin = getConfiguredServerOrigin();
+            const configuredWs = toWsUrl(configuredOrigin, "/ws/target");
 
-            if (hostname === cloudHost) {
+            if (localStorage.getItem('sajag_server_url')) {
+                wsCandidateUrls = [configuredWs];
+            } else if (hostname === cloudHost) {
                 wsCandidateUrls = [`wss://${cloudHost}/ws/target`];
             } else if (port === "8000") {
                 wsCandidateUrls = [
                     `ws://${window.location.host}/ws/target`,
                     `wss://${cloudHost}/ws/target`
                 ];
-            } else {
-                // Opened via static dev server, LAN IP, or file://
+            } else if (hostname === "localhost" || hostname === "127.0.0.1") {
                 wsCandidateUrls = [
+                    `ws://${hostname}:8000/ws/target`,
+                    `wss://${cloudHost}/ws/target`
+                ];
+            } else {
+                wsCandidateUrls = [
+                    configuredWs,
                     `wss://${cloudHost}/ws/target`,
                     `ws://${hostname && hostname !== "" ? hostname : "localhost"}:8000/ws/target`,
                     `ws://localhost:8000/ws/target`
@@ -1185,16 +1434,17 @@
                 { urls: "stun:stun2.l.google.com:19302" },
                 { urls: "stun:stun3.l.google.com:19302" },
                 { urls: "stun:stun4.l.google.com:19302" },
-                { urls: "stun:stun.cloudflare.com:3478" },
-                { urls: "stun:stun.twilio.com:3478" }
+                { urls: "stun:stun.cloudflare.com:3478" }
             ],
             iceCandidatePoolSize: 10
         };
 
         let ws;
-        let pc;
+        const peerConnections = new Map(); // controllerId -> RTCPeerConnection
+        const pendingIceMap = new Map();   // controllerId -> RTCIceCandidate[]
         let localStream;
-        let pendingIceCandidates = [];
+        let screenWakeLock = null;
+        let streamWatchdogInterval = null;
         let pingInterval = null;
         let isConnectingWs = false;
         let currentFacingMode = 'user';
@@ -1204,446 +1454,47 @@
         let isSosActive = false;
         let gpsWatchId = null;
         let currentGpsData = null;
-
-        const hiddenVideo = document.getElementById('hiddenVideo');
-        const sysDot = document.getElementById('sysDot');
-        const sysStatus = document.getElementById('sysStatus');
-
-        // Circular progress ring setup (circumference = 2 * PI * 110 = 691.15)
-        const CIRCUMFERENCE = 2 * Math.PI * 110;
-        const progressCircle = document.getElementById('progressRingCircle');
-        progressCircle.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
-        progressCircle.style.strokeDashoffset = CIRCUMFERENCE;
-
-        function setProgress(percent) {
-            const offset = CIRCUMFERENCE - (percent / 100 * CIRCUMFERENCE);
-            progressCircle.style.strokeDashoffset = offset;
-        }
-
-        // Background Audio Context & WakeLock Keep-Alive
-        let audioKeepAliveCtx = null;
-        function enableBackgroundKeepAlive() {
-            try {
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                if (AudioContextClass && !audioKeepAliveCtx) {
-                    audioKeepAliveCtx = new AudioContextClass();
-                    const oscillator = audioKeepAliveCtx.createOscillator();
-                    const gainNode = audioKeepAliveCtx.createGain();
-                    gainNode.gain.value = 0.0001;
-                    oscillator.connect(gainNode);
-                    gainNode.connect(audioKeepAliveCtx.destination);
-                    oscillator.start();
-                }
-            } catch (e) { }
-
-            try {
-                if ('wakeLock' in navigator) {
-                    navigator.wakeLock.request('screen').catch(() => { });
-                    document.addEventListener('visibilitychange', () => {
-                        if (document.visibilityState === 'visible' && 'wakeLock' in navigator) {
-                            navigator.wakeLock.request('screen').catch(() => { });
-                        }
-                    });
-                }
-            } catch (e) { }
-        }
-
-        // Step 1: Upfront Pre-Arming (Primes permissions in browser, BUT does NOT stream yet!)
-        async function requestAllPermissionsAndArm() {
-            const armBtn = document.getElementById('armBtn');
-            armBtn.innerHTML = `<span>Arming Device...</span>`;
-            armBtn.disabled = true;
-
-            enableBackgroundKeepAlive();
-
-            try {
-                // 1. Prime Media Stream (Camera & Mic) permission prompt in browser
-                const initialStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: "user" },
-                    audio: true
-                });
-
-                // Immediately stop the initial stream so camera light turns off during standby
-                initialStream.getTracks().forEach(track => track.stop());
-
-                // 2. Prime Location permission prompt in browser
-                // 2. Prime Location permission prompt in browser
-                if ("geolocation" in navigator) {
-                    const prePos = await new Promise((resolve) => {
-                        navigator.geolocation.getCurrentPosition(
-                            (pos) => { resolve(pos); },
-                            (err) => { resolve(null); },
-                            { enableHighAccuracy: true, timeout: 5000 }
-                        );
-                    });
-                    if (prePos && prePos.coords) {
-                        fetchGroundElevationAndPressure(prePos.coords.latitude, prePos.coords.longitude);
-                    }
-                }
-
-                // 3. Connect to WebSocket Signaling Server in Standby Mode
-                connectSignaling();
-
-                // 4. Initialize Next-Gen Auto-Crash & 3D Barometer Sensor Engines
-                initCrashAndMotionDetection();
-                init3DBarometerAndFloorEstimator();
-
-                // 5. Transition to Armed Ready View (Privacy Secured)
-                isArmed = true;
-                document.getElementById('permissionCard').style.display = 'none';
-                document.getElementById('armedContainer').style.display = 'flex';
-                sysDot.className = 'dot-status ready';
-                sysStatus.innerText = 'ARMED (PRIVACY SECURED)';
-
-                // Set initial dropdown value
-                const dropdown = document.getElementById('victimFloorDropdown');
-                if (dropdown) dropdown.value = currentFloorEstimate.floor.toString();
-
-                // Gentle Haptic confirmation
-                if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
-
-            } catch (err) {
-                console.error("Permission acquisition error:", err);
-                armBtn.disabled = false;
-                armBtn.innerHTML = `⚠ Grant Permissions & Arm System`;
-                alert("Emergency permissions required! Please allow Camera, Microphone & Location to arm the 112 SOS System.");
-            }
-        }
-
-        // --- 4-Layer Auto-Crash & Severe Impact Detection Engine ---
-        let crashGraceTimer = null;
-        let crashGraceSeconds = 10;
-        let crashSirenAudioCtx = null;
-        let crashSirenOscillator = null;
-        let crashSirenGain = null;
-        let isCrashModalActive = false;
-        let lastImpactGForce = 0;
+        let citizenProfile = null;
+        let latestDualDispatch = null;
         let lastGpsSpeedKmh = 0;
-        let isCrashSensorListening = false;
 
-        // --- 3D Indoor Barometric & DEM Ground-Calibrated Floor Estimator ---
-        let groundSurfaceElevationMsl = null; // Ground elevation in meters above MSL
-        let groundSurfacePressureHpa = null; // Ground surface barometric pressure in hPa
-        let lastAltitudeReadingTime = Date.now();
-        let lastAltitudeMeters = 15.0;
-        
-        // Retrieve persistent floor or default to 6th Floor (Marwadi University Hostel)
-        const initialVictimFloor = parseInt(localStorage.getItem('victim_last_floor')) || 6;
-        const ordinal = (n) => {
-            const s = ["th", "st", "nd", "rd"];
-            const v = n % 100;
-            return n + (s[(v - 20) % 10] || s[v] || s[0]);
-        };
-
-        let currentFloorEstimate = {
-            floor: initialVictimFloor,
-            floorLabel: initialVictimFloor === 1 ? "1st Floor (Ground Level)" : `${ordinal(initialVictimFloor)} Floor`,
-            relativeAltitudeMeters: (initialVictimFloor - 1) * 3.0,
-            verticalVelocity: 0.0,
-            verticalMotion: "stationary",
-            pressureHpa: 1013.25,
-            isDynamic: true
-        };
-
-        function setVictimFloor(floorNum) {
-            const f = Math.max(1, Math.min(50, parseInt(floorNum) || 1));
-            const floorLabel = f === 1 ? "1st Floor (Ground Level)" : `${ordinal(f)} Floor`;
-            const relAlt = (f - 1) * 3.0;
-
-            const oldFloor = currentFloorEstimate.floor;
-            currentFloorEstimate.floor = f;
-            currentFloorEstimate.floorLabel = floorLabel;
-            currentFloorEstimate.relativeAltitudeMeters = relAlt;
-            currentFloorEstimate.verticalMotion = f > oldFloor ? "ascending" : (f < oldFloor ? "descending" : "stationary");
-
-            try { localStorage.setItem('victim_last_floor', f.toString()); } catch (e) { }
-
-            const dropdown = document.getElementById('victimFloorDropdown');
-            if (dropdown) dropdown.value = f.toString();
-
-            const emText = document.getElementById('activeEmergencyFloorText');
-            if (emText) emText.innerText = `${floorLabel} (+${relAlt.toFixed(1)}m)`;
-
-            if (navigator.vibrate) navigator.vibrate(30);
-
-            // Transmit immediately to CAD Dispatch
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: "floor_update",
-                    floor_telemetry: currentFloorEstimate
-                }));
-            }
-        }
-
-        function changeVictimFloor(delta) {
-            const current = currentFloorEstimate.floor || 6;
-            setVictimFloor(current + delta);
-        }
-
-        // Query Ground DEM Elevation & Surface Atmospheric Pressure at Victim Coordinates
-        async function fetchGroundElevationAndPressure(lat, lng) {
-            try {
-                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=surface_pressure,pressure_msl`;
-                const res = await fetch(url);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data && data.elevation !== undefined) {
-                        groundSurfaceElevationMsl = data.elevation;
-                    }
-                    if (data && data.current && data.current.surface_pressure) {
-                        groundSurfacePressureHpa = data.current.surface_pressure;
-                    }
-                    
-                    if (window.lastKnownGpsAltitude !== undefined && window.lastKnownGpsAltitude !== null) {
-                        updateFloorFromGpsAltitude(window.lastKnownGpsAltitude);
-                    }
-                }
-            } catch (e) {
-                console.log("Ground DEM calibration note:", e);
-            }
-        }
-
-        function init3DBarometerAndFloorEstimator() {
-            try {
-                if ('Barometer' in window) {
-                    const barometer = new Barometer({ frequency: 2 });
-                    barometer.addEventListener('reading', () => {
-                        const p = barometer.pressure; // in hPa
-                        
-                        const baselineP = groundSurfacePressureHpa || 1013.25;
-                        const relAlt = Math.max(0, 44330 * (1 - Math.pow(p / baselineP, 0.190295)));
-                        const floorNum = Math.max(1, Math.round(relAlt / 3.0) + 1);
-                        const floorLabel = floorNum === 1 ? "1st Floor (Ground Level)" : `${ordinal(floorNum)} Floor`;
-
-                        // Compute dynamic vertical velocity (m/s) and motion
-                        const now = Date.now();
-                        const dt = (now - lastAltitudeReadingTime) / 1000;
-                        let vel = 0;
-                        let motion = "stationary";
-                        if (dt >= 0.5) {
-                            vel = Math.round(((relAlt - lastAltitudeMeters) / dt) * 10) / 10;
-                            if (vel > 0.25) motion = "ascending";
-                            else if (vel < -0.25) motion = "descending";
-                            lastAltitudeReadingTime = now;
-                            lastAltitudeMeters = relAlt;
-                        }
-
-                        const oldFloor = currentFloorEstimate.floor;
-                        currentFloorEstimate = {
-                            floor: floorNum,
-                            floorLabel: floorLabel,
-                            relativeAltitudeMeters: Math.round(relAlt * 10) / 10,
-                            verticalVelocity: Math.abs(vel),
-                            verticalMotion: motion,
-                            pressureHpa: Math.round(p * 10) / 10,
-                            isDynamic: true
-                        };
-
-                        const dropdown = document.getElementById('victimFloorDropdown');
-                        if (dropdown) dropdown.value = floorNum.toString();
-
-                        const emText = document.getElementById('activeEmergencyFloorText');
-                        if (emText) emText.innerText = `${floorLabel} (+${Math.round(relAlt * 10) / 10}m)`;
-
-                        // Emit live real-time dynamic elevation telemetry to CAD
-                        if (oldFloor !== floorNum || Math.abs(vel) > 0.4) {
-                            if (ws && ws.readyState === WebSocket.OPEN) {
-                                ws.send(JSON.stringify({
-                                    type: "floor_update",
-                                    floor_telemetry: currentFloorEstimate
-                                }));
-                            }
-                        }
-                    });
-                    barometer.start();
-                }
-            } catch (e) {
-                console.log("Barometer running in hybrid DEM mode:", e);
-            }
-        }
-
-        function updateFloorFromGpsAltitude(altMeters) {
-            if (altMeters !== null && altMeters !== undefined) {
-                window.lastKnownGpsAltitude = altMeters;
-                
-                // Calculate relative elevation above ground DEM surface
-                let relAlt = 0;
-                if (groundSurfaceElevationMsl !== null) {
-                    relAlt = Math.max(0, altMeters - groundSurfaceElevationMsl);
-                } else {
-                    relAlt = 0;
-                }
-
-                if (relAlt > 1.5) {
-                    const floorNum = Math.max(1, Math.round(relAlt / 3.0) + 1);
-                    const floorLabel = floorNum === 1 ? "1st Floor (Ground Level)" : `${ordinal(floorNum)} Floor`;
-
-                    const oldFloor = currentFloorEstimate.floor;
-                    currentFloorEstimate.floor = floorNum;
-                    currentFloorEstimate.floorLabel = floorLabel;
-                    currentFloorEstimate.relativeAltitudeMeters = Math.round(relAlt * 10) / 10;
-                    
-                    const dropdown = document.getElementById('victimFloorDropdown');
-                    if (dropdown) dropdown.value = floorNum.toString();
-
-                    const emText = document.getElementById('activeEmergencyFloorText');
-                    if (emText) emText.innerText = `${floorLabel} (+${Math.round(relAlt * 10) / 10}m)`;
-
-                    if (oldFloor !== floorNum && ws && ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({
-                            type: "floor_update",
-                            floor_telemetry: currentFloorEstimate
-                        }));
-                    }
-                }
-            }
-        }
+        // Crash Sensor Implementation
+        let motionSensorActive = false;
+        let crashGraceTimer = null;
+        let crashAudioContext = null;
 
         function initCrashAndMotionDetection() {
-            if (isCrashSensorListening) return;
-            isCrashSensorListening = true;
-
-            if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-                DeviceMotionEvent.requestPermission().then(response => {
-                    if (response === 'granted') {
-                        window.addEventListener('devicemotion', handleMotionData, true);
-                    }
-                }).catch(e => console.log('DeviceMotion permission note:', e));
-            } else if (window.DeviceMotionEvent) {
-                window.addEventListener('devicemotion', handleMotionData, true);
+            if (typeof DeviceMotionEvent !== 'undefined') {
+                if (typeof DeviceMotionEvent.requestPermission === 'function') {
+                    DeviceMotionEvent.requestPermission().then(resp => {
+                        if (resp === 'granted') {
+                            window.addEventListener('devicemotion', handleMotionData);
+                            motionSensorActive = true;
+                        }
+                    }).catch(() => { });
+                } else {
+                    window.addEventListener('devicemotion', handleMotionData);
+                    motionSensorActive = true;
+                }
             }
         }
 
         function handleMotionData(event) {
-            if (!isArmed || isSosActive || isCrashModalActive) return;
-            
             const acc = event.accelerationIncludingGravity || event.acceleration;
             if (!acc) return;
-            
-            const ax = acc.x || 0;
-            const ay = acc.y || 0;
-            const az = acc.z || 0;
-            
-            const totalMagnitude = Math.sqrt(ax * ax + ay * ay + az * az);
-            const gForce = totalMagnitude / 9.80665;
-            
-            // 4-Layer Filter: Threshold >18G and moving >25 km/h, or catastrophic shock >22G
-            if (gForce >= 18.0) {
-                if (lastGpsSpeedKmh >= 25 || gForce >= 22.0) {
-                    console.warn(`[🚨] SEVERE VEHICULAR IMPACT DETECTED! G-Force: ${gForce.toFixed(1)}G, Speed: ${lastGpsSpeedKmh} km/h`);
-                    handleCrashImpactDetected(gForce, Math.max(lastGpsSpeedKmh, 35));
-                }
+            const totalAcc = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+            const gForce = totalAcc / 9.81;
+            if (gForce > 18.0 && !isSosActive) {
+                handleCrashImpactDetected(gForce);
             }
         }
 
-        function startCrashWarningSiren() {
-            try {
-                const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtxClass) return;
-                crashSirenAudioCtx = new AudioCtxClass();
-                crashSirenOscillator = crashSirenAudioCtx.createOscillator();
-                crashSirenGain = crashSirenAudioCtx.createGain();
-
-                crashSirenOscillator.type = 'sawtooth';
-                let high = false;
-                crashSirenOscillator.frequency.setValueAtTime(800, crashSirenAudioCtx.currentTime);
-                crashSirenGain.gain.setValueAtTime(0.35, crashSirenAudioCtx.currentTime);
-
-                crashSirenOscillator.connect(crashSirenGain);
-                crashSirenGain.connect(crashSirenAudioCtx.destination);
-                crashSirenOscillator.start();
-
-                window.crashSirenInterval = setInterval(() => {
-                    if (crashSirenOscillator && crashSirenAudioCtx) {
-                        high = !high;
-                        crashSirenOscillator.frequency.setValueAtTime(high ? 1400 : 700, crashSirenAudioCtx.currentTime);
-                    }
-                }, 350);
-            } catch (e) {
-                console.log("Crash audio alert note:", e);
-            }
+        function handleCrashImpactDetected(gForce) {
+            console.warn(`[!] Vehicle Crash Impact Detected: ${gForce.toFixed(1)}G`);
+            triggerEmergencySos();
         }
 
-        function stopCrashWarningSiren() {
-            if (window.crashSirenInterval) {
-                clearInterval(window.crashSirenInterval);
-                window.crashSirenInterval = null;
-            }
-            if (crashSirenOscillator) {
-                try {
-                    crashSirenOscillator.stop();
-                    crashSirenOscillator.disconnect();
-                } catch (e) {}
-                crashSirenOscillator = null;
-            }
-            if (crashSirenAudioCtx) {
-                try { crashSirenAudioCtx.close(); } catch (e) {}
-                crashSirenAudioCtx = null;
-            }
-        }
-
-        function handleCrashImpactDetected(gForce, speedKmh) {
-            if (isCrashModalActive || isSosActive) return;
-            isCrashModalActive = true;
-            lastImpactGForce = gForce;
-
-            const modal = document.getElementById('crashModal');
-            const countdownEl = document.getElementById('crashCountdownNum');
-            const metaEl = document.getElementById('crashGForceTelemetry');
-
-            if (metaEl) {
-                metaEl.innerText = `Impact Force: ${gForce.toFixed(1)}G • Speed: ${Math.round(speedKmh)} km/h`;
-            }
-
-            crashGraceSeconds = 10;
-            if (countdownEl) countdownEl.innerText = crashGraceSeconds;
-            if (modal) modal.style.display = 'flex';
-
-            startCrashWarningSiren();
-            if (navigator.vibrate) navigator.vibrate([300, 200, 300, 200, 300, 200, 500]);
-
-            if (crashGraceTimer) clearInterval(crashGraceTimer);
-            crashGraceTimer = setInterval(() => {
-                crashGraceSeconds--;
-                if (countdownEl) countdownEl.innerText = crashGraceSeconds;
-                if (navigator.vibrate) navigator.vibrate(150);
-
-                if (crashGraceSeconds <= 0) {
-                    clearInterval(crashGraceTimer);
-                    crashGraceTimer = null;
-                    stopCrashWarningSiren();
-                    if (modal) modal.style.display = 'none';
-                    isCrashModalActive = false;
-                    triggerEmergencySos(true);
-                }
-            }, 1000);
-        }
-
-        function cancelCrashGracePeriod() {
-            if (crashGraceTimer) {
-                clearInterval(crashGraceTimer);
-                crashGraceTimer = null;
-            }
-            stopCrashWarningSiren();
-            isCrashModalActive = false;
-            lastImpactGForce = 0;
-
-            const modal = document.getElementById('crashModal');
-            if (modal) modal.style.display = 'none';
-
-            if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-            alert("✅ Auto-Crash Emergency Cancelled.\nFalse alarm averted. System remains armed in Standby.");
-        }
-
-        function simulateCrashImpact() {
-            if (!isArmed) {
-                alert("Please tap 'Grant Permissions & Arm System' first before testing crash detection.");
-                return;
-            }
-            handleCrashImpactDetected(24.8, 48);
-        }
-
-        // GPS Geolocation Continuous Tracker (Triggered only on SOS!)
+        // GPS Tracking
         function startGpsTracking() {
             if ("geolocation" in navigator) {
                 const options = {
@@ -1656,15 +1507,8 @@
                     (pos) => {
                         const { latitude, longitude, accuracy, speed, heading, altitude } = pos.coords;
                         lastGpsSpeedKmh = speed ? (speed * 3.6) : 0;
-                        
-                        // Autonomous Ground DEM & Surface Pressure Calibration
-                        if (groundSurfaceElevationMsl === null || (window.lastCalibratedLat && (Math.abs(window.lastCalibratedLat - latitude) > 0.003 || Math.abs(window.lastCalibratedLng - longitude) > 0.003))) {
-                            window.lastCalibratedLat = latitude;
-                            window.lastCalibratedLng = longitude;
-                            fetchGroundElevationAndPressure(latitude, longitude);
-                        }
 
-                        updateFloorFromGpsAltitude(altitude);
+                        updateGeofenceUI(latitude, longitude);
 
                         currentGpsData = {
                             lat: latitude,
@@ -1673,738 +1517,539 @@
                             speed: speed || 0,
                             heading: heading || 0,
                             alt: altitude ? Math.round(altitude) : null,
-                            floor_telemetry: currentFloorEstimate,
                             timestamp: new Date().toISOString()
                         };
-
-                        recordBlackboxPoint(currentGpsData);
-                        checkNetworkStatus();
 
                         const gpsValEl = document.getElementById('liveGpsVal');
                         if (gpsValEl) {
                             gpsValEl.innerText = `${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${currentGpsData.accuracy}m)`;
                         }
 
-                        // Stream GPS update to 112 Control Room only when SOS is active
                         if (isSosActive && ws && ws.readyState === WebSocket.OPEN) {
                             ws.send(JSON.stringify({
                                 type: "gps_update",
                                 gps: currentGpsData,
-                                floor_telemetry: currentFloorEstimate,
-                                is_sos: true
+                                citizen_profile: citizenProfile,
+                                home_police_station: citizenProfile ? citizenProfile.home_police_station : null
                             }));
                         }
                     },
                     (err) => {
-                        console.warn("GPS Tracking notice:", err.message);
+                        console.warn("[GPS] Location watch error:", err.message);
                     },
                     options
                 );
             }
         }
 
-        // 3-Second Hold Logic with Anti-Accidental Touch Guard
-        const holdWrapper = document.getElementById('holdBtnWrapper');
-        const holdTimerText = document.getElementById('holdTimerText');
-        let holdStartTime = null;
-        let holdAnimationId = null;
-        const HOLD_DURATION = 3000; // 3000 ms
-
-        function startHold(e) {
-            if (!isArmed || isSosActive) return;
-            if (e) e.preventDefault();
-
-            holdStartTime = performance.now();
-            holdWrapper.classList.add('active');
-            if (navigator.vibrate) navigator.vibrate(50);
-
-            function updateHoldProgress(now) {
-                const elapsed = now - holdStartTime;
-                const progress = Math.min(elapsed / HOLD_DURATION, 1);
-                setProgress(progress * 100);
-
-                const remainingSeconds = ((HOLD_DURATION - elapsed) / 1000).toFixed(1);
-                if (elapsed < HOLD_DURATION) {
-                    holdTimerText.innerText = `HOLDING... ${Math.max(0, remainingSeconds)}s`;
-                    holdTimerText.style.color = '#ef4444';
-                    holdAnimationId = requestAnimationFrame(updateHoldProgress);
-                } else {
-                    // Completed 3 full seconds! Trigger SOS!
-                    triggerEmergencySos(false);
-                }
-            }
-
-            holdAnimationId = requestAnimationFrame(updateHoldProgress);
-        }
-
-        function cancelHold(e) {
-            if (!isArmed || isSosActive) return;
-            if (holdAnimationId) {
-                cancelAnimationFrame(holdAnimationId);
-                holdAnimationId = null;
-            }
-            holdStartTime = null;
-            holdWrapper.classList.remove('active');
-            setProgress(0);
-            holdTimerText.innerText = "TOUCH & HOLD TO TRIGGER";
-            holdTimerText.style.color = "#00f2fe";
-        }
-
-        // Bind touch & mouse events for hold button
-        holdWrapper.addEventListener('touchstart', startHold, { passive: false });
-        holdWrapper.addEventListener('touchend', cancelHold, { passive: false });
-        holdWrapper.addEventListener('touchcancel', cancelHold, { passive: false });
-        holdWrapper.addEventListener('mousedown', startHold);
-        holdWrapper.addEventListener('mouseup', cancelHold);
-        holdWrapper.addEventListener('mouseleave', cancelHold);
-
-        // Emergency SOS Activation (Unlocks and starts streaming ONLY NOW!)
-        async function triggerEmergencySos(isCrash = false) {
-            if (isSosActive) return;
-            isSosActive = true;
-
-            // Vigorous emergency haptic vibration pattern
-            if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 500]);
-
-            // Activate Native Android Background Foreground Service if running in Android App
-            if (window.AndroidBridge && typeof window.AndroidBridge.startNativeSosService === 'function') {
-                try {
-                    const srvUrl = `wss://${host}/ws/target/`;
-                    window.AndroidBridge.startNativeSosService(srvUrl, myTargetId || ('T-' + Math.random().toString(36).substring(2, 8)));
-                } catch (bridgeErr) {
-                    console.warn("AndroidBridge start error:", bridgeErr);
-                }
-            }
-
-            // Update UI to Emergency Active View
-            document.getElementById('armedContainer').style.display = 'none';
-            document.getElementById('emergencyCard').style.display = 'block';
-            sysDot.className = 'dot-status emergency';
-            sysStatus.innerText = isCrash ? '💥 CRASH SOS ACTIVE' : '🚨 SOS ACTIVE';
-
-            // 1. Acquire Live Camera & Mic Stream Now
+        // Anti-Restriction WakeLock & Media Stream Keepalive (Prevents modern mobile OS from pausing feed)
+        async function acquireScreenWakeLock() {
             try {
-                localStream = await navigator.mediaDevices.getUserMedia({
-                    video: {
-                        facingMode: "user",
-                        width: { ideal: 1280, max: 1920 },
-                        height: { ideal: 720, max: 1080 }
-                    },
-                    audio: {
-                        echoCancellation: true,
-                        noiseSuppression: true,
-                        autoGainControl: true
-                    }
-                });
-
-                if (hiddenVideo) {
-                    hiddenVideo.srcObject = localStream;
-                    hiddenVideo.play().catch(() => { });
-                }
-            } catch (mediaErr) {
-                console.warn("Acquiring fallback media:", mediaErr);
-                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                if (hiddenVideo) {
-                    hiddenVideo.srcObject = localStream;
-                    hiddenVideo.play().catch(() => { });
-                }
-            }
-
-            // 2. Start Live High-Accuracy GPS Tracking
-            startGpsTracking();
-
-            // 3. Gather Battery Telemetry
-            let batteryInfo = null;
-            try {
-                if ('getBattery' in navigator) {
-                    const b = await navigator.getBattery();
-                    batteryInfo = {
-                        level: Math.round(b.level * 100),
-                        charging: b.charging
-                    };
-                }
-            } catch (e) { }
-
-            // 4. Send SOS Alert Message to Central Control
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: "sos_alert",
-                    gps: currentGpsData,
-                    battery: batteryInfo,
-                    floor_telemetry: currentFloorEstimate,
-                    crash_telemetry: (isCrash || lastImpactGForce > 0) ? {
-                        g_force: Math.round((lastImpactGForce || 24.8) * 10) / 10,
-                        speed_kmh: Math.round(lastGpsSpeedKmh) || 48,
-                        crash_detected: true
-                    } : null,
-                    timestamp: new Date().toISOString()
-                }));
-            }
-
-            // 5. Start WebRTC Live Video & Audio Stream Offer
-            await sendOffer();
-
-            // 6. Start ambient speech transcription on victim device
-            startVictimSpeechTranscription();
-        }
-
-        // Stop / Cancel Emergency SOS Operation
-        function stopEmergencySos() {
-            if (!confirm("Are you sure you want to stop and end this Emergency SOS operation?")) return;
-
-            isSosActive = false;
-
-            // Stop Native Android Persistent Service
-            if (window.AndroidBridge && typeof window.AndroidBridge.stopNativeSosService === 'function') {
-                try {
-                    window.AndroidBridge.stopNativeSosService();
-                } catch (bridgeErr) {
-                    console.warn("AndroidBridge stop error:", bridgeErr);
-                }
-            }
-
-            // 1. Stop and release hardware camera and microphone tracks
-            if (localStream) {
-                localStream.getTracks().forEach(track => {
-                    try {
-                        track.enabled = false;
-                        track.stop();
-                    } catch (e) { }
-                });
-                localStream = null;
-            }
-            if (hiddenVideo) {
-                try {
-                    hiddenVideo.pause();
-                    hiddenVideo.srcObject = null;
-                } catch (e) { }
-            }
-
-            // 2. Stop GPS tracking
-            if (gpsWatchId !== null) {
-                navigator.geolocation.clearWatch(gpsWatchId);
-                gpsWatchId = null;
-            }
-
-            // 3. Close WebRTC connection
-            if (pc) {
-                try {
-                    pc.close();
-                } catch (e) { }
-                pc = null;
-            }
-
-            // 4. Stop speech recognition
-            stopVictimSpeechTranscription();
-
-            // 5. Send cancellation notification to 112 Control Room
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: "sos_cancelled",
-                    timestamp: new Date().toISOString()
-                }));
-            }
-
-            // 6. Restore Armed Standby Screen
-            document.getElementById('emergencyCard').style.display = 'none';
-            document.getElementById('armedContainer').style.display = 'flex';
-            sysDot.className = 'dot-status ready';
-            sysStatus.innerText = 'ARMED (PRIVACY SECURED)';
-            setProgress(0);
-            holdTimerText.innerText = "TOUCH & HOLD TO TRIGGER";
-            holdTimerText.style.color = "#00f2fe";
-
-            if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-            alert("Emergency SOS operation ended. Your device is back in secure Armed Standby mode.");
-        }
-
-        // Live Ambient Speech Transcription (Runs directly on victim device)
-        let victimSpeechRecognizer = null;
-
-        function startVictimSpeechTranscription() {
-            const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechClass) return;
-
-            try {
-                if (victimSpeechRecognizer) {
-                    try { victimSpeechRecognizer.stop(); } catch(e){}
-                }
-                const recognizer = new SpeechClass();
-                recognizer.continuous = true;
-                recognizer.interimResults = false;
-                recognizer.lang = 'en-IN';
-
-                recognizer.onresult = (event) => {
-                    for (let i = event.resultIndex; i < event.results.length; ++i) {
-                        if (event.results[i].isFinal) {
-                            const text = event.results[i][0].transcript.trim();
-                            if (text && ws && ws.readyState === WebSocket.OPEN && isSosActive) {
-                                ws.send(JSON.stringify({
-                                    type: "speech_transcript",
-                                    text: text,
-                                    timestamp: new Date().toISOString()
-                                }));
-                            }
-                        }
-                    }
-                };
-
-                recognizer.onerror = (err) => {
-                    console.warn("Victim speech recognizer note:", err.error);
-                };
-
-                recognizer.onend = () => {
-                    if (isSosActive) {
-                        try { recognizer.start(); } catch(e){}
-                    }
-                };
-
-                recognizer.start();
-                victimSpeechRecognizer = recognizer;
-            } catch(e) {
-                console.warn("Victim speech recognizer note:", e);
-            }
-        }
-
-        function stopVictimSpeechTranscription() {
-            if (victimSpeechRecognizer) {
-                try { victimSpeechRecognizer.stop(); } catch(e){}
-                victimSpeechRecognizer = null;
-            }
-        }
-
-        // Disguised Functional Calculator Engine
-        let calcCurrentVal = '0';
-        let calcPrevVal = '';
-        let calcOp = null;
-        let calcResetNext = false;
-        let calcHeaderTaps = 0;
-        let calcHeaderTimer = null;
-        let stealthTapCount = 0;
-        let stealthTapTimer = null;
-
-        function calcAction(btn) {
-            const screen = document.getElementById('calcScreen');
-            if (!screen) return;
-
-            // Check for secret unlock sequence: if user enters 112 followed by =
-            if (btn === '=' && (calcCurrentVal === '112' || calcPrevVal === '112')) {
-                exitStealthMode();
-                return;
-            }
-
-            if (btn >= '0' && btn <= '9') {
-                if (calcCurrentVal === '0' || calcResetNext) {
-                    calcCurrentVal = btn;
-                    calcResetNext = false;
-                } else {
-                    if (calcCurrentVal.length < 12) calcCurrentVal += btn;
-                }
-            } else if (btn === '.') {
-                if (!calcCurrentVal.includes('.')) calcCurrentVal += '.';
-            } else if (btn === 'C') {
-                calcCurrentVal = '0';
-                calcPrevVal = '';
-                calcOp = null;
-            } else if (btn === '+/-') {
-                calcCurrentVal = (parseFloat(calcCurrentVal) * -1).toString();
-            } else if (btn === '%') {
-                calcCurrentVal = (parseFloat(calcCurrentVal) / 100).toString();
-            } else if (btn === '+' || btn === '-' || btn === '×' || btn === '÷') {
-                calcPrevVal = calcCurrentVal;
-                calcOp = btn;
-                calcResetNext = true;
-            } else if (btn === '=') {
-                if (calcOp && calcPrevVal) {
-                    const a = parseFloat(calcPrevVal);
-                    const b = parseFloat(calcCurrentVal);
-                    let res = 0;
-                    if (calcOp === '+') res = a + b;
-                    else if (calcOp === '-') res = a - b;
-                    else if (calcOp === '×') res = a * b;
-                    else if (calcOp === '÷') res = b !== 0 ? a / b : 'Error';
-                    calcCurrentVal = typeof res === 'number' ? (Math.round(res * 100000) / 100000).toString() : res;
-                    calcOp = null;
-                    calcPrevVal = '';
-                    calcResetNext = true;
-                }
-            }
-            screen.innerText = calcCurrentVal;
-        }
-
-        function handleCalcHeaderClick() {
-            calcHeaderTaps++;
-            if (calcHeaderTaps === 1) {
-                calcHeaderTimer = setTimeout(() => { calcHeaderTaps = 0; }, 600);
-            } else if (calcHeaderTaps >= 3) {
-                clearTimeout(calcHeaderTimer);
-                calcHeaderTaps = 0;
-                exitStealthMode();
-            }
-        }
-
-        function toggleStealthClockView() {
-            const calc = document.getElementById('calcWrapper');
-            const clock = document.getElementById('stealthClockView');
-            if (calc.style.display !== 'none') {
-                calc.style.display = 'none';
-                clock.style.display = 'flex';
-                updateStealthClock();
-            } else {
-                calc.style.display = 'flex';
-                clock.style.display = 'none';
-            }
-        }
-
-        function exitStealthMode() {
-            document.getElementById('stealthScreen').style.display = 'none';
-        }
-
-        function enterStealthMode() {
-            const stealth = document.getElementById('stealthScreen');
-            stealth.style.display = 'flex';
-            document.getElementById('calcWrapper').style.display = 'flex';
-            document.getElementById('stealthClockView').style.display = 'none';
-        }
-
-        function updateStealthClock() {
-            const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
-            const mins = String(now.getMinutes()).padStart(2, '0');
-            const timeEl = document.getElementById('stealthTime');
-            const dateEl = document.getElementById('stealthDate');
-            if (timeEl) timeEl.innerText = `${hours}:${mins}`;
-            const options = { weekday: 'long', month: 'short', day: 'numeric' };
-            if (dateEl) dateEl.innerText = now.toLocaleDateString('en-US', options);
-        }
-        setInterval(updateStealthClock, 1000);
-
-        function handleStealthTap() {
-            stealthTapCount++;
-            if (stealthTapCount === 1) {
-                stealthTapTimer = setTimeout(() => { stealthTapCount = 0; }, 400);
-            } else if (stealthTapCount >= 2) {
-                clearTimeout(stealthTapTimer);
-                stealthTapCount = 0;
-                toggleStealthClockView();
-            }
-        }
-
-        // Offline Blackbox Telemetry & Zero-Network Detection
-        let blackboxTrail = JSON.parse(localStorage.getItem('112_sos_blackbox_trail') || '[]');
-
-        function checkNetworkStatus() {
-            const offlineCard = document.getElementById('offlineFallbackCard');
-            const smsLink = document.getElementById('btnSmsFallback');
-            const isOnline = navigator.onLine && ws && ws.readyState === WebSocket.OPEN;
-
-            if (!isOnline && isSosActive) {
-                if (offlineCard) offlineCard.style.display = 'block';
-                if (smsLink && currentGpsData) {
-                    const lat = currentGpsData.lat ? currentGpsData.lat.toFixed(5) : '';
-                    const lng = currentGpsData.lng ? currentGpsData.lng.toFixed(5) : '';
-                    const mapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
-                    const smsBody = encodeURIComponent(`EMERGENCY 112 SOS: Immediate police dispatch required! Victim GPS Location: ${mapsUrl} (Target ID: ${targetId})`);
-                    smsLink.href = `sms:112?body=${smsBody}`;
-                }
-            } else {
-                if (offlineCard) offlineCard.style.display = 'none';
-            }
-        }
-
-        window.addEventListener('online', () => {
-            checkNetworkStatus();
-            if (isArmed) connectSignaling();
-            flushOfflineBlackbox();
-        });
-
-        window.addEventListener('offline', () => {
-            checkNetworkStatus();
-        });
-
-        function recordBlackboxPoint(gps) {
-            if (!gps || !gps.lat) return;
-            const point = {
-                lat: gps.lat,
-                lng: gps.lng,
-                accuracy: gps.accuracy,
-                speed: gps.speed,
-                timestamp: new Date().toISOString()
-            };
-            blackboxTrail.push(point);
-            if (blackboxTrail.length > 100) blackboxTrail.shift();
-            try {
-                localStorage.setItem('112_sos_blackbox_trail', JSON.stringify(blackboxTrail));
-            } catch(e) {}
-        }
-
-        function flushOfflineBlackbox() {
-            if (ws && ws.readyState === WebSocket.OPEN && blackboxTrail.length > 0) {
-                ws.send(JSON.stringify({
-                    type: "offline_sync",
-                    target_id: targetId,
-                    trail: blackboxTrail
-                }));
-                blackboxTrail = [];
-                localStorage.removeItem('112_sos_blackbox_trail');
-            }
-        }
-
-        // Camera Switching (Front <-> Rear)
-        async function switchCamera(requestedMode) {
-            if (isSwitching || !isSosActive) return;
-            isSwitching = true;
-
-            const targetMode = requestedMode || (currentFacingMode === 'user' ? 'environment' : 'user');
-            console.log(`[*] Switching camera to: ${targetMode}`);
-
-            try {
-                let videoSender = null;
-                if (pc) {
-                    const senders = pc.getSenders();
-                    videoSender = senders.find(s => (s.track && s.track.kind === 'video') || s.kind === 'video');
-                }
-
-                if (localStream) {
-                    localStream.getVideoTracks().forEach(t => {
-                        try {
-                            t.enabled = false;
-                            t.stop();
-                        } catch (e) { }
+                if ('wakeLock' in navigator && !screenWakeLock) {
+                    screenWakeLock = await navigator.wakeLock.request('screen');
+                    screenWakeLock.addEventListener('release', () => {
+                        screenWakeLock = null;
                     });
                 }
-                if (hiddenVideo) {
-                    try {
-                        hiddenVideo.pause();
-                        hiddenVideo.srcObject = null;
-                    } catch (e) { }
+            } catch (e) { }
+        }
+
+        function releaseScreenWakeLock() {
+            if (screenWakeLock) {
+                try { screenWakeLock.release(); } catch (e) { }
+                screenWakeLock = null;
+            }
+        }
+
+        function attachTrackWatchdog(stream) {
+            if (!stream) return;
+            stream.getTracks().forEach(track => {
+                track.onended = () => {
+                    console.warn(`[MediaGuard] Track ${track.kind} ended by OS, auto-recovering...`);
+                    if (isSosActive) {
+                        setTimeout(ensureLiveMediaStreamAndReplace, 400);
+                    }
+                };
+            });
+        }
+
+        let isPausedForNativeCamera = false;
+
+        function pauseWebCameraForBackground() {
+            isPausedForNativeCamera = true;
+            try {
+                if (localStream) {
+                    localStream.getTracks().forEach(t => {
+                        try { t.onended = null; t.stop(); } catch (e) { }
+                    });
+                    localStream = null;
                 }
+            } catch (e) { }
+        }
 
-                await new Promise(r => setTimeout(r, 150));
+        function resumeWebCameraFromBackground() {
+            isPausedForNativeCamera = false;
+            if (isSosActive) {
+                ensureLiveMediaStreamAndReplace();
+            }
+        }
 
-                let newStream = null;
-                const constraints = [
-                    { video: { facingMode: { exact: targetMode } }, audio: false },
-                    { video: { facingMode: targetMode }, audio: false },
-                    { video: { facingMode: { ideal: targetMode } }, audio: false },
-                    { video: true, audio: false }
-                ];
+        async function ensureLiveMediaStreamAndReplace() {
+            if (isPausedForNativeCamera) return localStream;
+            try {
+                const videoLive = localStream && localStream.getVideoTracks().some(t => t.readyState === 'live');
+                const audioLive = localStream && localStream.getAudioTracks().some(t => t.readyState === 'live');
+                if (videoLive && audioLive) return localStream;
 
-                for (const c of constraints) {
-                    try {
-                        newStream = await navigator.mediaDevices.getUserMedia(c);
-                        if (newStream && newStream.getVideoTracks().length > 0) break;
-                    } catch (e) { }
+                const freshStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: currentFacingMode },
+                    audio: true
+                });
+                localStream = freshStream;
+                attachTrackWatchdog(localStream);
+
+                // Hot-replace tracks across all connected Thana peer connections
+                const newVideoTrack = localStream.getVideoTracks()[0];
+                const newAudioTrack = localStream.getAudioTracks()[0];
+                peerConnections.forEach((peerConn) => {
+                    peerConn.getSenders().forEach(sender => {
+                        if (sender.track && sender.track.kind === 'video' && newVideoTrack) {
+                            sender.replaceTrack(newVideoTrack).catch(() => { });
+                        } else if (sender.track && sender.track.kind === 'audio' && newAudioTrack) {
+                            sender.replaceTrack(newAudioTrack).catch(() => { });
+                        }
+                    });
+                });
+                return localStream;
+            } catch (e) {
+                console.warn("[MediaGuard] Could not re-acquire stream yet:", e);
+                return localStream;
+            }
+        }
+
+        async function switchActiveCamera(targetFacingMode) {
+            if (isSwitching) return;
+            isSwitching = true;
+            try {
+                currentFacingMode = targetFacingMode || (currentFacingMode === 'user' ? 'environment' : 'user');
+                if (localStream) {
+                    localStream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { } });
                 }
+                const newStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: currentFacingMode },
+                    audio: true
+                });
+                localStream = newStream;
+                attachTrackWatchdog(localStream);
 
-                if (!newStream || newStream.getVideoTracks().length === 0) {
-                    throw new Error("Failed to switch camera lens");
-                }
-
-                const newVideoTrack = newStream.getVideoTracks()[0];
-                if (videoSender) {
-                    await videoSender.replaceTrack(newVideoTrack);
-                }
-
-                const audioTracks = localStream ? localStream.getAudioTracks() : [];
-                localStream = new MediaStream([...audioTracks, newVideoTrack]);
-                if (hiddenVideo) {
-                    hiddenVideo.srcObject = localStream;
-                    hiddenVideo.play().catch(() => { });
-                }
-
-                currentFacingMode = targetMode;
+                const newVideoTrack = localStream.getVideoTracks()[0];
+                const newAudioTrack = localStream.getAudioTracks()[0];
+                peerConnections.forEach((peerConn) => {
+                    peerConn.getSenders().forEach(sender => {
+                        if (sender.track && sender.track.kind === 'video' && newVideoTrack) {
+                            sender.replaceTrack(newVideoTrack).catch(() => { });
+                        } else if (sender.track && sender.track.kind === 'audio' && newAudioTrack) {
+                            sender.replaceTrack(newAudioTrack).catch(() => { });
+                        }
+                    });
+                });
 
                 if (ws && ws.readyState === WebSocket.OPEN) {
                     ws.send(JSON.stringify({
                         type: "camera_info",
                         camera: currentFacingMode,
-                        label: newVideoTrack.label || (targetMode === 'environment' ? 'Rear Cam' : 'Front Cam'),
-                        status: "success"
+                        label: currentFacingMode === 'environment' ? "Rear Lens" : "Front Lens"
                     }));
                 }
             } catch (err) {
-                console.warn("Camera switch error:", err);
+                console.warn("[Camera] Lens switch failed:", err);
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: "camera_info",
+                        camera: currentFacingMode,
+                        error: err.message
+                    }));
+                }
             } finally {
                 isSwitching = false;
             }
         }
 
-        // WebRTC Signaling & Connection
-        let wsTargetConnectionTimeout = null;
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                refreshNativeReadinessBanner();
+                if (isSosActive) {
+                    acquireScreenWakeLock();
+                    ensureLiveMediaStreamAndReplace();
+                    if (ws && ws.readyState !== WebSocket.OPEN) {
+                        connectSignaling();
+                    }
+                }
+            }
+        });
 
-        // WebRTC Signaling & Connection with Candidate Auto-Failover
+        // Arming & Pre-Permissions
+        async function requestAllPermissionsAndArm() {
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.ensureUnrestrictedPermissions === 'function') {
+                    window.AndroidBridge.ensureUnrestrictedPermissions();
+                }
+
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: currentFacingMode },
+                    audio: true
+                });
+                attachTrackWatchdog(localStream);
+                localStorage.setItem('sajag_permissions_consented', '1');
+                isArmed = true;
+                initCrashAndMotionDetection();
+                startGpsTracking();
+                if (!ws || ws.readyState !== WebSocket.OPEN) {
+                    connectSignaling();
+                }
+
+                document.getElementById('permissionCard').style.display = 'none';
+                document.getElementById('armedContainer').style.display = 'flex';
+
+                const sysDot = document.getElementById('sysDot');
+                const sysStatus = document.getElementById('sysStatus');
+                if (sysDot) sysDot.className = 'dot-status ready';
+                if (sysStatus) sysStatus.innerText = 'ARMED (STANDBY)';
+
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: "target_standby",
+                        is_sos: false,
+                        citizen_profile: citizenProfile,
+                        home_police_station: citizenProfile ? citizenProfile.home_police_station : null
+                    }));
+                }
+            } catch (err) {
+                console.warn("[Arm] Permissions partially granted or dismissed:", err);
+                localStorage.setItem('sajag_permissions_consented', '1');
+                isArmed = true;
+                startGpsTracking();
+                if (!ws || ws.readyState !== WebSocket.OPEN) {
+                    connectSignaling();
+                }
+                document.getElementById('permissionCard').style.display = 'none';
+                document.getElementById('armedContainer').style.display = 'flex';
+            }
+        }
+
+        // Hold 3-Seconds Logic
+        let holdTimer = null;
+        let holdStartTime = null;
+        const HOLD_DURATION_MS = 3000;
+        const CIRCUMFERENCE = 2 * Math.PI * 110; // 691.15
+
+        function setProgress(percent) {
+            const circle = document.getElementById('progressRingCircle');
+            if (circle) {
+                const offset = CIRCUMFERENCE - (percent / 100) * CIRCUMFERENCE;
+                circle.style.strokeDashoffset = offset;
+            }
+        }
+
+        function startHold(e) {
+            if (e) e.preventDefault();
+            if (isSosActive) return;
+            holdStartTime = Date.now();
+            updateHoldProgress();
+        }
+
+        function updateHoldProgress() {
+            if (!holdStartTime) return;
+            const elapsed = Date.now() - holdStartTime;
+            const progress = Math.min(100, (elapsed / HOLD_DURATION_MS) * 100);
+            setProgress(progress);
+
+            const remainingSec = Math.max(0, ((HOLD_DURATION_MS - elapsed) / 1000)).toFixed(1);
+            const textEl = document.getElementById('holdTimerText');
+            if (textEl) textEl.innerText = `HOLDING: ${remainingSec}s REMAINING`;
+
+            if (elapsed >= HOLD_DURATION_MS) {
+                cancelHold();
+                triggerEmergencySos();
+            } else {
+                holdTimer = requestAnimationFrame(updateHoldProgress);
+            }
+        }
+
+        function cancelHold() {
+            if (holdTimer) cancelAnimationFrame(holdTimer);
+            holdTimer = null;
+            holdStartTime = null;
+            setProgress(0);
+            const textEl = document.getElementById('holdTimerText');
+            if (textEl && !isSosActive) textEl.innerText = 'TOUCH & HOLD TO TRIGGER';
+        }
+
+        const holdBtn = document.getElementById('holdBtnWrapper');
+        if (holdBtn) {
+            holdBtn.addEventListener('mousedown', startHold);
+            holdBtn.addEventListener('touchstart', startHold, { passive: false });
+            holdBtn.addEventListener('mouseup', cancelHold);
+            holdBtn.addEventListener('mouseleave', cancelHold);
+            holdBtn.addEventListener('touchend', cancelHold);
+            holdBtn.addEventListener('touchcancel', cancelHold);
+        }
+
+        // SOS Trigger & Stop
+        async function triggerEmergencySos() {
+            if (isSosActive) return;
+            isSosActive = true;
+
+            if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]);
+            acquireScreenWakeLock();
+
+            document.getElementById('armedContainer').style.display = 'none';
+            document.getElementById('emergencyCard').style.display = 'block';
+
+            const sysDot = document.getElementById('sysDot');
+            const sysStatus = document.getElementById('sysStatus');
+            if (sysDot) sysDot.className = 'dot-status emergency';
+            if (sysStatus) sysStatus.innerText = 'EMERGENCY ACTIVE';
+
+            // Check geofence status
+            if (currentGpsData) {
+                const inKaimur = isWithinKaimurDistrict(currentGpsData.lat, currentGpsData.lng);
+                if (!inKaimur) {
+                    const oobCard = document.getElementById('outOfBoundsAlertCard');
+                    if (oobCard) {
+                        oobCard.style.display = 'block';
+                        alert("⚠️ You are out of the pilot covering area (Kaimur District). Direct Dual-Thana live dispatch operates within Kaimur only.");
+                    }
+                }
+            }
+
+            await ensureLiveMediaStreamAndReplace();
+
+            if (streamWatchdogInterval) clearInterval(streamWatchdogInterval);
+            streamWatchdogInterval = setInterval(() => {
+                if (isSosActive) ensureLiveMediaStreamAndReplace();
+            }, 2500);
+
+            const activeWsBase = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length] || `wss://${cloudHost}/ws/target`;
+            if (window.AndroidBridge && typeof window.AndroidBridge.startNativeSosService === 'function') {
+                try {
+                    const profileStr = JSON.stringify(citizenProfile || {});
+                    if (typeof window.AndroidBridge.setCitizenProfileJson === 'function') {
+                        window.AndroidBridge.setCitizenProfileJson(profileStr);
+                    }
+                    window.AndroidBridge.startNativeSosService(activeWsBase, myTargetId || ("SOS-" + Date.now()));
+                } catch (e) { }
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "sos_trigger",
+                    gps: currentGpsData,
+                    citizen_profile: citizenProfile,
+                    home_police_station: citizenProfile ? citizenProfile.home_police_station : null
+                }));
+            }
+        }
+
+        function stopEmergencySos() {
+            if (!confirm("Are you sure you want to stop the Emergency SOS operation?")) return;
+            isSosActive = false;
+            releaseScreenWakeLock();
+
+            if (streamWatchdogInterval) {
+                clearInterval(streamWatchdogInterval);
+                streamWatchdogInterval = null;
+            }
+
+            peerConnections.forEach((peerConn) => {
+                try {
+                    peerConn.ontrack = null;
+                    peerConn.onicecandidate = null;
+                    peerConn.close();
+                } catch (e) { }
+            });
+            peerConnections.clear();
+            pendingIceMap.clear();
+
+            if (window.AndroidBridge && typeof window.AndroidBridge.stopNativeSosService === 'function') {
+                try { window.AndroidBridge.stopNativeSosService(); } catch (e) { }
+            }
+
+            document.getElementById('emergencyCard').style.display = 'none';
+            document.getElementById('armedContainer').style.display = 'flex';
+
+            const sysDot = document.getElementById('sysDot');
+            const sysStatus = document.getElementById('sysStatus');
+            if (sysDot) sysDot.className = 'dot-status ready';
+            if (sysStatus) sysStatus.innerText = 'ARMED (STANDBY)';
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: "sos_stop" }));
+            }
+        }
+
+        // WebRTC Connection & Dual-Thana Multi-Peer Signaling
         function connectSignaling() {
             if (isConnectingWs) return;
             isConnectingWs = true;
 
-            if (wsTargetConnectionTimeout) clearTimeout(wsTargetConnectionTimeout);
+            const url = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length];
+            ws = new WebSocket(url);
 
-            if (ws) {
-                try {
-                    ws.onclose = null;
-                    ws.onerror = null;
-                    ws.close();
-                } catch (e) { }
-            }
-
-            if (!wsCandidateUrls || wsCandidateUrls.length === 0) initTargetWsCandidates();
-            const currentUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length];
-            console.log(`[Target] Connecting to signaling candidate [${currentWsIndex % wsCandidateUrls.length}]: ${currentUrl}`);
-
-            let openedSuccessfully = false;
-
-            try {
-                ws = new WebSocket(currentUrl);
-            } catch (err) {
-                console.warn("[Target] WebSocket construction error:", err);
+            ws.onopen = () => {
                 isConnectingWs = false;
-                currentWsIndex++;
-                setTimeout(connectSignaling, 1000);
-                return;
-            }
+                console.log("[WS] Connected to Police CAD Hub:", url);
+                const sysDot = document.getElementById('sysDot');
+                if (sysDot) sysDot.className = isSosActive ? 'dot-status emergency' : 'dot-status ready';
 
-            // 4.5s connection timeout failover
-            wsTargetConnectionTimeout = setTimeout(() => {
-                if (ws && ws.readyState === WebSocket.CONNECTING) {
-                    console.warn(`[Target] Connection timed out on ${currentUrl}. Switching candidate...`);
-                    try { ws.close(); } catch(e) {}
-                    isConnectingWs = false;
-                    currentWsIndex++;
-                    connectSignaling();
-                }
-            }, 4500);
+                ws.send(JSON.stringify({
+                    type: "target_standby",
+                    is_sos: isSosActive,
+                    citizen_profile: citizenProfile,
+                    home_police_station: citizenProfile ? citizenProfile.home_police_station : null
+                }));
 
-            ws.onopen = async function () {
-                if (wsTargetConnectionTimeout) clearTimeout(wsTargetConnectionTimeout);
-                openedSuccessfully = true;
-                isConnectingWs = false;
-                console.log(`[+] SOS Target connected to: ${currentUrl}`);
-                if (sysDot) sysDot.className = 'dot-status ready';
-                if (sysStatus) sysStatus.innerText = isArmed ? 'ARMED (PRIVACY SECURED)' : 'STANDBY (CONNECTED)';
-
-                if (pingInterval) clearInterval(pingInterval);
                 pingInterval = setInterval(() => {
                     if (ws && ws.readyState === WebSocket.OPEN) {
                         ws.send(JSON.stringify({ type: "ping" }));
                     }
-                }, 20000);
-
-                if (isSosActive) {
-                    await sendOffer();
-                    flushOfflineBlackbox();
-                } else {
-                    // Send standby registration with live floor telemetry
-                    ws.send(JSON.stringify({ 
-                        type: "target_standby", 
-                        is_sos: false,
-                        floor_telemetry: currentFloorEstimate 
-                    }));
-                    ws.send(JSON.stringify({
-                        type: "floor_update",
-                        floor_telemetry: currentFloorEstimate
-                    }));
-                }
-                checkNetworkStatus();
+                }, 15000);
             };
 
             ws.onmessage = async (event) => {
                 try {
                     const msg = JSON.parse(event.data);
-
-                    if (msg.type === "init") {
+                    if (msg.type === "target_init" || msg.type === "init") {
                         myTargetId = msg.targetId;
-                        console.log("[*] Assigned SOS ID:", myTargetId);
-                    } else if (msg.type === "request_offer" && isSosActive) {
-                        await sendOffer();
-                    } else if (msg.type === "switch_camera" && isSosActive) {
-                        await switchCamera(msg.camera);
-                    } else if (msg.type === "dispatch_pcr") {
+                        console.log("[CAD] Assigned Target ID:", myTargetId);
+                        // Notify server of immediate standby
+                        if (ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send(JSON.stringify({
+                                type: "target_standby",
+                                targetId: myTargetId,
+                                is_sos: isSosActive,
+                                citizen_profile: citizenProfile,
+                                home_police_station: citizenProfile ? citizenProfile.home_police_station : null
+                            }));
+                        }
+                    } else if (msg.type === "dual_dispatch_info" && msg.dual_dispatch) {
+                        const dd = msg.dual_dispatch;
+                        latestDualDispatch = dd;
+                        const nEl = document.getElementById('dualNearestThanaText');
+                        const rEl = document.getElementById('dualResidentThanaText');
+                        const anEl = document.getElementById('activeNearestThanaText');
+                        const arEl = document.getElementById('activeResidentThanaText');
+
+                        const nearestHtml = `📍 <b>Nearest Police Station:</b> ${dd.nearest_station_short || dd.nearest_station_name} <span style="color:#0284c7;">(${dd.nearest_distance_km} km away)</span>`;
+                        const residentHtml = `🏠 <b>Resident Police Station:</b> ${dd.resident_station_name} <span style="color:#059669;">(Registered Home Thana)</span>`;
+
+                        if (nEl) nEl.innerHTML = nearestHtml;
+                        if (rEl) rEl.innerHTML = residentHtml;
+                        if (anEl) anEl.innerHTML = nearestHtml;
+                        if (arEl) arEl.innerHTML = residentHtml;
+
                         const dispEl = document.getElementById('liveDispatchedVal');
-                        if (dispEl) {
-                            dispEl.innerText = `${msg.vehicleId || 'PCR-112'} (${msg.eta || 'En Route'})`;
-                            dispEl.style.color = '#10b981';
+                        if (dispEl) dispEl.innerText = `${dd.nearest_station_short} + ${dd.resident_station_short || 'Home Thana'}`;
+
+                        // Update SMS fallback link to nearest Thana mobile
+                        const smsBtn = document.getElementById('btnSmsFallback');
+                        if (smsBtn && (dd.nearest_mobile || dd.nearest_phone)) {
+                            smsBtn.href = `sms:${dd.nearest_mobile || dd.nearest_phone}`;
                         }
-                    } else if (msg.type === "answer" && pc) {
-                        await pc.setRemoteDescription(new RTCSessionDescription(msg.data));
-                        while (pendingIceCandidates.length > 0) {
-                            const cand = pendingIceCandidates.shift();
-                            try {
-                                await pc.addIceCandidate(cand);
-                            } catch (e) { }
+
+                        // Check server geofence warning
+                        if (dd.in_pilot_area === false || dd.out_of_area_warning) {
+                            const oobCard = document.getElementById('outOfBoundsAlertCard');
+                            if (oobCard) oobCard.style.display = 'block';
                         }
-                    } else if (msg.type === "ice" && pc) {
-                        if (pc.remoteDescription && pc.remoteDescription.type) {
-                            try {
-                                await pc.addIceCandidate(msg.data);
-                            } catch (e) { }
-                        } else {
-                            pendingIceCandidates.push(msg.data);
+                    } else if (msg.type === "request_offer" && isSosActive) {
+                        sendOffer(msg.controllerId || "DEFAULT");
+                    } else if (msg.type === "switch_camera" && isSosActive) {
+                        await switchActiveCamera(msg.camera);
+                    } else if (msg.type === "answer") {
+                        const ctrlKey = msg.controllerId || "DEFAULT";
+                        const targetPc = peerConnections.get(ctrlKey);
+                        if (targetPc) {
+                            await targetPc.setRemoteDescription(new RTCSessionDescription(msg.data));
+                            const queued = pendingIceMap.get(ctrlKey) || [];
+                            while (queued.length > 0) {
+                                const cand = queued.shift();
+                                await targetPc.addIceCandidate(cand);
+                            }
+                        }
+                    } else if (msg.type === "ice") {
+                        const ctrlKey = msg.controllerId || "DEFAULT";
+                        const targetPc = peerConnections.get(ctrlKey);
+                        if (targetPc) {
+                            const candidate = new RTCIceCandidate(msg.data);
+                            if (targetPc.remoteDescription) {
+                                await targetPc.addIceCandidate(candidate);
+                            } else {
+                                if (!pendingIceMap.has(ctrlKey)) pendingIceMap.set(ctrlKey, []);
+                                pendingIceMap.get(ctrlKey).push(candidate);
+                            }
                         }
                     }
-                } catch (e) {
-                    console.error("Signaling message handling error:", e);
-                }
-            };
-
-            ws.onerror = (err) => {
-                console.warn(`[Target] WebSocket error on ${currentUrl}`);
-                if (sysDot) sysDot.className = 'dot-status';
-                if (sysStatus) sysStatus.innerText = 'SWITCHING...';
-                checkNetworkStatus();
+                } catch (e) { }
             };
 
             ws.onclose = () => {
-                if (wsTargetConnectionTimeout) clearTimeout(wsTargetConnectionTimeout);
                 isConnectingWs = false;
-                if (sysDot) sysDot.className = 'dot-status';
-                if (sysStatus) sysStatus.innerText = 'RECONNECTING...';
-                checkNetworkStatus();
                 if (pingInterval) clearInterval(pingInterval);
-                if (!openedSuccessfully) {
-                    currentWsIndex++; // Try next backend endpoint candidate
-                }
-                setTimeout(connectSignaling, 2000);
+                currentWsIndex++;
+                setTimeout(connectSignaling, 3000);
+            };
+
+            ws.onerror = () => {
+                ws.close();
             };
         }
 
-        async function sendOffer() {
-            if (!isSosActive) return; // Never send media offer before SOS is triggered!
-            
-            pendingIceCandidates = [];
-            if (pc) {
+        async function sendOffer(controllerId = "DEFAULT") {
+            const ctrlKey = controllerId || "DEFAULT";
+            const existingPc = peerConnections.get(ctrlKey);
+            if (existingPc) {
                 try {
-                    pc.ontrack = null;
-                    pc.onicecandidate = null;
-                    pc.close();
+                    existingPc.ontrack = null;
+                    existingPc.onicecandidate = null;
+                    existingPc.close();
                 } catch (e) { }
             }
 
-            pc = new RTCPeerConnection(rtcConfig);
+            await ensureLiveMediaStreamAndReplace();
+
+            const newPc = new RTCPeerConnection(rtcConfig);
+            peerConnections.set(ctrlKey, newPc);
+            pendingIceMap.set(ctrlKey, []);
 
             if (localStream) {
                 localStream.getTracks().forEach(track => {
                     if (track.readyState === 'live') {
-                        pc.addTrack(track, localStream);
+                        newPc.addTrack(track, localStream);
                     }
                 });
             }
 
-            pc.onicecandidate = (event) => {
+            newPc.onicecandidate = (event) => {
                 if (event.candidate && ws && ws.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({ type: "ice", data: event.candidate }));
+                    ws.send(JSON.stringify({
+                        type: "ice",
+                        controllerId: controllerId === "DEFAULT" ? undefined : controllerId,
+                        data: event.candidate
+                    }));
                 }
             };
 
-            const offer = await pc.createOffer({
+            const offer = await newPc.createOffer({
                 offerToReceiveAudio: false,
                 offerToReceiveVideo: false
             });
-            await pc.setLocalDescription(offer);
+            await newPc.setLocalDescription(offer);
 
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "offer",
+                    controllerId: controllerId === "DEFAULT" ? undefined : controllerId,
                     data: offer,
                     gps: currentGpsData,
                     is_sos: true
@@ -2412,21 +2057,18 @@
             }
         }
 
-        // Auto-connect signaling on initial page load so CAD immediately discovers this target
         window.addEventListener('load', () => {
-            connectSignaling();
-            // Check if user already granted permissions previously
-            if (navigator.permissions && navigator.permissions.query) {
-                navigator.permissions.query({ name: 'geolocation' }).then(p => {
-                    if (p.state === 'granted') {
-                        navigator.geolocation.getCurrentPosition((pos) => {
-                            if (pos && pos.coords) {
-                                fetchGroundElevationAndPressure(pos.coords.latitude, pos.coords.longitude);
-                            }
-                        }, () => {}, { timeout: 3000 });
-                    }
-                }).catch(() => {});
+            // Purge any stale legacy PWA Service Worker cache (112-sos-v1)
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => { });
             }
+            if (window.caches) {
+                caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => { });
+            }
+
+            initCitizenSession();
+            loadDistrictPoliceStations();
+            refreshNativeReadinessBanner();
         });
     </script>
 </body>

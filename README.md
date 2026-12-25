@@ -44,9 +44,10 @@
 * **Dual Disguise Interface:** Functional arithmetic calculator interface to protect victims under surveillance or hostage situations.
 * **Secret Unlock Sequence:** Entering `112=` or triple-tapping the header restores the full emergency HUD.
 
-### 7. 📡 Offline Blackbox GPS Caching & Zero-Network 1-Tap SMS Fallback
+### 7. 📡 Offline Blackbox GPS Caching & Zero-Network 2G SMS Gateway
 * **Local Trail Buffering:** Stores GPS breadcrumbs in `localStorage` when network connectivity is lost.
-* **1-Tap Direct SMS Gateway:** Automatically offers a pre-formatted SMS to `112` containing exact Google Maps coordinates over standard 2G GSM cellular networks.
+* **Automated Zero-Touch SMS Dispatch (Native Android App):** When cellular 4G/5G data drops during an active SOS or severe vehicular crash, the native background service automatically dispatches a pre-formatted emergency SMS directly to `112` via hardware GSM modem (`SmsManager`) with **zero user interaction required**.
+* **1-Tap Direct SMS Fallback (Web PWA):** In web browsers where sandbox security prevents silent SMS, the UI instantly generates a 1-tap pre-addressed emergency SMS containing exact Google Maps latitude/longitude coordinates to `112` over standard 2G cellular channels.
 * **Automatic Cloud Sync:** Flushes the offline blackbox trail to central dispatch the moment data connectivity resumes.
 
 ---
