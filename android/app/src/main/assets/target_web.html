@@ -3,7 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Sajag - Emergency SOS &amp; Dual-Thana Dispatch</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#f0f4f9">
@@ -11,7 +12,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap"
+        rel="stylesheet">
     <style>
         :root {
             --bg-page: #f0f4f9;
@@ -55,7 +58,7 @@
             min-height: 100dvh;
             overflow-x: hidden;
             overflow-y: auto;
-            background: 
+            background:
                 radial-gradient(circle at 10% 12%, rgba(186, 230, 253, 0.55) 0%, transparent 42%),
                 radial-gradient(circle at 90% 18%, rgba(224, 242, 254, 0.65) 0%, transparent 45%),
                 radial-gradient(circle at 50% 60%, rgba(219, 234, 254, 0.45) 0%, transparent 55%),
@@ -188,8 +191,17 @@
         }
 
         @keyframes pulse-red {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(1.2); }
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.4;
+                transform: scale(1.2);
+            }
         }
 
         /* App Container */
@@ -205,8 +217,15 @@
         }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         /* Active Status & App Layout */
@@ -227,8 +246,15 @@
         }
 
         @keyframes pulse-border {
-            0%, 100% { border-color: #ef4444; }
-            50% { border-color: #b91c1c; }
+
+            0%,
+            100% {
+                border-color: #ef4444;
+            }
+
+            50% {
+                border-color: #b91c1c;
+            }
         }
 
         .oob-header {
@@ -245,10 +271,25 @@
         }
 
         @keyframes shake {
-            0%, 100% { transform: rotate(0); }
-            10%, 30% { transform: rotate(-5deg); }
-            20%, 40% { transform: rotate(5deg); }
-            50% { transform: rotate(0); }
+
+            0%,
+            100% {
+                transform: rotate(0);
+            }
+
+            10%,
+            30% {
+                transform: rotate(-5deg);
+            }
+
+            20%,
+            40% {
+                transform: rotate(5deg);
+            }
+
+            50% {
+                transform: rotate(0);
+            }
         }
 
         .oob-title {
@@ -392,22 +433,30 @@
         }
 
         /* Form Inputs */
-        input[type="text"], input[type="tel"], input[type="password"], select {
+        input[type="text"],
+        input[type="email"],
+        input[type="tel"],
+        input[type="url"],
+        input[type="password"],
+        select {
             width: 100%;
             box-sizing: border-box;
-            padding: 11px 14px;
+            padding: 12px 14px;
             background: var(--bg-glass-input);
             border: 1.5px solid rgba(148, 163, 184, 0.4);
             border-radius: 12px;
             color: #0f172a;
-            font-size: 0.86rem;
+            font-size: 16px;
             font-family: inherit;
             outline: none;
             transition: all 0.2s ease;
             box-shadow: 0 1px 3px rgba(15, 45, 95, 0.04);
+            user-select: text;
+            -webkit-user-select: text;
         }
 
-        input:focus, select:focus {
+        input:focus,
+        select:focus {
             border-color: #0284c7;
             box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
         }
@@ -677,7 +726,7 @@
             width: 100%;
         }
 
-        
+
 
         .btn-cancel-sos {
             width: 100%;
@@ -695,23 +744,57 @@
             gap: 8px;
         }
 
-        </style>
+        @media (max-width: 380px) {
+            header {
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+
+            .permission-card,
+            .emergency-active-card {
+                padding: 18px 14px;
+                border-radius: 18px;
+            }
+
+            .live-stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .hold-btn-wrapper {
+                width: 196px;
+                height: 196px;
+            }
+
+            .progress-ring {
+                width: 196px;
+                height: 196px;
+            }
+
+            .hold-btn-core {
+                width: 158px;
+                height: 158px;
+            }
+        }
+    </style>
 </head>
 
 <body>
     <!-- Citizen Safety Header -->
     <header id="mainAppHeader">
         <div class="brand-badge">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             </svg>
             <span>SAJAG</span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
-            <button type="button" onclick="openServerSettingsModal()" class="header-pill-btn" title="Configure Backend Server URL">
+            <button type="button" onclick="openServerSettingsModal()" class="header-pill-btn"
+                title="Configure Backend Server URL">
                 <span>⚙️</span>
             </button>
-            <button type="button" onclick="openCitizenProfileEditor()" class="header-pill-btn" title="Edit Profile & Resident Thana">
+            <button type="button" onclick="openCitizenProfileEditor()" class="header-pill-btn"
+                title="Edit Profile & Resident Thana">
                 <span>👤</span>
                 <span id="headerCitName">Profile</span>
             </button>
@@ -723,17 +806,24 @@
     </header>
 
     <!-- Server URL Configuration Modal -->
-    <div id="serverSettingsModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); backdrop-filter:blur(6px); z-index:200; align-items:center; justify-content:center; padding:16px;">
-        <div class="liquid-glass-card" style="width:100%; max-width:400px; padding:22px 20px; background:rgba(255,255,255,0.97);">
-            <h3 style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:6px;">🌐 Sajag Server Connection</h3>
+    <div id="serverSettingsModal"
+        style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); backdrop-filter:blur(6px); z-index:200; align-items:center; justify-content:center; padding:16px; overflow-y:auto;">
+        <div class="liquid-glass-card"
+            style="width:100%; max-width:400px; padding:22px 20px; background:rgba(255,255,255,0.97);">
+            <h3 style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:6px;">🌐 Sajag Server Connection
+            </h3>
             <p style="font-size:0.75rem; color:#475569; margin-bottom:12px; line-height:1.45;">
                 Default connects to the live cloud server. Update this URL if you deploy to your own domain or VPS.
             </p>
-            <label style="font-size:0.72rem; font-weight:800; color:#334155; display:block; margin-bottom:4px;">BACKEND SERVER URL</label>
-            <input type="url" id="inputServerUrl" placeholder="https://hangon-k31m.onrender.com" style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:0.84rem; margin-bottom:12px; user-select:text; -webkit-user-select:text;">
+            <label style="font-size:0.72rem; font-weight:800; color:#334155; display:block; margin-bottom:4px;">BACKEND
+                SERVER URL</label>
+            <input type="url" id="inputServerUrl" placeholder="https://hangon-k31m.onrender.com"
+                style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:0.84rem; margin-bottom:12px; user-select:text; -webkit-user-select:text;">
             <div style="display:flex; gap:8px;">
-                <button type="button" onclick="saveServerSettings()" class="btn-arm" style="flex:1; margin-top:0; padding:10px;">Save &amp; Reconnect</button>
-                <button type="button" onclick="closeServerSettingsModal()" style="padding:10px 14px; border-radius:12px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer;">Cancel</button>
+                <button type="button" onclick="saveServerSettings()" class="btn-arm"
+                    style="flex:1; margin-top:0; padding:10px;">Save &amp; Reconnect</button>
+                <button type="button" onclick="closeServerSettingsModal()"
+                    style="padding:10px 14px; border-radius:12px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:700; cursor:pointer;">Cancel</button>
             </div>
         </div>
     </div>
@@ -744,7 +834,8 @@
         <!-- Citizen Registration & Resident Police Station Setup Card -->
         <div class="permission-card" id="citizenProfileCard" style="display: none;">
             <div class="shield-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
                 </svg>
@@ -756,39 +847,56 @@
 
             <div style="display: flex; flex-direction: column; gap: 12px; text-align: left; width: 100%;">
                 <div>
-                    <label style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">YOUR FULL NAME (पूरा नाम) *</label>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">YOUR
+                        FULL NAME (पूरा नाम) *</label>
                     <input type="text" id="inputCitName" placeholder="e.g. Rahul Kumar">
                 </div>
                 <div>
-                    <label style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">EMAIL ID (ईमेल आईडी) *</label>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">EMAIL
+                        ID (ईमेल आईडी) *</label>
                     <input type="email" id="inputCitEmail" placeholder="e.g. rahul@example.com">
                 </div>
                 <div>
-                    <label style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">MOBILE NUMBER (मोबाइल नंबर - Optional)</label>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">MOBILE
+                        NUMBER (मोबाइल नंबर - Optional)</label>
                     <input type="tel" id="inputCitPhone" placeholder="e.g. 9876543210">
                 </div>
                 <div>
-                    <label style="font-size: 0.75rem; font-weight: 800; color: #0284c7; display: block; margin-bottom: 4px;">NATIVE POLICE STATION (मूल / स्थानीय थाना) *</label>
+                    <label
+                        style="font-size: 0.75rem; font-weight: 800; color: #0284c7; display: block; margin-bottom: 4px;">NATIVE
+                        POLICE STATION (मूल / स्थानीय थाना) *</label>
                     <select id="selectResidentStation">
                         <option value="Bhabhua Police Station (भभुआ थाना)">Bhabhua Police Station (भभुआ थाना)</option>
-                        <option value="Bhagwanpur Police Station (भगवानपुर थाना)">Bhagwanpur Police Station (भगवानपुर थाना)</option>
+                        <option value="Bhagwanpur Police Station (भगवानपुर थाना)">Bhagwanpur Police Station (भगवानपुर
+                            थाना)</option>
                         <option value="Adhaura Police Station (अधौरा थाना)">Adhaura Police Station (अधौरा थाना)</option>
                         <option value="Sonhan Police Station (सोनहन थाना)">Sonhan Police Station (सोनहन थाना)</option>
-                        <option value="Karamchat Police Station (करमचट थाना)">Karamchat Police Station (करमचट थाना)</option>
+                        <option value="Karamchat Police Station (करमचट थाना)">Karamchat Police Station (करमचट थाना)
+                        </option>
                         <option value="Belaon Police Station (बेलांव थाना)">Belaon Police Station (बेलांव थाना)</option>
                         <option value="Chand Police Station (चांद थाना)">Chand Police Station (चांद थाना)</option>
-                        <option value="Chainpur Police Station (चैनपुर थाना)">Chainpur Police Station (चैनपुर थाना)</option>
-                        <option value="Mohania Police Station (मोहनिया थाना)">Mohania Police Station (मोहनिया थाना)</option>
-                        <option value="Durgawati Police Station (दुर्गावती थाना)">Durgawati Police Station (दुर्गावती थाना)</option>
+                        <option value="Chainpur Police Station (चैनपुर थाना)">Chainpur Police Station (चैनपुर थाना)
+                        </option>
+                        <option value="Mohania Police Station (मोहनिया थाना)">Mohania Police Station (मोहनिया थाना)
+                        </option>
+                        <option value="Durgawati Police Station (दुर्गावती थाना)">Durgawati Police Station (दुर्गावती
+                            थाना)</option>
                         <option value="Kudra Police Station (कुदरा थाना)">Kudra Police Station (कुदरा थाना)</option>
-                        <option value="Ramgarh Police Station (रामगढ़ थाना)">Ramgarh Police Station (रामगढ़ थाना)</option>
-                        <option value="Kurdhni Police Station (कुढ़नी थाना)">Kurdhni Police Station (कुढ़नी थाना)</option>
-                        <option value="Kucchila Police Station (कुच्छीला थाना)">Kucchila Police Station (कुच्छीला थाना)</option>
+                        <option value="Ramgarh Police Station (रामगढ़ थाना)">Ramgarh Police Station (रामगढ़ थाना)
+                        </option>
+                        <option value="Kurdhni Police Station (कुढ़नी थाना)">Kurdhni Police Station (कुढ़नी थाना)
+                        </option>
+                        <option value="Kucchila Police Station (कुच्छीला थाना)">Kucchila Police Station (कुच्छीला थाना)
+                        </option>
                         <option value="Nuaon Police Station (नुआंव थाना)">Nuaon Police Station (नुआंव थाना)</option>
                         <option value="Lohra Police Station (लोहरा थाना)">Lohra Police Station (लोहरा थाना)</option>
                     </select>
                     <span style="font-size: 0.7rem; color: #64748b; display: block; margin-top: 4px;">
-                        🚨 Only when you hit the SOS button in an emergency, Sajag shares your alert with your <b>Native Police Station</b> and the <b>Nearest Police Station</b>.
+                        🚨 Only when you hit the SOS button in an emergency, Sajag shares your alert with your <b>Native
+                            Police Station</b> and the <b>Nearest Police Station</b>.
                     </span>
                 </div>
             </div>
@@ -801,7 +909,8 @@
         <!-- Step 1: Upfront Transparent Pre-Arming Permission View -->
         <div class="permission-card" id="permissionCard" style="display: none;">
             <div class="shield-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     <path d="M12 8v4" />
                     <path d="M12 16h.01" />
@@ -809,7 +918,9 @@
             </div>
             <h2>Permissions Required for SOS</h2>
             <p style="font-size: 0.8rem; color: #475569; margin-top: 4px; margin-bottom: 16px; line-height: 1.45;">
-                In an emergency, <b>when you hit the SOS button</b>, Sajag will share your <b>Camera</b>, <b>Microphone</b>, and <b>Live Location</b> with the local police station. Nothing is shown on the police dashboard before you press SOS.
+                In an emergency, <b>when you hit the SOS button</b>, Sajag will share your <b>Camera</b>,
+                <b>Microphone</b>, and <b>Live Location</b> with the local police station. Nothing is shown on the
+                police dashboard before you press SOS.
             </p>
 
             <div class="permission-list">
@@ -824,30 +935,35 @@
                     <div class="perm-icon">📍</div>
                     <div>
                         <div class="perm-title">Live GPS Location Access</div>
-                        <div class="perm-desc">Pinpoints you for the local &amp; native police station during an active SOS</div>
+                        <div class="perm-desc">Pinpoints you for the local &amp; native police station during an active
+                            SOS</div>
                     </div>
                 </div>
                 <div class="perm-item">
                     <div class="perm-icon">🔋</div>
                     <div>
                         <div class="perm-title">Unrestricted Background Battery</div>
-                        <div class="perm-desc">Allows emergency camera, mic &amp; GPS to stay active even if screen locks</div>
+                        <div class="perm-desc">Allows emergency camera, mic &amp; GPS to stay active even if screen
+                            locks</div>
                     </div>
                 </div>
             </div>
 
             <button class="btn-arm" id="armBtn" onclick="requestAllPermissionsAndArm()">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
                 Allow Camera, Mic &amp; Location
             </button>
-            <button type="button" id="btnBatterySetupPerm" onclick="openBackgroundBatterySetup()" style="display:none; width:100%; margin-top:10px; padding:10px 14px; border-radius:12px; border:1.5px solid rgba(2,132,199,0.35); background:rgba(2,132,199,0.08); color:#0369a1; font-size:0.78rem; font-weight:800; cursor:pointer;">
+            <button type="button" id="btnBatterySetupPerm" onclick="openBackgroundBatterySetup()"
+                style="display:none; width:100%; margin-top:10px; padding:10px 14px; border-radius:12px; border:1.5px solid rgba(2,132,199,0.35); background:rgba(2,132,199,0.08); color:#0369a1; font-size:0.78rem; font-weight:800; cursor:pointer;">
                 🔋 Set Battery to Unrestricted (Recommended)
             </button>
         </div>
 
         <!-- Step 2: Armed Ready State with 3-Second Hold Button -->
         <div class="sos-armed-container" id="armedContainer">
-            
+
             <!-- GEOFENCE ALERT BANNER: Shown if victim is outside Kaimur District -->
             <div id="outOfBoundsAlertCard" class="liquid-oob-card" style="display: none;">
                 <div class="oob-header">
@@ -858,7 +974,8 @@
                     </div>
                 </div>
                 <p class="oob-message">
-                    You are currently outside the pilot covering area (Kaimur District). Direct Dual-Thana live dispatch operates within Kaimur District only.
+                    You are currently outside the pilot covering area (Kaimur District). Direct Dual-Thana live dispatch
+                    operates within Kaimur District only.
                 </p>
             </div>
 
@@ -869,7 +986,10 @@
             </div>
 
             <div class="privacy-banner-armed">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
                 <span><b>Privacy Protected:</b> No camera, mic, or GPS data is transmitted until SOS is held.</span>
             </div>
 
@@ -884,7 +1004,8 @@
                     <circle class="progress-ring-circle" id="progressRingCircle" cx="120" cy="120" r="110" />
                 </svg>
                 <div class="hold-btn-core" id="holdBtnCore">
-                    <svg class="btn-sos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="btn-sos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                     </svg>
                     <span class="btn-sos-text">HELP ME</span>
@@ -895,25 +1016,34 @@
             <div class="hold-timer-display" id="holdTimerText">TOUCH & HOLD TO TRIGGER</div>
 
             <div class="touch-guard-hint">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <polyline points="9 12 11 14 15 10" />
+                </svg>
                 <span>Accidental Touch Protection Active</span>
             </div>
 
             <!-- Crash Guard Row -->
             <div style="margin-top: 10px; width: 100%;">
-                <div style="background: rgba(220, 38, 38, 0.08); border: 1px solid rgba(220, 38, 38, 0.25); border-radius: 12px; padding: 10px 14px; text-align: left; display: flex; align-items: center; justify-content: space-between;">
-                    <div style="font-size: 0.72rem; color: #dc2626; font-weight: 800; text-transform: uppercase;">🚗 Auto-Crash Guard</div>
-                    <div style="font-size: 0.76rem; color: #0f172a; font-weight: 700;" id="crashStatusBadge">Armed (&gt;18G Impact)</div>
+                <div
+                    style="background: rgba(220, 38, 38, 0.08); border: 1px solid rgba(220, 38, 38, 0.25); border-radius: 12px; padding: 10px 14px; text-align: left; display: flex; align-items: center; justify-content: space-between;">
+                    <div style="font-size: 0.72rem; color: #dc2626; font-weight: 800; text-transform: uppercase;">🚗
+                        Auto-Crash Guard</div>
+                    <div style="font-size: 0.76rem; color: #0f172a; font-weight: 700;" id="crashStatusBadge">Armed
+                        (&gt;18G Impact)</div>
                 </div>
             </div>
 
             <!-- Background Battery Readiness Alert (shown in native app if battery is still restricted) -->
-            <div id="batteryChecklistBanner" style="display:none; width:100%; background:rgba(254,243,199,0.92); border:1.5px solid rgba(217,119,6,0.45); border-radius:14px; padding:10px 12px; text-align:left;">
+            <div id="batteryChecklistBanner"
+                style="display:none; width:100%; background:rgba(254,243,199,0.92); border:1.5px solid rgba(217,119,6,0.45); border-radius:14px; padding:10px 12px; text-align:left;">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                     <div style="font-size:0.74rem; color:#92400e; font-weight:700; line-height:1.35;">
-                        🔋 <b>Background Guard:</b> Tap to set Battery to <b>Unrestricted</b> so screen-off SOS never pauses.
+                        🔋 <b>Background Guard:</b> Tap to set Battery to <b>Unrestricted</b> so screen-off SOS never
+                        pauses.
                     </div>
-                    <button type="button" onclick="openBackgroundBatterySetup()" style="flex-shrink:0; background:#d97706; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.72rem; font-weight:800; cursor:pointer;">
+                    <button type="button" onclick="openBackgroundBatterySetup()"
+                        style="flex-shrink:0; background:#d97706; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.72rem; font-weight:800; cursor:pointer;">
                         Fix Now
                     </button>
                 </div>
@@ -924,8 +1054,10 @@
                 <div class="dual-dispatch-title">🛡️ DUAL POLICE STATION ROUTING</div>
                 <div class="dual-dispatch-row">
                     <div id="dualNearestThanaText">📍 <b>Nearest Police Station:</b> Calibrating to live GPS...</div>
-                    <div id="dualResidentThanaText">🏠 <b>Resident Police Station:</b> Alerting registered Thana...</div>
-                    <div style="font-size: 0.7rem; color: #475569; margin-top: 2px; font-weight: 600;">🔒 End-to-End Privacy: Streamed strictly to these 2 Thanas only.</div>
+                    <div id="dualResidentThanaText">🏠 <b>Resident Police Station:</b> Alerting registered Thana...
+                    </div>
+                    <div style="font-size: 0.7rem; color: #475569; margin-top: 2px; font-weight: 600;">🔒 End-to-End
+                        Privacy: Streamed strictly to these 2 Thanas only.</div>
                 </div>
             </div>
 
@@ -935,16 +1067,23 @@
         <!-- Step 3: Emergency Active Screen -->
         <div class="emergency-active-card" id="emergencyCard">
             <div class="alert-banner">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path
+                        d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
                 <span>🚨 KAIMUR POLICE EMERGENCY RESCUE ACTIVE</span>
             </div>
 
-            <div class="dual-dispatch-card" style="margin-bottom: 12px; background: rgba(2, 132, 199, 0.08); border-color: rgba(2, 132, 199, 0.3);">
+            <div class="dual-dispatch-card"
+                style="margin-bottom: 12px; background: rgba(2, 132, 199, 0.08); border-color: rgba(2, 132, 199, 0.3);">
                 <div class="dual-dispatch-title">🛡️ LIVE CAD BROADCAST IN PROGRESS</div>
                 <div class="dual-dispatch-row">
                     <div id="activeNearestThanaText">📍 <b>Nearest Police Station:</b> Routing to closest unit...</div>
                     <div id="activeResidentThanaText">🏠 <b>Resident Police Station:</b> Alerting home station...</div>
-                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600;">🔒 Encrypted Direct Feed: Active ONLY at Nearest & Resident Thanas.</div>
+                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600;">🔒 Encrypted Direct Feed: Active
+                        ONLY at Nearest & Resident Thanas.</div>
                 </div>
             </div>
 
@@ -969,7 +1108,8 @@
 
             <!-- Zero-Network / Offline Fallback Card -->
             <div class="offline-fallback-card" id="offlineFallbackCard">
-                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 800; color: #dc2626;">
+                <div
+                    style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 800; color: #dc2626;">
                     <span>📡</span>
                     <span id="offlineCardTitle">NO CELLULAR DATA DETECTED</span>
                 </div>
@@ -985,14 +1125,17 @@
             <div class="actions-col">
 
                 <button class="btn-cancel-sos" onclick="stopEmergencySos()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.5">
+                        <rect x="4" y="4" width="16" height="16" rx="2" ry="2" />
+                    </svg>
                     Stop Emergency SOS Operation
                 </button>
             </div>
         </div>
     </div>
 
-    
+
     <script>
         // Official Kaimur District Geographic Boundaries (Bihar)
         const KAIMUR_DISTRICT_BOUNDS = {
@@ -1005,9 +1148,9 @@
         function isWithinKaimurDistrict(lat, lng) {
             if (!lat || !lng) return true; // Default true until GPS locks
             return (lat >= KAIMUR_DISTRICT_BOUNDS.minLat &&
-                    lat <= KAIMUR_DISTRICT_BOUNDS.maxLat &&
-                    lng >= KAIMUR_DISTRICT_BOUNDS.minLng &&
-                    lng <= KAIMUR_DISTRICT_BOUNDS.maxLng);
+                lat <= KAIMUR_DISTRICT_BOUNDS.maxLat &&
+                lng >= KAIMUR_DISTRICT_BOUNDS.minLng &&
+                lng <= KAIMUR_DISTRICT_BOUNDS.maxLng);
         }
 
         // Citizen App Initialization (Start from Profile -> Permissions -> SOS)
@@ -1021,7 +1164,7 @@
             if (saved) {
                 try {
                     citizenProfile = JSON.parse(saved);
-                } catch (e) {}
+                } catch (e) { }
             }
 
             if (!citizenProfile || !citizenProfile.name || !citizenProfile.email || !citizenProfile.home_police_station) {
@@ -1154,7 +1297,7 @@
                 try {
                     const nativeUrl = window.AndroidBridge.getServerUrl();
                     if (nativeUrl && nativeUrl.trim()) return normalizeServerBase(nativeUrl);
-                } catch (e) {}
+                } catch (e) { }
             }
             const proto = window.location.protocol;
             const host = window.location.host;
@@ -1191,13 +1334,13 @@
             const val = normalizeServerBase(input ? input.value : DEFAULT_CLOUD_ORIGIN);
             localStorage.setItem('sajag_server_url', val);
             if (window.AndroidBridge && typeof window.AndroidBridge.setServerUrl === 'function') {
-                try { window.AndroidBridge.setServerUrl(val); } catch (e) {}
+                try { window.AndroidBridge.setServerUrl(val); } catch (e) { }
             }
             closeServerSettingsModal();
             initTargetWsCandidates();
             currentWsIndex = 0;
             if (ws) {
-                try { ws.close(); } catch (e) {}
+                try { ws.close(); } catch (e) { }
             } else {
                 connectSignaling();
             }
@@ -1219,7 +1362,7 @@
             try {
                 const status = JSON.parse(window.AndroidBridge.getBackgroundReadinessJson() || "{}");
                 banner.style.display = (status.batteryUnrestricted === false || status.backgroundLocation === false) ? 'block' : 'none';
-            } catch (e) {}
+            } catch (e) { }
         }
 
         async function loadDistrictPoliceStations() {
@@ -1328,7 +1471,7 @@
                             window.addEventListener('devicemotion', handleMotionData);
                             motionSensorActive = true;
                         }
-                    }).catch(() => {});
+                    }).catch(() => { });
                 } else {
                     window.addEventListener('devicemotion', handleMotionData);
                     motionSensorActive = true;
@@ -1339,7 +1482,7 @@
         function handleMotionData(event) {
             const acc = event.accelerationIncludingGravity || event.acceleration;
             if (!acc) return;
-            const totalAcc = Math.sqrt((acc.x || 0)**2 + (acc.y || 0)**2 + (acc.z || 0)**2);
+            const totalAcc = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
             const gForce = totalAcc / 9.81;
             if (gForce > 18.0 && !isSosActive) {
                 handleCrashImpactDetected(gForce);
@@ -1385,6 +1528,7 @@
                         if (isSosActive && ws && ws.readyState === WebSocket.OPEN) {
                             ws.send(JSON.stringify({
                                 type: "gps_update",
+                                is_sos: true,
                                 gps: currentGpsData,
                                 citizen_profile: citizenProfile,
                                 home_police_station: citizenProfile ? citizenProfile.home_police_station : null
@@ -1408,12 +1552,12 @@
                         screenWakeLock = null;
                     });
                 }
-            } catch (e) {}
+            } catch (e) { }
         }
 
         function releaseScreenWakeLock() {
             if (screenWakeLock) {
-                try { screenWakeLock.release(); } catch (e) {}
+                try { screenWakeLock.release(); } catch (e) { }
                 screenWakeLock = null;
             }
         }
@@ -1437,11 +1581,11 @@
             try {
                 if (localStream) {
                     localStream.getTracks().forEach(t => {
-                        try { t.onended = null; t.stop(); } catch (e) {}
+                        try { t.onended = null; t.stop(); } catch (e) { }
                     });
                     localStream = null;
                 }
-            } catch (e) {}
+            } catch (e) { }
         }
 
         function resumeWebCameraFromBackground() {
@@ -1471,9 +1615,9 @@
                 peerConnections.forEach((peerConn) => {
                     peerConn.getSenders().forEach(sender => {
                         if (sender.track && sender.track.kind === 'video' && newVideoTrack) {
-                            sender.replaceTrack(newVideoTrack).catch(() => {});
+                            sender.replaceTrack(newVideoTrack).catch(() => { });
                         } else if (sender.track && sender.track.kind === 'audio' && newAudioTrack) {
-                            sender.replaceTrack(newAudioTrack).catch(() => {});
+                            sender.replaceTrack(newAudioTrack).catch(() => { });
                         }
                     });
                 });
@@ -1490,7 +1634,7 @@
             try {
                 currentFacingMode = targetFacingMode || (currentFacingMode === 'user' ? 'environment' : 'user');
                 if (localStream) {
-                    localStream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+                    localStream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { } });
                 }
                 const newStream = await navigator.mediaDevices.getUserMedia({
                     video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: currentFacingMode },
@@ -1504,9 +1648,9 @@
                 peerConnections.forEach((peerConn) => {
                     peerConn.getSenders().forEach(sender => {
                         if (sender.track && sender.track.kind === 'video' && newVideoTrack) {
-                            sender.replaceTrack(newVideoTrack).catch(() => {});
+                            sender.replaceTrack(newVideoTrack).catch(() => { });
                         } else if (sender.track && sender.track.kind === 'audio' && newAudioTrack) {
-                            sender.replaceTrack(newAudioTrack).catch(() => {});
+                            sender.replaceTrack(newAudioTrack).catch(() => { });
                         }
                     });
                 });
@@ -1695,12 +1839,18 @@
                         window.AndroidBridge.setCitizenProfileJson(profileStr);
                     }
                     window.AndroidBridge.startNativeSosService(activeWsBase, myTargetId || ("SOS-" + Date.now()));
-                } catch (e) {}
+                } catch (e) { }
+            }
+
+            if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+                isConnectingWs = false;
+                connectSignaling();
             }
 
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "sos_trigger",
+                    is_sos: true,
                     gps: currentGpsData,
                     citizen_profile: citizenProfile,
                     home_police_station: citizenProfile ? citizenProfile.home_police_station : null
@@ -1723,13 +1873,13 @@
                     peerConn.ontrack = null;
                     peerConn.onicecandidate = null;
                     peerConn.close();
-                } catch (e) {}
+                } catch (e) { }
             });
             peerConnections.clear();
             pendingIceMap.clear();
 
             if (window.AndroidBridge && typeof window.AndroidBridge.stopNativeSosService === 'function') {
-                try { window.AndroidBridge.stopNativeSosService(); } catch (e) {}
+                try { window.AndroidBridge.stopNativeSosService(); } catch (e) { }
             }
 
             document.getElementById('emergencyCard').style.display = 'none';
@@ -1760,8 +1910,9 @@
                 if (sysDot) sysDot.className = isSosActive ? 'dot-status emergency' : 'dot-status ready';
 
                 ws.send(JSON.stringify({
-                    type: "target_standby",
+                    type: isSosActive ? "sos_trigger" : "target_standby",
                     is_sos: isSosActive,
+                    gps: currentGpsData,
                     citizen_profile: citizenProfile,
                     home_police_station: citizenProfile ? citizenProfile.home_police_station : null
                 }));
@@ -1779,12 +1930,12 @@
                     if (msg.type === "target_init" || msg.type === "init") {
                         myTargetId = msg.targetId;
                         console.log("[CAD] Assigned Target ID:", myTargetId);
-                        // Notify server of immediate standby
                         if (ws && ws.readyState === WebSocket.OPEN) {
                             ws.send(JSON.stringify({
-                                type: "target_standby",
+                                type: isSosActive ? "sos_trigger" : "target_standby",
                                 targetId: myTargetId,
                                 is_sos: isSosActive,
+                                gps: currentGpsData,
                                 citizen_profile: citizenProfile,
                                 home_police_station: citizenProfile ? citizenProfile.home_police_station : null
                             }));
@@ -1847,7 +1998,7 @@
                             }
                         }
                     }
-                } catch (e) {}
+                } catch (e) { }
             };
 
             ws.onclose = () => {
@@ -1870,7 +2021,7 @@
                     existingPc.ontrack = null;
                     existingPc.onicecandidate = null;
                     existingPc.close();
-                } catch (e) {}
+                } catch (e) { }
             }
 
             await ensureLiveMediaStreamAndReplace();
@@ -1917,10 +2068,10 @@
         window.addEventListener('load', () => {
             // Purge any stale legacy PWA Service Worker cache (112-sos-v1)
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+                navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => { });
             }
             if (window.caches) {
-                caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
+                caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => { });
             }
 
             initCitizenSession();

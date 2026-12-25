@@ -1873,7 +1873,7 @@
         function initWsCandidates() {
             const hostname = window.location.hostname;
             const port = window.location.port;
-            const token = localStorage.getItem('police_officer_token') || '';
+            const token = localStorage.getItem('police_officer_token') || sessionStorage.getItem('police_officer_token') || '';
             const officerInfo = getLoggedInOfficerInfo();
             const stationId = officerInfo ? (officerInfo.station_id || '') : '';
             const queryParam = token ? `?token=${encodeURIComponent(token)}&station=${encodeURIComponent(stationId)}` : '';
@@ -3269,6 +3269,7 @@
                     } else if (msg.type === "target_left") {
                         removeTargetSession(msg.targetId);
                     } else if (msg.type === "sos_alert" || msg.type === "sos_trigger" || msg.type === "sos_activated" || msg.type === "emergency") {
+                        ensureTargetSession(msg.targetId, msg);
                         if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
                         if (msg.citizen_profile) updateTargetCitizenProfile(msg.targetId, msg.citizen_profile);
                         markTargetSosActive(msg.targetId, msg.gps, msg.battery, msg.crash_telemetry);

@@ -1528,6 +1528,7 @@
                         if (isSosActive && ws && ws.readyState === WebSocket.OPEN) {
                             ws.send(JSON.stringify({
                                 type: "gps_update",
+                                is_sos: true,
                                 gps: currentGpsData,
                                 citizen_profile: citizenProfile,
                                 home_police_station: citizenProfile ? citizenProfile.home_police_station : null
@@ -1841,9 +1842,15 @@
                 } catch (e) { }
             }
 
+            if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+                isConnectingWs = false;
+                connectSignaling();
+            }
+
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "sos_trigger",
+                    is_sos: true,
                     gps: currentGpsData,
                     citizen_profile: citizenProfile,
                     home_police_station: citizenProfile ? citizenProfile.home_police_station : null
@@ -1903,8 +1910,9 @@
                 if (sysDot) sysDot.className = isSosActive ? 'dot-status emergency' : 'dot-status ready';
 
                 ws.send(JSON.stringify({
-                    type: "target_standby",
+                    type: isSosActive ? "sos_trigger" : "target_standby",
                     is_sos: isSosActive,
+                    gps: currentGpsData,
                     citizen_profile: citizenProfile,
                     home_police_station: citizenProfile ? citizenProfile.home_police_station : null
                 }));
@@ -1922,12 +1930,12 @@
                     if (msg.type === "target_init" || msg.type === "init") {
                         myTargetId = msg.targetId;
                         console.log("[CAD] Assigned Target ID:", myTargetId);
-                        // Notify server of immediate standby
                         if (ws && ws.readyState === WebSocket.OPEN) {
                             ws.send(JSON.stringify({
-                                type: "target_standby",
+                                type: isSosActive ? "sos_trigger" : "target_standby",
                                 targetId: myTargetId,
                                 is_sos: isSosActive,
+                                gps: currentGpsData,
                                 citizen_profile: citizenProfile,
                                 home_police_station: citizenProfile ? citizenProfile.home_police_station : null
                             }));

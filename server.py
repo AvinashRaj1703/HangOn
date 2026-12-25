@@ -576,15 +576,16 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                     meta["sos_active"] = False
                     msg["type"] = "sos_cancelled"
                     msg["sos_active"] = False
-                elif msg_type == "gps_update":
-                    if msg.get("is_sos"):
+                else:
+                    if msg.get("is_sos") is True:
                         meta["sos_active"] = True
-                    if "crash_telemetry" in msg:
+                        msg["sos_active"] = True
+                    if msg_type == "gps_update" and "crash_telemetry" in msg:
                         meta["crash_telemetry"] = msg["crash_telemetry"]
-                elif msg_type == "battery_update" and "battery" in msg:
-                    meta["battery"] = msg["battery"]
-                elif msg_type == "camera_info" and "camera" in msg:
-                    meta["camera"] = msg["camera"]
+                    elif msg_type == "battery_update" and "battery" in msg:
+                        meta["battery"] = msg["battery"]
+                    elif msg_type == "camera_info" and "camera" in msg:
+                        meta["camera"] = msg["camera"]
 
                 # Resolve Resident Thana strictly from the 16 Kaimur Thanas
                 resident_ref = None
@@ -599,7 +600,7 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                 lng = meta.get("gps", {}).get("lng") if meta.get("gps") else None
 
                 dual_routing = None
-                if resident_stn or (lat is not None and lng is not None):
+                if resident_stn or (lat is not None and lng is not None) or meta.get("sos_active"):
                     if not resident_stn:
                         resident_stn = DISTRICT_STATIONS[0]
                     nearest_stn, dist_km = find_nearest_police_station(lat, lng, fallback_stn=resident_stn)
