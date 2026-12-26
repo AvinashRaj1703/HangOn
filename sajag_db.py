@@ -423,3 +423,195 @@ def verify_totp_code(secret: str, code: str) -> bool:
     if not clean:
         return False
     return pyotp.TOTP(secret).verify(clean, valid_window=1)
+
+
+# --- Task 2: Citizen Persistence, OTP DB Store, and Device-Bound JWT ---
+
+def store_otp_record(
+    channel: str,
+    destination: str,
+    code_hash: str,
+    expires_at: float,
+    sent_at: float,
+) -> None:
+    init_db()
+    with get_db_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO otp_codes (channel, destination, code_hash, expires_at, sent_at, attempts)
+            VALUES (?, ?, ?, ?, ?, 0)
+            ON CONFLICT(channel, destination) DO UPDATE SET
+                code_hash = excluded.code_hash,
+                expires_at = excluded.expires_at,
+                sent_at = excluded.sent_at,
+                attempts = 0
+            """,
+            (channel, destination, code_hash, expires_at, sent_at),
+        )
+
+
+def get_otp_record(channel: str, destination: str) -> Optional[Dict[str, Any]]:
+    init_db()
+    with get_db_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM otp_codes WHERE channel = ? AND destination = ?",
+            (channel, destination),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def increment_otp_attempts(channel: str, destination: str) -> None:
+    with get_db_conn() as conn:
+        conn.execute(
+            "UPDATE otp_codes SET attempts = attempts + 1 WHERE channel = ? AND destination = ?",
+            (channel, destination),
+        )
+
+
+def delete_otp_record(channel: str, destination: str) -> None:
+    with get_db_conn() as conn:
+        conn.execute(
+            "DELETE FROM otp_codes WHERE channel = ? AND destination = ?",
+            (channel, destination),
+        )
+
+
+def upsert_citizen_profile(
+    name: str,
+    phone: str,
+    email: str,
+    resident_station_id: str,
+    device_id: str,
+    verified_channel: str,
+    verified_dest: str,
+) -> Dict[str, Any]:
+    init_db()
+    now = time.time()
+    clean_name = (name or "Citizen").strip()
+    clean_phone = (phone or "").strip()
+    clean_email = (email or "").strip().lower()
+    clean_device = (device_id or "").strip() or f"DEV-{secrets.token_hex(8).upper()}"
+
+    with get_db_conn() as conn:
+        existing = conn.execute(
+            "SELECT citizen_id FROM citizens WHERE verified_channel = ? AND verified_dest = ?",
+            (verified_channel, verified_dest),
+        ).fetchone()
+
+        if existing:
+            citizen_id = existing["citizen_id"]
+            conn.execute(
+                """
+                UPDATE citizens
+                SET name = ?, phone = ?, email = ?, resident_station_id = ?,
+                    device_id = ?, updated_at = ?
+                WHERE citizen_id = ?
+                """,
+                (clean_name, clean_phone, clean_email, resident_station_id, clean_device, now, citizen_id),
+            )
+        else:
+            citizen_id = f"CIT-{secrets.token_hex(6).upper()}"
+            conn.execute(
+                """
+                INSERT INTO citizens (
+                    citizen_id, name, phone, email, resident_station_id,
+                    device_id, verified_channel, verified_dest, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    citizen_id,
+                    clean_name,
+                    clean_phone,
+                    clean_email,
+                    resident_station_id,
+                    clean_device,
+                    verified_channel,
+                    verified_dest,
+                    now,
+                    now,
+                ),
+            )
+        row = conn.execute("SELECT * FROM citizens WHERE citizen_id = ?", (citizen_id,)).fetchone()
+        return dict(row)
+
+
+def get_citizen(citizen_id: str) -> Optional[Dict[str, Any]]:
+    init_db()
+    clean_id = (citizen_id or "").strip().upper()
+    with get_db_conn() as conn:
+        row = conn.execute("SELECT * FROM citizens WHERE citizen_id = ?", (clean_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def update_citizen_profile_in_db(
+    citizen_id: str,
+    resident_station_id: Optional[str] = None,
+    name: Optional[str] = None,
+    phone: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    init_db()
+    existing = get_citizen(citizen_id)
+    if not existing:
+        return None
+    new_station = resident_station_id or existing["resident_station_id"]
+    new_name = name.strip() if (name and name.strip()) else existing["name"]
+    new_phone = phone.strip() if phone is not None else existing["phone"]
+    now = time.time()
+    with get_db_conn() as conn:
+        conn.execute(
+            "UPDATE citizens SET name = ?, phone = ?, resident_station_id = ?, updated_at = ? WHERE citizen_id = ?",
+            (new_name, new_phone, new_station, now, existing["citizen_id"]),
+        )
+        row = conn.execute("SELECT * FROM citizens WHERE citizen_id = ?", (existing["citizen_id"],)).fetchone()
+        return dict(row) if row else None
+
+
+def issue_citizen_jwt(
+    citizen_id: str,
+    device_id: str,
+    secret: str,
+    ttl_seconds: int = 90 * 86400,
+) -> str:
+    now = int(time.time())
+    payload = {
+        "sub": citizen_id,
+        "role": "citizen",
+        "device_id": device_id,
+        "iat": now,
+        "exp": now + ttl_seconds,
+        "jti": secrets.token_hex(12),
+    }
+    return jwt.encode(payload, secret, algorithm="HS256")
+
+
+def verify_citizen_jwt(
+    token: str,
+    secret: str,
+    expected_device_id: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    if not token:
+        return None
+    try:
+        claims = jwt.decode(
+            token,
+            secret,
+            algorithms=["HS256"],
+            options={"require": ["sub", "role", "device_id", "exp"]},
+        )
+    except Exception:
+        return None
+
+    if claims.get("role") != "citizen":
+        return None
+
+    token_device = str(claims.get("device_id") or "").strip()
+    if expected_device_id and token_device != expected_device_id.strip():
+        return None
+
+    citizen = get_citizen(str(claims.get("sub") or ""))
+    if not citizen:
+        return None
+    if citizen.get("device_id") and citizen["device_id"] != token_device:
+        return None
+    return citizen

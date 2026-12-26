@@ -161,8 +161,11 @@ public class MainActivity extends AppCompatActivity {
                 if (!lastServerUrl.isEmpty()) serviceIntent.putExtra(SosForegroundService.EXTRA_SERVER_URL, lastServerUrl);
                 if (!lastTargetId.isEmpty()) serviceIntent.putExtra(SosForegroundService.EXTRA_TARGET_ID, lastTargetId);
 
-                String savedProfile = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("citizen_profile_json", "");
+                String savedProfile = SecureTokenStore.getCitizenProfileJson(MainActivity.this);
                 if (!savedProfile.isEmpty()) serviceIntent.putExtra(SosForegroundService.EXTRA_CITIZEN_PROFILE, savedProfile);
+                String savedJwt = SecureTokenStore.getCitizenJwt(MainActivity.this);
+                if (!savedJwt.isEmpty()) serviceIntent.putExtra(SosForegroundService.EXTRA_CITIZEN_TOKEN, savedJwt);
+                serviceIntent.putExtra(SosForegroundService.EXTRA_DEVICE_ID, SecureTokenStore.getOrCreateDeviceId(MainActivity.this));
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     startForegroundService(serviceIntent);
@@ -379,9 +382,33 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void setCitizenProfileJson(String profileJson) {
             try {
-                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-                prefs.edit().putString("citizen_profile_json", profileJson != null ? profileJson : "").apply();
+                SecureTokenStore.saveCitizenProfileJson(MainActivity.this, profileJson != null ? profileJson : "");
             } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void setCitizenJwt(String jwt) {
+            try {
+                SecureTokenStore.saveCitizenJwt(MainActivity.this, jwt != null ? jwt : "");
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public String getCitizenJwt() {
+            try {
+                return SecureTokenStore.getCitizenJwt(MainActivity.this);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public String getOrCreateDeviceId() {
+            try {
+                return SecureTokenStore.getOrCreateDeviceId(MainActivity.this);
+            } catch (Exception e) {
+                return "";
+            }
         }
 
         @JavascriptInterface
@@ -391,6 +418,11 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void startNativeSosService(String serverUrl, String targetId) {
+            startNativeSosServiceWithMode(serverUrl, targetId, false);
+        }
+
+        @JavascriptInterface
+        public void startNativeSosServiceWithMode(String serverUrl, String targetId, boolean isDrill) {
             runOnUiThread(() -> {
                 try {
                     isSosActive = true;
@@ -401,11 +433,17 @@ public class MainActivity extends AppCompatActivity {
                     serviceIntent.setAction(SosForegroundService.ACTION_START);
                     serviceIntent.putExtra(SosForegroundService.EXTRA_SERVER_URL, serverUrl);
                     serviceIntent.putExtra(SosForegroundService.EXTRA_TARGET_ID, targetId);
+                    serviceIntent.putExtra(SosForegroundService.EXTRA_IS_DRILL, isDrill);
 
-                    String savedProfile = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("citizen_profile_json", "");
+                    String savedProfile = SecureTokenStore.getCitizenProfileJson(MainActivity.this);
                     if (!savedProfile.isEmpty()) {
                         serviceIntent.putExtra(SosForegroundService.EXTRA_CITIZEN_PROFILE, savedProfile);
                     }
+                    String savedJwt = SecureTokenStore.getCitizenJwt(MainActivity.this);
+                    if (!savedJwt.isEmpty()) {
+                        serviceIntent.putExtra(SosForegroundService.EXTRA_CITIZEN_TOKEN, savedJwt);
+                    }
+                    serviceIntent.putExtra(SosForegroundService.EXTRA_DEVICE_ID, SecureTokenStore.getOrCreateDeviceId(MainActivity.this));
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         startForegroundService(serviceIntent);

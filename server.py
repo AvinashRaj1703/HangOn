@@ -11,6 +11,7 @@ import asyncio
 import time
 import urllib.request
 import urllib.parse
+from collections import deque
 from email.message import EmailMessage
 from typing import Optional, Tuple
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Response, Request
@@ -38,6 +39,19 @@ sajag_db.init_db()
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
 REVOCATION_CHECK_INTERVAL_SECONDS = 15
+OTP_DAILY_CAP_DEST = 5
+OTP_DAILY_CAP_IP = 20
+OTP_DAILY_WINDOW_SECONDS = 24 * 3600
+PROFILE_UPDATE_MAX_ATTEMPTS = 5
+PROFILE_UPDATE_WINDOW_SECONDS = 15 * 60
+SOS_RATE_LIMIT_COUNT = 3
+SOS_RATE_LIMIT_WINDOW_SECONDS = 10 * 60
+WS_MAX_MSG_BYTES = 65536
+WS_MAX_MSGS_PER_SEC = 25
+
+
+def is_debug_mode() -> bool:
+    return os.environ.get("DEBUG", "false").strip().lower() in ("1", "true", "yes")
 
 
 def get_client_ip(conn) -> str:
@@ -68,6 +82,34 @@ def is_within_kaimur_district(lat: float, lng: float) -> bool:
         return True # Default to True while GPS is acquiring lock
     return (KAIMUR_DISTRICT_BOUNDS["min_lat"] <= lat <= KAIMUR_DISTRICT_BOUNDS["max_lat"] and
             KAIMUR_DISTRICT_BOUNDS["min_lng"] <= lng <= KAIMUR_DISTRICT_BOUNDS["max_lng"])
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    try:
+        R = 6371.0
+        dlat = math.radians(lat2 - lat1)
+        dlon = math.radians(lon2 - lon1)
+        a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+        return round(R * c, 2)
+    except Exception:
+        return 1.0
+
+
+def find_nearest_police_station(lat: float, lng: float, fallback_stn: dict = None):
+    if lat is None or lng is None:
+        return (fallback_stn or DISTRICT_STATIONS[0]), 0.0
+    nearest_stn = None
+    min_dist = float("inf")
+    for stn in DISTRICT_STATIONS:
+        dist = haversine_km(lat, lng, stn["lat"], stn["lng"])
+        if dist < min_dist:
+            min_dist = dist
+            nearest_stn = stn
+    if nearest_stn is None:
+        nearest_stn = fallback_stn or DISTRICT_STATIONS[0]
+        min_dist = 1.0
+    return nearest_stn, min_dist
+
 
 def verify_police_token(token: str) -> Optional[dict]:
     """Strictly validates signed police JWT (8h) and ensures officer is approved in DB."""
@@ -415,6 +457,7 @@ def _deliver_sms_otp_sync(to_phone: str, otp_code: str) -> bool:
 
 @app.post("/api/citizen/send-otp")
 async def send_citizen_otp(request: Request):
+    ip = get_client_ip(request)
     try:
         data = await request.json()
         channel = (data.get("channel") or "").strip().lower()
@@ -425,26 +468,54 @@ async def send_citizen_otp(request: Request):
         if err:
             return JSONResponse(status_code=400, content={"success": False, "error": err})
 
-        key = (channel, normalized_dest)
         now = time.time()
-        existing = pending_citizen_otps.get(key)
-        if existing and now - existing["sent_at"] < OTP_RESEND_COOLDOWN_SECONDS:
-            wait_sec = int(OTP_RESEND_COOLDOWN_SECONDS - (now - existing["sent_at"])) + 1
+        existing = sajag_db.get_otp_record(channel, normalized_dest)
+        if existing and now - float(existing["sent_at"]) < OTP_RESEND_COOLDOWN_SECONDS:
+            wait_sec = int(OTP_RESEND_COOLDOWN_SECONDS - (now - float(existing["sent_at"]))) + 1
             return JSONResponse(
                 status_code=429,
+                headers={"Retry-After": str(wait_sec)},
                 content={"success": False, "error": f"Please wait {wait_sec}s before requesting another OTP."}
             )
 
+        dest_daily_bucket = f"otp_daily_dest:{channel}:{normalized_dest}"
+        ip_daily_bucket = f"otp_daily_ip:{ip}"
+        ok_dest, retry_dest = sajag_db.check_and_record_rate_limit(
+            dest_daily_bucket, OTP_DAILY_CAP_DEST, OTP_DAILY_WINDOW_SECONDS, record_hit=False
+        )
+        if not ok_dest:
+            sajag_db.log_audit("OTP_DAILY_CAP_DEST", actor=normalized_dest, ip=ip, detail=f"channel={channel}")
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(retry_dest)},
+                content={"success": False, "error": "Daily OTP limit reached for this contact. Try again later."}
+            )
+
+        ok_ip, retry_ip = sajag_db.check_and_record_rate_limit(
+            ip_daily_bucket, OTP_DAILY_CAP_IP, OTP_DAILY_WINDOW_SECONDS, record_hit=False
+        )
+        if not ok_ip:
+            sajag_db.log_audit("OTP_DAILY_CAP_IP", actor=normalized_dest, ip=ip, detail=f"channel={channel}")
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(retry_ip)},
+                content={"success": False, "error": "Daily OTP request limit reached from this network. Try again later."}
+            )
+
+        sajag_db.check_and_record_rate_limit(dest_daily_bucket, OTP_DAILY_CAP_DEST, OTP_DAILY_WINDOW_SECONDS, record_hit=True)
+        sajag_db.check_and_record_rate_limit(ip_daily_bucket, OTP_DAILY_CAP_IP, OTP_DAILY_WINDOW_SECONDS, record_hit=True)
+
         otp_code = f"{secrets.randbelow(900000) + 100000}"
-        pending_citizen_otps[key] = {
-            "otp_hash": hash_otp_code(channel, normalized_dest, otp_code),
-            "expires_at": now + OTP_EXPIRY_SECONDS,
-            "sent_at": now,
-            "attempts": 0
-        }
+        sajag_db.store_otp_record(
+            channel=channel,
+            destination=normalized_dest,
+            code_hash=hash_otp_code(channel, normalized_dest, otp_code),
+            expires_at=now + OTP_EXPIRY_SECONDS,
+            sent_at=now,
+        )
 
         delivered = False
-        delivery_mode = "server_log"
+        delivery_mode = "debug_log"
         try:
             if channel == "email":
                 delivered = await asyncio.to_thread(_deliver_email_otp_sync, normalized_dest, otp_code, citizen_name)
@@ -459,8 +530,17 @@ async def send_citizen_otp(request: Request):
             delivered = False
 
         if not delivered:
-            print(f"[OTP SERVICE] Channel={channel} | Destination={normalized_dest} | OTP={otp_code}")
+            if is_debug_mode():
+                print(f"[DEBUG OTP] Channel={channel} | Destination={normalized_dest} | OTP={otp_code}")
+                delivery_mode = "debug_log"
+            else:
+                sajag_db.log_audit("OTP_DELIVERY_FAILED", actor=mask_otp_destination(channel, normalized_dest), ip=ip, detail=f"channel={channel}")
+                return JSONResponse(
+                    status_code=503,
+                    content={"success": False, "error": "OTP delivery service is unavailable right now. Please try again later."}
+                )
 
+        sajag_db.log_audit("OTP_SENT", actor=mask_otp_destination(channel, normalized_dest), ip=ip, detail=f"channel={channel}, mode={delivery_mode}")
         return {
             "success": True,
             "channel": channel,
@@ -475,11 +555,17 @@ async def send_citizen_otp(request: Request):
 
 @app.post("/api/citizen/verify-otp")
 async def verify_citizen_otp(request: Request):
+    ip = get_client_ip(request)
     try:
         data = await request.json()
         channel = (data.get("channel") or "").strip().lower()
         raw_dest = data.get("destination") or ""
         otp_input = re.sub(r"\s+", "", str(data.get("otp") or ""))
+        citizen_name = (data.get("name") or "").strip() or "Citizen"
+        citizen_phone = (data.get("phone") or "").strip()
+        citizen_email = (data.get("email") or "").strip().lower()
+        home_station_ref = (data.get("home_police_station") or "").strip()
+        device_id = (data.get("device_id") or "").strip() or f"DEV-{secrets.token_hex(8).upper()}"
 
         normalized_dest, err = normalize_otp_destination(channel, raw_dest)
         if err:
@@ -488,38 +574,138 @@ async def verify_citizen_otp(request: Request):
         if not re.match(r"^\d{6}$", otp_input):
             return JSONResponse(status_code=400, content={"success": False, "error": "Please enter the 6-digit OTP code."})
 
-        key = (channel, normalized_dest)
-        record = pending_citizen_otps.get(key)
+        record = sajag_db.get_otp_record(channel, normalized_dest)
         if not record:
             return JSONResponse(status_code=400, content={"success": False, "error": "No active OTP found. Please request a new OTP."})
 
         now = time.time()
-        if now > record["expires_at"]:
-            pending_citizen_otps.pop(key, None)
+        if now > float(record["expires_at"]):
+            sajag_db.delete_otp_record(channel, normalized_dest)
             return JSONResponse(status_code=400, content={"success": False, "error": "OTP expired. Please request a new code."})
 
-        if record["attempts"] >= OTP_MAX_ATTEMPTS:
-            pending_citizen_otps.pop(key, None)
+        if int(record["attempts"]) >= OTP_MAX_ATTEMPTS:
+            sajag_db.delete_otp_record(channel, normalized_dest)
             return JSONResponse(status_code=429, content={"success": False, "error": "Too many failed attempts. Please request a new OTP."})
 
-        record["attempts"] += 1
+        sajag_db.increment_otp_attempts(channel, normalized_dest)
         candidate_hash = hash_otp_code(channel, normalized_dest, otp_input)
-        if not hmac.compare_digest(candidate_hash, record["otp_hash"]):
-            remaining = OTP_MAX_ATTEMPTS - record["attempts"]
+        if not hmac.compare_digest(candidate_hash, record["code_hash"]):
+            remaining = OTP_MAX_ATTEMPTS - (int(record["attempts"]) + 1)
             return JSONResponse(
                 status_code=401,
                 content={"success": False, "error": f"Incorrect OTP. {remaining} attempt(s) remaining."}
             )
 
-        pending_citizen_otps.pop(key, None)
-        ts = int(now)
-        token_payload = f"CITIZEN:{channel}:{normalized_dest}:{ts}"
-        sig = hmac.new(SERVER_SECRET.encode("utf-8"), token_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        sajag_db.delete_otp_record(channel, normalized_dest)
+
+        if channel == "phone" and not citizen_phone:
+            citizen_phone = normalized_dest
+        if channel == "email" and not citizen_email:
+            citizen_email = normalized_dest
+
+        station = resolve_station(home_station_ref) or DISTRICT_STATIONS[0]
+        citizen = sajag_db.upsert_citizen_profile(
+            name=citizen_name,
+            phone=citizen_phone,
+            email=citizen_email,
+            resident_station_id=station["id"],
+            device_id=device_id,
+            verified_channel=channel,
+            verified_dest=normalized_dest,
+        )
+        citizen_jwt = sajag_db.issue_citizen_jwt(citizen["citizen_id"], citizen["device_id"], SERVER_SECRET)
+        sajag_db.log_audit("CITIZEN_VERIFIED", actor=citizen["citizen_id"], ip=ip, detail=f"channel={channel}, station={station['id']}")
+
         return {
             "success": True,
             "channel": channel,
             "destination": normalized_dest,
-            "verified_token": f"{token_payload}:{sig}"
+            "citizen_id": citizen["citizen_id"],
+            "device_id": citizen["device_id"],
+            "citizen_token": citizen_jwt,
+            "verified_token": citizen_jwt,
+            "citizen": {
+                "citizen_id": citizen["citizen_id"],
+                "name": citizen["name"],
+                "phone": citizen["phone"],
+                "email": citizen["email"],
+                "resident_station_id": station["id"],
+                "home_police_station": station["name"],
+            }
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
+
+def _extract_bearer_token(request: Request, body_token: str = "") -> str:
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
+    return (body_token or "").strip()
+
+
+@app.post("/api/citizen/profile/update")
+@app.put("/api/citizen/profile")
+@app.post("/api/citizen/profile/update")
+async def update_citizen_profile_endpoint(request: Request):
+    ip = get_client_ip(request)
+    try:
+        data = await request.json()
+        token = _extract_bearer_token(request, data.get("token") or "")
+        device_id = (request.headers.get("x-device-id") or data.get("device_id") or "").strip() or None
+        citizen = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id)
+        if not citizen:
+            sajag_db.log_audit("CITIZEN_PROFILE_UPDATE_DENIED", ip=ip, detail="invalid token")
+            return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized: Valid citizen token required."})
+
+        cid = citizen["citizen_id"]
+        ok_cid, retry_cid = sajag_db.check_and_record_rate_limit(
+            f"cit_prof_id:{cid}", PROFILE_UPDATE_MAX_ATTEMPTS, PROFILE_UPDATE_WINDOW_SECONDS, record_hit=True
+        )
+        ok_ip, retry_ip = sajag_db.check_and_record_rate_limit(
+            f"cit_prof_ip:{ip}", PROFILE_UPDATE_MAX_ATTEMPTS * 2, PROFILE_UPDATE_WINDOW_SECONDS, record_hit=True
+        )
+        if not ok_cid or not ok_ip:
+            retry = max(retry_cid, retry_ip)
+            sajag_db.log_audit("CITIZEN_PROFILE_UPDATE_RATELIMIT", actor=cid, ip=ip)
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(retry)},
+                content={"success": False, "error": f"Profile update rate limit exceeded. Try again in {retry}s."}
+            )
+
+        station_ref = (data.get("home_police_station") or data.get("resident_station_id") or "").strip()
+        new_station_id = None
+        if station_ref:
+            stn = resolve_station(station_ref)
+            if not stn:
+                return JSONResponse(status_code=400, content={"success": False, "error": "Invalid Resident Police Station."})
+            new_station_id = stn["id"]
+
+        old_station = citizen["resident_station_id"]
+        updated = sajag_db.update_citizen_profile_in_db(
+            citizen_id=cid,
+            resident_station_id=new_station_id,
+            name=data.get("name"),
+            phone=data.get("phone"),
+        )
+        stn_obj = resolve_station(updated["resident_station_id"]) or DISTRICT_STATIONS[0]
+        sajag_db.log_audit(
+            "CITIZEN_PROFILE_UPDATED",
+            actor=cid,
+            ip=ip,
+            detail=f"station={old_station}->{stn_obj['id']}"
+        )
+        return {
+            "success": True,
+            "citizen": {
+                "citizen_id": updated["citizen_id"],
+                "name": updated["name"],
+                "phone": updated["phone"],
+                "email": updated["email"],
+                "resident_station_id": stn_obj["id"],
+                "home_police_station": stn_obj["name"],
+            }
         }
     except Exception as e:
         return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
@@ -557,41 +743,93 @@ async def health_check():
 @app.websocket("/ws/target")
 @app.websocket("/ws/target/{explicit_target_id}")
 async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
+    ip = get_client_ip(websocket)
+    token = websocket.query_params.get("token")
+    if not token:
+        auth_header = websocket.headers.get("authorization") or ""
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header[7:].strip()
+    device_id = (websocket.query_params.get("device_id") or websocket.headers.get("x-device-id") or "").strip() or None
+
+    citizen = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id) if token else None
+    if not citizen:
+        sajag_db.log_audit("CITIZEN_WS_DENIED", ip=ip, detail="missing or invalid citizen JWT")
+        await websocket.close(code=4001, reason="Unauthorized: Valid citizen token required")
+        return
+
+    citizen_id = citizen["citizen_id"]
+    resident_stn = resolve_station(citizen["resident_station_id"]) or DISTRICT_STATIONS[0]
+    server_profile = {
+        "citizen_id": citizen_id,
+        "name": citizen["name"],
+        "phone": citizen["phone"],
+        "email": citizen["email"],
+        "home_police_station": resident_stn["name"],
+    }
+
     await websocket.accept()
     target_id = explicit_target_id if explicit_target_id else f"SOS-{uuid.uuid4().hex[:6].upper()}"
     is_native_aux = False
 
     if explicit_target_id and explicit_target_id in active_targets:
+        existing_entry = active_targets[explicit_target_id]
+        existing_owner = existing_entry.get("meta", {}).get("citizen_id")
+        if existing_owner and existing_owner != citizen_id:
+            await websocket.close(code=4003, reason="Forbidden: Target ID owned by another citizen")
+            return
         is_native_aux = True
-        active_targets[target_id]["native_ws"] = websocket
-        print(f"[+] Native Background Channel attached for {target_id}")
+        existing_entry["native_ws"] = websocket
+        print(f"[+] Native Background Channel attached for {target_id} ({citizen_id})")
     else:
         active_targets[target_id] = {
             "ws": websocket,
             "native_ws": None,
             "meta": {
                 "targetId": target_id,
+                "citizen_id": citizen_id,
                 "sos_active": False,
+                "is_drill": False,
                 "gps": None,
                 "battery": None,
                 "camera": "user",
-                "citizen_profile": None,
+                "citizen_profile": server_profile,
                 "dual_dispatch": None
             }
         }
-        print(f"[+] Citizen Emergency Terminal connected: {target_id}")
+        sajag_db.log_audit("CITIZEN_WS_CONNECTED", actor=citizen_id, ip=ip, detail=f"target={target_id}")
 
     # Send assigned target ID back to citizen
     await websocket.send_text(json.dumps({"type": "target_init", "targetId": target_id}))
     await websocket.send_text(json.dumps({"type": "init", "targetId": target_id}))
 
+    msg_timestamps: deque = deque()
+
     try:
         while True:
             raw_data = await websocket.receive_text()
-            officer_check = sajag_db.get_officer(auth_data["officer_id"])
-            if not officer_check or officer_check.get("status") != "approved" or time.time() > float(auth_data.get("exp") or 0):
-                await websocket.close(code=4003, reason="Forbidden: Officer access revoked or expired")
+
+            # Enforce max message size (64 KB)
+            if len(raw_data.encode("utf-8")) > WS_MAX_MSG_BYTES:
+                sajag_db.log_audit("CITIZEN_WS_OVERSIZE", actor=citizen_id, ip=ip, detail=f"bytes={len(raw_data.encode('utf-8'))}")
+                try:
+                    await websocket.send_text(json.dumps({"type": "error", "error": "Message exceeds 64 KB size limit."}))
+                except Exception:
+                    pass
+                await websocket.close(code=1009, reason="Message exceeds 64 KB limit")
                 break
+
+            # Enforce max messages/sec per socket
+            now_mono = time.monotonic()
+            while msg_timestamps and now_mono - msg_timestamps[0] >= 1.0:
+                msg_timestamps.popleft()
+            if len(msg_timestamps) >= WS_MAX_MSGS_PER_SEC:
+                try:
+                    await websocket.send_text(json.dumps({"type": "rate_limited", "error": "Too many messages per second."}))
+                except Exception:
+                    pass
+                continue
+            msg_timestamps.append(now_mono)
+
             try:
                 msg = json.loads(raw_data)
             except Exception:
@@ -609,26 +847,68 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
             if target_id in active_targets:
                 meta = active_targets[target_id]["meta"]
 
-                # Ingest citizen profile (Name, Phone, Resident Thana) & GPS from any telemetry frame
-                if "citizen_profile" in msg and msg["citizen_profile"]:
-                    meta["citizen_profile"] = msg["citizen_profile"]
+                # Always load authoritative profile & resident station from DB (ignore client home_police_station/citizen_profile!)
+                db_citizen = sajag_db.get_citizen(citizen_id) or citizen
+                resident_stn = resolve_station(db_citizen["resident_station_id"]) or DISTRICT_STATIONS[0]
+                meta["citizen_profile"] = {
+                    "citizen_id": db_citizen["citizen_id"],
+                    "name": db_citizen["name"],
+                    "phone": db_citizen["phone"],
+                    "email": db_citizen["email"],
+                    "home_police_station": resident_stn["name"],
+                }
+
                 if "gps" in msg and msg["gps"]:
                     meta["gps"] = msg["gps"]
 
-                if msg_type in ("sos_alert", "sos_activated", "sos_trigger", "emergency"):
-                    meta["sos_active"] = True
-                    msg["type"] = "sos_alert"
-                    msg["sos_active"] = True
-                    if "crash_telemetry" in msg:
-                        meta["crash_telemetry"] = msg["crash_telemetry"]
-                elif msg_type in ("sos_cancelled", "sos_stop", "stop_sos"):
+                wants_drill = bool(msg.get("is_drill") is True or msg.get("mode") == "drill")
+                wants_sos = (
+                    msg_type in ("sos_alert", "sos_activated", "sos_trigger", "emergency")
+                    or msg.get("is_sos") is True
+                )
+
+                if msg_type in ("sos_cancelled", "sos_stop", "stop_sos"):
                     meta["sos_active"] = False
+                    meta["is_drill"] = False
                     msg["type"] = "sos_cancelled"
                     msg["sos_active"] = False
+                    msg["is_drill"] = False
+                elif wants_sos:
+                    was_sos = bool(meta.get("sos_active"))
+                    if not was_sos:
+                        allowed_sos, retry_sos = sajag_db.check_and_record_rate_limit(
+                            f"citizen_sos:{citizen_id}",
+                            SOS_RATE_LIMIT_COUNT,
+                            SOS_RATE_LIMIT_WINDOW_SECONDS,
+                            record_hit=True,
+                        )
+                        if not allowed_sos:
+                            sajag_db.log_audit("SOS_RATE_LIMITED", actor=citizen_id, ip=ip, detail=f"retry_after={retry_sos}")
+                            try:
+                                await websocket.send_text(json.dumps({
+                                    "type": "sos_rate_limited",
+                                    "error": f"SOS rate limit exceeded (max {SOS_RATE_LIMIT_COUNT} per 10 minutes).",
+                                    "retry_after": retry_sos
+                                }))
+                            except Exception:
+                                pass
+                            continue
+                        sajag_db.log_audit(
+                            "SOS_DRILL_TRIGGERED" if wants_drill else "SOS_TRIGGERED",
+                            actor=citizen_id,
+                            ip=ip,
+                            detail=f"target={target_id}, station={resident_stn['id']}"
+                        )
+
+                    meta["sos_active"] = True
+                    meta["is_drill"] = wants_drill or bool(meta.get("is_drill"))
+                    if msg_type in ("sos_alert", "sos_activated", "sos_trigger", "emergency"):
+                        msg["type"] = "sos_alert"
+                    msg["sos_active"] = True
+                    msg["is_drill"] = meta["is_drill"]
+                    if "crash_telemetry" in msg:
+                        meta["crash_telemetry"] = msg["crash_telemetry"]
                 else:
-                    if msg.get("is_sos") is True:
-                        meta["sos_active"] = True
-                        msg["sos_active"] = True
                     if msg_type == "gps_update" and "crash_telemetry" in msg:
                         meta["crash_telemetry"] = msg["crash_telemetry"]
                     elif msg_type == "battery_update" and "battery" in msg:
@@ -636,50 +916,37 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                     elif msg_type == "camera_info" and "camera" in msg:
                         meta["camera"] = msg["camera"]
 
-                # Resolve Resident Thana strictly from the 16 Kaimur Thanas
-                resident_ref = None
-                if meta.get("citizen_profile") and meta["citizen_profile"].get("home_police_station"):
-                    resident_ref = meta["citizen_profile"]["home_police_station"]
-                elif msg.get("home_police_station"):
-                    resident_ref = msg["home_police_station"]
-                resident_stn = resolve_station(resident_ref)
-
-                # Compute Dynamic Dual-Station Police Routing (Nearest Thana + Resident Thana ONLY - no Central SP Cell)
+                # Compute Dynamic Dual-Station Police Routing using DB resident_stn + live GPS
                 lat = meta.get("gps", {}).get("lat") if meta.get("gps") else None
                 lng = meta.get("gps", {}).get("lng") if meta.get("gps") else None
 
-                dual_routing = None
-                if resident_stn or (lat is not None and lng is not None) or meta.get("sos_active"):
-                    if not resident_stn:
-                        resident_stn = DISTRICT_STATIONS[0]
-                    nearest_stn, dist_km = find_nearest_police_station(lat, lng, fallback_stn=resident_stn)
-                    in_pilot_area = is_within_kaimur_district(lat, lng)
+                nearest_stn, dist_km = find_nearest_police_station(lat, lng, fallback_stn=resident_stn)
+                in_pilot_area = is_within_kaimur_district(lat, lng)
 
-                    notified_list = [nearest_stn["name"]]
-                    if resident_stn["id"] != nearest_stn["id"]:
-                        notified_list.append(resident_stn["name"])
+                notified_list = [nearest_stn["name"]]
+                if resident_stn["id"] != nearest_stn["id"]:
+                    notified_list.append(resident_stn["name"])
 
-                    dual_routing = {
-                        "nearest_station_id": nearest_stn["id"],
-                        "nearest_station_name": nearest_stn["name"],
-                        "nearest_station_short": nearest_stn["short_name"],
-                        "nearest_distance_km": dist_km,
-                        "nearest_phone": nearest_stn["phone"],
-                        "nearest_mobile": nearest_stn.get("mobile", ""),
-                        "nearest_incharge": nearest_stn["incharge"],
-                        "resident_station_id": resident_stn["id"],
-                        "resident_station_name": resident_stn["name"],
-                        "resident_station_short": resident_stn["short_name"],
-                        "resident_phone": resident_stn["phone"],
-                        "in_pilot_area": in_pilot_area,
-                        "out_of_area_warning": None if in_pilot_area else "You are out of the pilot coverage area (Kaimur District). Direct Dual-Thana live dispatch operates within Kaimur only.",
-                        "notified_stations": notified_list
-                    }
-                    meta["dual_dispatch"] = dual_routing
-                    msg["dual_dispatch"] = dual_routing
-
-                if meta.get("citizen_profile"):
-                    msg["citizen_profile"] = meta["citizen_profile"]
+                dual_routing = {
+                    "nearest_station_id": nearest_stn["id"],
+                    "nearest_station_name": nearest_stn["name"],
+                    "nearest_station_short": nearest_stn["short_name"],
+                    "nearest_distance_km": dist_km,
+                    "nearest_phone": nearest_stn["phone"],
+                    "nearest_mobile": nearest_stn.get("mobile", ""),
+                    "nearest_incharge": nearest_stn["incharge"],
+                    "resident_station_id": resident_stn["id"],
+                    "resident_station_name": resident_stn["name"],
+                    "resident_station_short": resident_stn["short_name"],
+                    "resident_phone": resident_stn["phone"],
+                    "in_pilot_area": in_pilot_area,
+                    "out_of_area_warning": None if in_pilot_area else "You are out of the pilot coverage area (Kaimur District). Direct Dual-Thana live dispatch operates within Kaimur only.",
+                    "notified_stations": notified_list
+                }
+                meta["dual_dispatch"] = dual_routing
+                msg["dual_dispatch"] = dual_routing
+                msg["citizen_profile"] = meta["citizen_profile"]
+                msg["is_drill"] = bool(meta.get("is_drill"))
 
                 # Inform victim app of dual police station dispatch routing
                 if dual_routing:

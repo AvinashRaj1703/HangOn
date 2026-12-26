@@ -76,6 +76,9 @@ public class SosForegroundService extends Service implements LocationListener {
     public static final String EXTRA_SERVER_URL = "EXTRA_SERVER_URL";
     public static final String EXTRA_TARGET_ID = "EXTRA_TARGET_ID";
     public static final String EXTRA_CITIZEN_PROFILE = "EXTRA_CITIZEN_PROFILE";
+    public static final String EXTRA_CITIZEN_TOKEN = "EXTRA_CITIZEN_TOKEN";
+    public static final String EXTRA_DEVICE_ID = "EXTRA_DEVICE_ID";
+    public static final String EXTRA_IS_DRILL = "EXTRA_IS_DRILL";
 
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -85,6 +88,9 @@ public class SosForegroundService extends Service implements LocationListener {
     private String serverWsUrl = "wss://hangon-k31m.onrender.com/ws/target/";
     private String targetId = "SOS-APP-" + System.currentTimeMillis();
     private String citizenProfileJson = "";
+    private String citizenToken = "";
+    private String deviceId = "";
+    private boolean isDrillMode = false;
 
     private boolean isSosActive = false;
     private boolean isRecordingAudio = false;
@@ -201,13 +207,13 @@ public class SosForegroundService extends Service implements LocationListener {
 
     private void persistSosState(boolean active) {
         try {
-            SharedPreferences prefs = getSharedPreferences(PREFS_SOS, MODE_PRIVATE);
-            prefs.edit()
-                    .putBoolean("is_sos_active", active)
-                    .putString("server_ws_url", serverWsUrl)
-                    .putString("target_id", targetId)
-                    .putString("citizen_profile_json", citizenProfileJson)
-                    .apply();
+            SecureTokenStore.saveSosState(this, active, serverWsUrl, targetId, isDrillMode);
+            if (citizenToken != null && !citizenToken.isEmpty()) {
+                SecureTokenStore.saveCitizenJwt(this, citizenToken);
+            }
+            if (citizenProfileJson != null && !citizenProfileJson.isEmpty()) {
+                SecureTokenStore.saveCitizenProfileJson(this, citizenProfileJson);
+            }
         } catch (Exception e) {
             Log.w(TAG, "Could not persist SOS state: " + e.getMessage());
         }
@@ -215,15 +221,18 @@ public class SosForegroundService extends Service implements LocationListener {
 
     private boolean restoreSosStateIfActive() {
         try {
-            SharedPreferences prefs = getSharedPreferences(PREFS_SOS, MODE_PRIVATE);
-            boolean wasActive = prefs.getBoolean("is_sos_active", false);
-            if (!wasActive) return false;
-            String savedUrl = prefs.getString("server_ws_url", "");
-            String savedTarget = prefs.getString("target_id", "");
-            String savedProfile = prefs.getString("citizen_profile_json", "");
+            if (!SecureTokenStore.isSosActive(this)) return false;
+            String savedUrl = SecureTokenStore.getSavedWsUrl(this);
+            String savedTarget = SecureTokenStore.getSavedTargetId(this);
+            String savedProfile = SecureTokenStore.getCitizenProfileJson(this);
+            String savedToken = SecureTokenStore.getCitizenJwt(this);
+            String savedDev = SecureTokenStore.getOrCreateDeviceId(this);
+            isDrillMode = SecureTokenStore.isDrillMode(this);
             if (!savedUrl.isEmpty()) serverWsUrl = savedUrl;
             if (!savedTarget.isEmpty()) targetId = savedTarget;
             if (!savedProfile.isEmpty()) citizenProfileJson = savedProfile;
+            if (!savedToken.isEmpty()) citizenToken = savedToken;
+            if (!savedDev.isEmpty()) deviceId = savedDev;
             return true;
         } catch (Exception e) {
             return false;
@@ -277,6 +286,26 @@ public class SosForegroundService extends Service implements LocationListener {
                     citizenProfileJson = extraProfile;
                 }
             }
+            if (intent.hasExtra(EXTRA_CITIZEN_TOKEN)) {
+                String extraToken = intent.getStringExtra(EXTRA_CITIZEN_TOKEN);
+                if (extraToken != null && !extraToken.isEmpty()) {
+                    citizenToken = extraToken;
+                }
+            }
+            if (intent.hasExtra(EXTRA_DEVICE_ID)) {
+                String extraDev = intent.getStringExtra(EXTRA_DEVICE_ID);
+                if (extraDev != null && !extraDev.isEmpty()) {
+                    deviceId = extraDev;
+                }
+            }
+            isDrillMode = intent.getBooleanExtra(EXTRA_IS_DRILL, false);
+        }
+
+        if (citizenToken.isEmpty()) {
+            citizenToken = SecureTokenStore.getCitizenJwt(this);
+        }
+        if (deviceId.isEmpty()) {
+            deviceId = SecureTokenStore.getOrCreateDeviceId(this);
         }
 
         try {
@@ -358,11 +387,19 @@ public class SosForegroundService extends Service implements LocationListener {
             }
 
             String fullUrl = serverWsUrl;
+            int qIdx = fullUrl.indexOf("?");
+            if (qIdx >= 0) {
+                fullUrl = fullUrl.substring(0, qIdx);
+            }
             if (fullUrl.startsWith("ws://") && fullUrl.contains("render.com")) {
                 fullUrl = fullUrl.replace("ws://", "wss://");
             }
             if (!fullUrl.endsWith("/")) fullUrl += "/";
             fullUrl += targetId;
+            if (!citizenToken.isEmpty()) {
+                fullUrl += "?token=" + android.net.Uri.encode(citizenToken)
+                        + "&device_id=" + android.net.Uri.encode(deviceId);
+            }
 
             Request request = new Request.Builder().url(fullUrl).build();
             webSocket = httpClient.newWebSocket(request, new WebSocketListener() {
@@ -373,15 +410,9 @@ public class SosForegroundService extends Service implements LocationListener {
                         JSONObject sosMsg = new JSONObject();
                         sosMsg.put("type", "sos_alert");
                         sosMsg.put("is_sos", true);
+                        sosMsg.put("is_drill", isDrillMode);
                         sosMsg.put("targetId", targetId);
-                        sosMsg.put("mode", "native_background_persistence");
-                        if (citizenProfileJson != null && !citizenProfileJson.isEmpty()) {
-                            JSONObject profileObj = new JSONObject(citizenProfileJson);
-                            sosMsg.put("citizen_profile", profileObj);
-                            if (profileObj.has("home_police_station")) {
-                                sosMsg.put("home_police_station", profileObj.getString("home_police_station"));
-                            }
-                        }
+                        sosMsg.put("mode", isDrillMode ? "drill" : "native_background_persistence");
                         ws.send(sosMsg.toString());
                     } catch (Exception e) {
                         Log.e(TAG, "Handshake error", e);
@@ -423,7 +454,7 @@ public class SosForegroundService extends Service implements LocationListener {
     }
 
     private void triggerAutomatedFallbackSms() {
-        if (!isSosActive || lastKnownLocation == null) return;
+        if (!isSosActive || isDrillMode || lastKnownLocation == null) return;
         long now = System.currentTimeMillis();
         if (now - lastSmsSentTimestamp < SMS_COOLDOWN_MS) return;
 
@@ -623,7 +654,7 @@ public class SosForegroundService extends Service implements LocationListener {
             }
             final String cameraIdToOpen = selectedCameraId;
 
-            imageReader = ImageReader.newInstance(480, 360, ImageFormat.JPEG, 2);
+            imageReader = ImageReader.newInstance(320, 240, ImageFormat.JPEG, 2);
             imageReader.setOnImageAvailableListener(reader -> {
                 Image image = null;
                 try {
@@ -638,6 +669,7 @@ public class SosForegroundService extends Service implements LocationListener {
                     buffer.get(bytes);
 
                     String b64Img = Base64.encodeToString(bytes, Base64.NO_WRAP);
+                    if (b64Img.length() > 54000) return; // Enforce < 64 KB WebSocket frame limit
                     JSONObject frameMsg = new JSONObject();
                     frameMsg.put("type", "native_camera_frame");
                     frameMsg.put("targetId", targetId);

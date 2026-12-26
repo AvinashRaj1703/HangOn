@@ -3198,17 +3198,30 @@
         }
 
         // Mark Target as Emergency SOS Active (Unlocks video, audio & GPS!)
-        function markTargetSosActive(targetId, gps, battery, crashTelemetry) {
+        function markTargetSosActive(targetId, gps, battery, crashTelemetry, isDrill = false) {
             const session = ensureTargetSession(targetId);
             const wasAlreadySos = session.isSos;
             session.isSos = true;
+            session.isDrill = Boolean(isDrill || session.isDrill);
 
             session.cardEl.classList.add('sos-active');
             session.badgeEl.className = 'target-status-badge sos';
-            session.badgeEl.innerText = crashTelemetry && crashTelemetry.crash_detected ? '💥 KAIMUR CRASH SOS (IMPACT)' : '🚨 KAIMUR SOS TRIGGERED (LIVE)';
+            if (session.isDrill) {
+                session.badgeEl.style.background = 'linear-gradient(135deg, #0284c7, #0369a1)';
+                session.badgeEl.innerText = '🧪 PILOT DRILL (NO SIREN)';
+            } else {
+                session.badgeEl.style.background = '';
+                session.badgeEl.innerText = crashTelemetry && crashTelemetry.crash_detected ? '💥 KAIMUR CRASH SOS (IMPACT)' : '🚨 KAIMUR SOS TRIGGERED (LIVE)';
+            }
 
             const headerStatusEl = document.getElementById(`header - status - ${ targetId } `);
-            if (headerStatusEl) headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `< b style = "color: #ef4444;" >💥 VEHICULAR CRASH SOS ACTIVE</b > ` : ` < b style = "color: #ef4444;" > EMERGENCY SOS ACTIVE</b > `;
+            if (headerStatusEl) {
+                if (session.isDrill) {
+                    headerStatusEl.innerHTML = `<b style="color: #38bdf8;">🧪 PILOT DRILL ACTIVE</b>`;
+                } else {
+                    headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `< b style = "color: #ef4444;" >💥 VEHICULAR CRASH SOS ACTIVE</b > ` : ` < b style = "color: #ef4444;" > EMERGENCY SOS ACTIVE</b > `;
+                }
+            }
 
             const dotEl = document.getElementById(`dot - status - ${ targetId } `);
             if (dotEl) dotEl.className = 'dot sos-beacon';
@@ -3235,8 +3248,8 @@
                 ws.send(JSON.stringify({ targetId, type: "request_offer" }));
             }
 
-            // Play siren ONLY ON INITIAL TRIGGER (prevent continuous irritating repeating beeps)
-            if (!wasAlreadySos) {
+            // Play siren ONLY ON INITIAL REAL TRIGGER (skip on drills and avoid repeating beeps)
+            if (!wasAlreadySos && !session.isDrill) {
                 playEmergencySiren();
             }
             updateCounts();
@@ -3437,7 +3450,7 @@
                                 ensureTargetSession(meta.targetId, meta);
                                 if (meta.dual_dispatch) updateTargetDualRouting(meta .targetId, meta.dual_dispatch);
                                 if (meta.citizen_profile) updateTargetCitizenProfile(meta.targetId, meta.citizen_profile);
-                                markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.crash_telemetry);
+                                markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.crash_telemetry, Boolean(meta.is_drill));
                             });
                         }
                         updateCounts();
@@ -3448,7 +3461,7 @@
                         if (meta.dual_dispatch) updateTargetDualRouting(msg.targetId, meta.dual_dispatch);
                         if (meta.citizen_profile) updateTargetCitizenProfile(msg.targetId, meta.citizen_profile);
                         if (meta.sos_active || msg.is_sos) {
-                            markTargetSosActive(msg.targetId, meta.gps, meta.battery, meta.crash_telemetry);
+                            markTargetSosActive(msg.targetId, meta.gps, meta.battery, meta.crash_telemetry, Boolean(meta.is_drill || msg.is_drill));
                         }
                         updateCounts();
                     } else if (msg.type === "target_left") {
@@ -3457,7 +3470,7 @@
                         ensureTargetSession(msg.targetId, msg);
                         if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
                         if (msg.citizen_profile) updateTargetCitizenProfile(msg.targetId, msg.citizen_profile);
-                        markTargetSosActive(msg.targetId, msg.gps, msg.battery, msg.crash_telemetry);
+                        markTargetSosActive(msg.targetId, msg.gps, msg.battery, msg.crash_telemetry, Boolean(msg.is_drill || msg.mode === 'drill'));
                     } else if (msg.type === "sos_cancelled" || msg.type === "sos_stop" || msg.type === "stop_sos") {
                         markTargetSosCancelled(msg.targetId);
                     } else if (msg.type === "gps_update" && msg.targetId) {
@@ -3466,7 +3479,7 @@
                         if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
                         if (msg.citizen_profile) updateTargetCitizenProfile(msg.targetId, msg.citizen_profile);
                         if (msg.is_sos && !session.isSos) {
-                            markTargetSosActive(msg.targetId, msg.gps, null, msg.crash_telemetry);
+                            markTargetSosActive(msg.targetId, msg.gps, null, msg.crash_telemetry, Boolean(msg.is_drill || msg.mode === 'drill'));
                         } else if (msg.gps) {
                             updateTargetGps(msg.targetId, msg.gps, msg.crash_telemetry);
                         }

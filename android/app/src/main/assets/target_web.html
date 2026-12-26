@@ -1108,6 +1108,11 @@
 
             <div class="hold-timer-display" id="holdTimerText">TOUCH & HOLD TO TRIGGER</div>
 
+            <button type="button" id="btnPilotDrill" onclick="triggerEmergencySos(true)"
+                style="margin-top:10px; padding:9px 16px; border-radius:10px; border:1px dashed #38bdf8; background:rgba(14,165,233,0.12); color:#0284c7; font-size:0.78rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; width:100%;">
+                🧪 Run Pilot Drill (No Real Siren / SMS)
+            </button>
+
             <div class="touch-guard-hint">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -1247,8 +1252,51 @@
         }
 
         let activeOtpPending = null; // { channel, destination }
-        let verifiedOtpRecord = null; // { channel, destination, token }
+        let verifiedOtpRecord = null; // { channel, destination, token, citizen_id, device_id }
         const otpCooldownTimers = { email: null, phone: null };
+
+        function getOrCreateDeviceId() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.getOrCreateDeviceId === 'function') {
+                try {
+                    const nativeId = window.AndroidBridge.getOrCreateDeviceId();
+                    if (nativeId && nativeId.trim()) {
+                        localStorage.setItem('sajag_citizen_device_id', nativeId.trim());
+                        return nativeId.trim();
+                    }
+                } catch (e) { }
+            }
+            let devId = localStorage.getItem('sajag_citizen_device_id');
+            if (!devId) {
+                const rand = (window.crypto && crypto.randomUUID)
+                    ? crypto.randomUUID().replace(/-/g, '')
+                    : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+                devId = 'web-' + rand;
+                localStorage.setItem('sajag_citizen_device_id', devId);
+            }
+            return devId;
+        }
+
+        function getCitizenJwt() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.getCitizenJwt === 'function') {
+                try {
+                    const nativeJwt = window.AndroidBridge.getCitizenJwt();
+                    if (nativeJwt && nativeJwt.trim()) return nativeJwt.trim();
+                } catch (e) { }
+            }
+            return (localStorage.getItem('sajag_citizen_jwt') || '').trim();
+        }
+
+        function setCitizenJwt(token) {
+            const clean = (token || '').trim();
+            if (clean) {
+                localStorage.setItem('sajag_citizen_jwt', clean);
+            } else {
+                localStorage.removeItem('sajag_citizen_jwt');
+            }
+            if (window.AndroidBridge && typeof window.AndroidBridge.setCitizenJwt === 'function') {
+                try { window.AndroidBridge.setCitizenJwt(clean); } catch (e) { }
+            }
+        }
 
         function updateOtpButtonStates() {
             const btnEmail = document.getElementById('btnGetOtpEmail');
@@ -1307,7 +1355,7 @@
 
         function hasValidVerifiedContact(profile) {
             if (!profile || !profile.name || !profile.home_police_station) return false;
-            return Boolean(profile.otp_verified && profile.verified_token && (profile.email || profile.phone));
+            return Boolean(profile.otp_verified && profile.verified_token && getCitizenJwt() && (profile.email || profile.phone));
         }
 
         // Citizen App Initialization (Start from Profile + Inline OTP -> Permissions -> SOS)
@@ -1482,13 +1530,24 @@
             }
 
             try {
+                const devId = getOrCreateDeviceId();
+                const nameInput = (document.getElementById('inputCitName')?.value || '').trim();
+                const phoneInput = (document.getElementById('inputCitPhone')?.value || '').trim();
+                const emailInput = (document.getElementById('inputCitEmail')?.value || '').trim();
+                const stationInput = (document.getElementById('selectResidentStation')?.value || '').trim();
+
                 const resp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/verify-otp`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         channel: activeOtpPending.channel,
                         destination: activeOtpPending.destination,
-                        otp: otpCode
+                        otp: otpCode,
+                        name: nameInput,
+                        phone: phoneInput,
+                        email: emailInput,
+                        home_police_station: stationInput,
+                        device_id: devId
                     })
                 });
                 const data = await resp.json();
@@ -1500,10 +1559,16 @@
                     return;
                 }
 
+                if (data.citizen_token) {
+                    setCitizenJwt(data.citizen_token);
+                }
+
                 verifiedOtpRecord = {
                     channel: data.channel,
                     destination: data.destination,
-                    token: data.verified_token
+                    token: data.verified_token,
+                    citizen_id: data.citizen_id,
+                    device_id: data.device_id || devId
                 };
                 if (otpCooldownTimers[data.channel]) {
                     clearInterval(otpCooldownTimers[data.channel]);
@@ -1530,7 +1595,7 @@
             }
         }
 
-        function saveCitizenProfileAndProceed() {
+        async function saveCitizenProfileAndProceed() {
             const name = (document.getElementById('inputCitName').value || '').trim();
             const email = (document.getElementById('inputCitEmail').value || '').trim();
             const phone = (document.getElementById('inputCitPhone').value || '').trim();
@@ -1559,7 +1624,51 @@
                 return;
             }
 
+            const citizenJwt = getCitizenJwt();
+            const devId = getOrCreateDeviceId();
+            if (!citizenJwt) {
+                if (errEl) {
+                    errEl.innerText = 'Citizen device token missing. Please verify your OTP again.';
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+
+            // Persist profile and resident station update server-side (authenticated, rate-limited, logged)
+            try {
+                const updResp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/profile/update`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${citizenJwt}`,
+                        'X-Device-Id': devId
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        phone: phone,
+                        home_police_station: station
+                    })
+                });
+                const updData = await updResp.json().catch(() => ({}));
+                if (!updResp.ok || !updData.success) {
+                    if (updResp.status === 401) {
+                        setCitizenJwt('');
+                        verifiedOtpRecord = null;
+                        updateOtpButtonStates();
+                    }
+                    if (errEl) {
+                        errEl.innerText = updData.error || 'Could not save citizen profile on server.';
+                        errEl.style.display = 'block';
+                    }
+                    return;
+                }
+            } catch (e) {
+                console.warn('[Profile] Could not reach profile/update endpoint:', e);
+            }
+
             citizenProfile = {
+                citizen_id: verifiedOtpRecord.citizen_id,
+                device_id: devId,
                 name: name,
                 email: email,
                 phone: phone,
@@ -1586,9 +1695,7 @@
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "target_standby",
-                    is_sos: isSosActive,
-                    citizen_profile: citizenProfile,
-                    home_police_station: citizenProfile.home_police_station
+                    is_sos: isSosActive
                 }));
             }
         }
@@ -1793,6 +1900,7 @@
         let myTargetId = null;
         let isArmed = false;
         let isSosActive = false;
+        let isDrillSos = false;
         let gpsWatchId = null;
         let currentGpsData = null;
         let citizenProfile = null;
@@ -2138,11 +2246,12 @@
         }
 
         // SOS Trigger & Stop
-        async function triggerEmergencySos() {
+        async function triggerEmergencySos(isDrill = false) {
             if (isSosActive) return;
             isSosActive = true;
+            isDrillSos = Boolean(isDrill);
 
-            if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]);
+            if (navigator.vibrate) navigator.vibrate(isDrillSos ? [120, 80, 120] : [300, 100, 300, 100, 500]);
             acquireScreenWakeLock();
 
             document.getElementById('armedContainer').style.display = 'none';
@@ -2151,7 +2260,7 @@
             const sysDot = document.getElementById('sysDot');
             const sysStatus = document.getElementById('sysStatus');
             if (sysDot) sysDot.className = 'dot-status emergency';
-            if (sysStatus) sysStatus.innerText = 'EMERGENCY ACTIVE';
+            if (sysStatus) sysStatus.innerText = isDrillSos ? 'PILOT DRILL ACTIVE' : 'EMERGENCY ACTIVE';
 
             // Check geofence status
             if (currentGpsData) {
@@ -2172,14 +2281,23 @@
                 if (isSosActive) ensureLiveMediaStreamAndReplace();
             }, 2500);
 
-            const activeWsBase = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length] || `wss://${cloudHost}/ws/target`;
-            if (window.AndroidBridge && typeof window.AndroidBridge.startNativeSosService === 'function') {
+            const baseWsUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length] || `wss://${cloudHost}/ws/target`;
+            const citizenJwt = getCitizenJwt();
+            const devId = getOrCreateDeviceId();
+            const activeWsBase = citizenJwt
+                ? `${baseWsUrl}?token=${encodeURIComponent(citizenJwt)}&device_id=${encodeURIComponent(devId)}`
+                : baseWsUrl;
+            if (window.AndroidBridge) {
                 try {
                     const profileStr = JSON.stringify(citizenProfile || {});
                     if (typeof window.AndroidBridge.setCitizenProfileJson === 'function') {
                         window.AndroidBridge.setCitizenProfileJson(profileStr);
                     }
-                    window.AndroidBridge.startNativeSosService(activeWsBase, myTargetId || ("SOS-" + Date.now()));
+                    if (typeof window.AndroidBridge.startNativeSosServiceWithMode === 'function') {
+                        window.AndroidBridge.startNativeSosServiceWithMode(activeWsBase, myTargetId || ("SOS-" + Date.now()), isDrillSos);
+                    } else if (typeof window.AndroidBridge.startNativeSosService === 'function') {
+                        window.AndroidBridge.startNativeSosService(activeWsBase, myTargetId || ("SOS-" + Date.now()));
+                    }
                 } catch (e) { }
             }
 
@@ -2192,16 +2310,17 @@
                 ws.send(JSON.stringify({
                     type: "sos_trigger",
                     is_sos: true,
-                    gps: currentGpsData,
-                    citizen_profile: citizenProfile,
-                    home_police_station: citizenProfile ? citizenProfile.home_police_station : null
+                    is_drill: isDrillSos,
+                    mode: isDrillSos ? "drill" : "emergency",
+                    gps: currentGpsData
                 }));
             }
         }
 
         function stopEmergencySos() {
-            if (!confirm("Are you sure you want to stop the Emergency SOS operation?")) return;
+            if (!confirm(isDrillSos ? "Stop the Pilot Drill session?" : "Are you sure you want to stop the Emergency SOS operation?")) return;
             isSosActive = false;
+            isDrillSos = false;
             releaseScreenWakeLock();
 
             if (streamWatchdogInterval) {
@@ -2238,24 +2357,32 @@
 
         // WebRTC Connection & Dual-Thana Multi-Peer Signaling
         function connectSignaling() {
+            const citizenJwt = getCitizenJwt();
+            if (!citizenJwt) {
+                console.warn("[WS] Citizen JWT missing; complete OTP verification before connecting /ws/target.");
+                return;
+            }
             if (isConnectingWs) return;
             isConnectingWs = true;
 
-            const url = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length];
+            const baseUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length];
+            const devId = getOrCreateDeviceId();
+            const sep = baseUrl.includes('?') ? '&' : '?';
+            const url = `${baseUrl}${sep}token=${encodeURIComponent(citizenJwt)}&device_id=${encodeURIComponent(devId)}`;
             ws = new WebSocket(url);
 
             ws.onopen = () => {
                 isConnectingWs = false;
-                console.log("[WS] Connected to Police CAD Hub:", url);
+                console.log("[WS] Connected to Police CAD Hub:", baseUrl);
                 const sysDot = document.getElementById('sysDot');
                 if (sysDot) sysDot.className = isSosActive ? 'dot-status emergency' : 'dot-status ready';
 
                 ws.send(JSON.stringify({
                     type: isSosActive ? "sos_trigger" : "target_standby",
                     is_sos: isSosActive,
-                    gps: currentGpsData,
-                    citizen_profile: citizenProfile,
-                    home_police_station: citizenProfile ? citizenProfile.home_police_station : null
+                    is_drill: isDrillSos,
+                    mode: isDrillSos ? "drill" : "emergency",
+                    gps: currentGpsData
                 }));
 
                 pingInterval = setInterval(() => {
@@ -2276,11 +2403,25 @@
                                 type: isSosActive ? "sos_trigger" : "target_standby",
                                 targetId: myTargetId,
                                 is_sos: isSosActive,
-                                gps: currentGpsData,
-                                citizen_profile: citizenProfile,
-                                home_police_station: citizenProfile ? citizenProfile.home_police_station : null
+                                is_drill: isDrillSos,
+                                mode: isDrillSos ? "drill" : "emergency",
+                                gps: currentGpsData
                             }));
                         }
+                    } else if (msg.type === "sos_rate_limited") {
+                        isSosActive = false;
+                        isDrillSos = false;
+                        releaseScreenWakeLock();
+                        if (streamWatchdogInterval) {
+                            clearInterval(streamWatchdogInterval);
+                            streamWatchdogInterval = null;
+                        }
+                        if (window.AndroidBridge && typeof window.AndroidBridge.stopNativeSosService === 'function') {
+                            try { window.AndroidBridge.stopNativeSosService(); } catch (e) { }
+                        }
+                        document.getElementById('emergencyCard').style.display = 'none';
+                        document.getElementById('armedContainer').style.display = 'flex';
+                        alert(msg.error || "SOS rate limit exceeded. Please wait before triggering another SOS.");
                     } else if (msg.type === "dual_dispatch_info" && msg.dual_dispatch) {
                         const dd = msg.dual_dispatch;
                         latestDualDispatch = dd;
@@ -2342,9 +2483,22 @@
                 } catch (e) { }
             };
 
-            ws.onclose = () => {
+            ws.onclose = (event) => {
                 isConnectingWs = false;
                 if (pingInterval) clearInterval(pingInterval);
+                if (event && event.code === 4001) {
+                    console.warn("[WS] 4001 Citizen Authentication Failed or Device Mismatch.");
+                    setCitizenJwt('');
+                    verifiedOtpRecord = null;
+                    updateOtpButtonStates();
+                    openCitizenProfileEditor();
+                    const errEl = document.getElementById('profileErrorMsg');
+                    if (errEl) {
+                        errEl.innerText = 'Session expired or device check failed. Please verify your OTP again.';
+                        errEl.style.display = 'block';
+                    }
+                    return;
+                }
                 currentWsIndex++;
                 setTimeout(connectSignaling, 3000);
             };
@@ -2401,7 +2555,8 @@
                     controllerId: controllerId === "DEFAULT" ? undefined : controllerId,
                     data: offer,
                     gps: currentGpsData,
-                    is_sos: true
+                    is_sos: true,
+                    is_drill: isDrillSos
                 }));
             }
         }
