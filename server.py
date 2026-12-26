@@ -50,7 +50,13 @@ def get_allowed_cors_origins() -> list:
         cleaned = part.strip().rstrip("/")
         if cleaned and cleaned != "*" and cleaned not in origins:
             origins.append(cleaned)
-    for app_origin in ("capacitor://localhost", "https://localhost", "http://localhost", "http://127.0.0.1:8000"):
+    for app_origin in (
+        "https://localassets.sajag.internal",
+        "capacitor://localhost",
+        "https://localhost",
+        "http://localhost",
+        "http://127.0.0.1:8000",
+    ):
         if app_origin not in origins:
             origins.append(app_origin)
     return origins
@@ -305,7 +311,7 @@ async def get_police_dashboard():
 @app.api_route("/Kaimur_Police_SOS.apk", methods=["GET", "HEAD"])
 @app.api_route("/app.apk", methods=["GET", "HEAD"])
 async def download_apk():
-    for candidate in ("Kaimur_Police_SOS.apk", "112_SOS_System.apk"):
+    for candidate in ("dist/Sajag_Victim_Android/Sajag-release.apk", "Sajag-release.apk"):
         apk_path = os.path.join(BASE_DIR, candidate)
         if os.path.exists(apk_path):
             return FileResponse(
@@ -840,6 +846,75 @@ async def update_citizen_profile_endpoint(request: Request):
         }
     except Exception as e:
         print(f"[ERROR] Server endpoint error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
+
+
+def get_pilot_sms_number() -> str:
+    raw = (os.environ.get("PILOT_CONTROL_SMS_NUMBER") or "").strip()
+    digits = re.sub(r"\D", "", raw)
+    # Safety guard: NEVER route automated or pre-filled SMS to national 112
+    if not raw or digits == "112":
+        return ""
+    return raw
+
+
+@app.get("/api/citizen/app-config")
+async def get_citizen_app_config():
+    srv_url = get_server_url()
+    privacy_url = (os.environ.get("PRIVACY_POLICY_URL") or "").strip() or (
+        f"{srv_url}/privacy" if srv_url else "/privacy"
+    )
+    return {
+        "success": True,
+        "app_name": "Sajag SOS",
+        "district_name": get_district_name(),
+        "pilot_sms_number": get_pilot_sms_number(),
+        "privacy_policy_url": privacy_url,
+        "retention_days": get_evidence_retention_days(),
+        "evidence_recording_enabled": is_evidence_recording_enabled(),
+    }
+
+
+@app.get("/privacy")
+async def privacy_policy_page():
+    ret_days = get_evidence_retention_days()
+    district = get_district_name()
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sajag SOS Privacy Policy</title>
+<style>body{{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.6;color:#0f172a;}}h1,h2{{color:#0284c7;}}</style>
+</head>
+<body>
+<h1>Sajag SOS — Privacy Notice &amp; Data Policy ({district} Pilot)</h1>
+<p><strong>What is collected:</strong> Your name, verified phone/email contact, selected resident police station, device identifier, and—strictly while you activate an SOS—live GPS location, audio, and front/rear camera stream.</p>
+<p><strong>Who sees your data:</strong> Only the two authorized police stations handling your SOS (Nearest Station + Selected Resident Station). Nothing is shared publicly.</p>
+<p><strong>Retention &amp; Deletion:</strong> Incident recording is OFF by default. When enabled by district authorities, media files auto-delete after {ret_days} days. You may delete your account and personal profile anytime inside the Sajag SOS app.</p>
+<hr/>
+<h2>सजग एसओएस — गोपनीयता नीति ({district} पायलट)</h2>
+<p><strong>क्या जानकारी ली जाती है:</strong> आपका नाम, सत्यापित फ़ोन/ईमेल, चुना हुआ गृह थाना, डिवाइस आईडी, और केवल SOS दबाने पर लाइव लोकेशन, ऑडियो तथा कैमरा स्ट्रीम।</p>
+<p><strong>कौन देख सकता है:</strong> केवल दो अधिकृत थाने (निकटतम थाना और आपका गृह थाना)।</p>
+<p><strong>डेटा सुरक्षा और हटाना:</strong> रिकॉर्डिंग डिफ़ॉल्ट रूप से बंद है (सक्षम होने पर {ret_days} दिनों में स्वतः हटती है)। आप ऐप के भीतर कभी भी अपना खाता व डेटा स्थायी रूप से हटा सकते हैं।</p>
+</body></html>"""
+    return Response(content=html, media_type="text/html")
+
+
+@app.delete("/api/citizen/account")
+@app.post("/api/citizen/account/delete")
+async def delete_citizen_account_endpoint(request: Request):
+    ip = get_client_ip(request)
+    try:
+        token = _extract_bearer_token(request)
+        device_id = (request.headers.get("x-device-id") or "").strip() or None
+        citizen = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id) if token else None
+        if not citizen:
+            return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+        deleted = sajag_db.delete_citizen_account(citizen["citizen_id"], ip=ip)
+        if not deleted:
+            return JSONResponse(status_code=404, content={"success": False, "error": "Account not found"})
+        return {"success": True, "message": "Citizen account and personal data deleted."}
+    except Exception as e:
+        print(f"[ERROR] Citizen account deletion failed: {e}")
         return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 

@@ -8,16 +8,18 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+def targetSdkVal = (project.findProperty('TARGET_SDK') ?: 34).toInteger()
+
 android {
     namespace 'com.sos112.system'
-    compileSdk 34
+    compileSdk targetSdkVal
 
     defaultConfig {
         applicationId "com.sajag.sos"
         minSdk 26
-        targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        targetSdk targetSdkVal
+        versionCode 2
+        versionName "1.0.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         def configuredServerUrl = project.findProperty("SAJAG_SERVER_URL") ?: "https://sajag.kaimur.example.in"
@@ -26,6 +28,19 @@ android {
 
     buildFeatures {
         buildConfig true
+    }
+
+    flavorDimensions "distribution"
+    productFlavors {
+        play {
+            dimension "distribution"
+            buildConfigField "boolean", "ALLOW_DIRECT_SMS", "false"
+        }
+        sideload {
+            dimension "distribution"
+            applicationIdSuffix ".pilot"
+            buildConfigField "boolean", "ALLOW_DIRECT_SMS", "true"
+        }
     }
 
     signingConfigs {
@@ -41,7 +56,8 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release

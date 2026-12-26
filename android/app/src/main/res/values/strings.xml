@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Sajag</string>
-    <string name="sos_service_channel">Sajag Emergency Active Channel</string>
-    <string name="sos_service_desc">Continuous live GPS, camera, and audio streaming during an active emergency</string>
+    <string name="app_name">Sajag SOS</string>
+    <string name="sos_service_channel">Sajag SOS Active Channel</string>
+    <string name="sos_service_desc">Visible live GPS, audio, and camera streaming while SOS is active</string>
 </resources>

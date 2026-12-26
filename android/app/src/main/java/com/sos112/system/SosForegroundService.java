@@ -79,6 +79,8 @@ public class SosForegroundService extends Service implements LocationListener {
     public static final String EXTRA_CITIZEN_TOKEN = "EXTRA_CITIZEN_TOKEN";
     public static final String EXTRA_DEVICE_ID = "EXTRA_DEVICE_ID";
     public static final String EXTRA_IS_DRILL = "EXTRA_IS_DRILL";
+    public static final String EXTRA_STARTED_FROM_UI = "EXTRA_STARTED_FROM_UI";
+    public static final String EXTRA_SMS_TARGET = "EXTRA_SMS_TARGET";
 
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -90,7 +92,10 @@ public class SosForegroundService extends Service implements LocationListener {
     private String citizenProfileJson = "";
     private String citizenToken = "";
     private String deviceId = "";
+    private String smsTargetNumber = "";
     private boolean isDrillMode = false;
+    private boolean startedFromVisibleUi = true;
+    private String fallbackStatus = "normal";
 
     private boolean isSosActive = false;
     private boolean isRecordingAudio = false;
@@ -124,12 +129,12 @@ public class SosForegroundService extends Service implements LocationListener {
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null) {
-                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KaimurPoliceSos:KeepAliveLock");
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SajagSos:KeepAliveLock");
                 wakeLock.acquire(24 * 60 * 60 * 1000L);
             }
             WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wm != null) {
-                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KaimurPoliceSos:WifiLock");
+                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SajagSos:WifiLock");
                 wifiLock.acquire();
             }
         } catch (Exception e) {
@@ -156,20 +161,36 @@ public class SosForegroundService extends Service implements LocationListener {
     private Notification buildNotification() {
         Intent notificationIntent = new Intent(this, MainActivity.class);
         notificationIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-                this, 0, notificationIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
-        );
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, notificationIntent, piFlags);
+
+        Intent stopIntent = new Intent(this, SosForegroundService.class);
+        stopIntent.setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 102, stopIntent, piFlags);
+
+        String bodyText = "audio_gps_background".equals(fallbackStatus)
+                ? "Audio & GPS active (Camera paused by Android background limit — tap to open UI)"
+                : "Live GPS, Audio & Camera streaming active with your consent";
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("🚨 SAJAG EMERGENCY SOS ACTIVE")
-                .setContentText("Live GPS, Camera & Audio Streaming with Your Consent")
+                .setContentTitle(isDrillMode ? "Sajag SOS — Pilot Drill Active" : "Sajag SOS Active")
+                .setContentText(bodyText)
                 .setSmallIcon(android.R.drawable.stat_notify_more)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setContentIntent(pendingIntent)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop SOS", stopPi)
                 .build();
+    }
+
+    private void updateFallbackStatus(String status) {
+        fallbackStatus = status;
+        getSharedPreferences("SajagSosPrefs", MODE_PRIVATE).edit().putString("native_fallback_status", status).apply();
+        NotificationManager manager = (NotificationManager) getSystemService(NotificationManager.class);
+        if (manager != null && isSosActive) {
+            manager.notify(NOTIFICATION_ID, buildNotification());
+        }
     }
 
     private void startForegroundWithRuntimeTypes(Notification notification) {
@@ -183,17 +204,23 @@ public class SosForegroundService extends Service implements LocationListener {
             if (hasFineLoc || hasCoarseLoc) {
                 fgTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
             }
-            if (hasMic) {
+            if (hasMic && (startedFromVisibleUi || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)) {
                 fgTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
             }
-            if (hasCam && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Android 11+/14+ prohibits starting camera FGS when app is not visible
+            if (hasCam && startedFromVisibleUi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 fgTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+            } else if (!startedFromVisibleUi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fallbackStatus = "audio_gps_background";
+                getSharedPreferences("SajagSosPrefs", MODE_PRIVATE).edit().putString("native_fallback_status", fallbackStatus).apply();
             }
 
             try {
                 startForeground(NOTIFICATION_ID, notification, fgTypes);
             } catch (Exception fgsEx) {
-                Log.w(TAG, "Fallback startForeground with dataSync/location: " + fgsEx.getMessage());
+                Log.w(TAG, "Android 14 FGS camera/mic fallback to location+dataSync: " + fgsEx.getMessage());
+                fallbackStatus = "audio_gps_background";
+                getSharedPreferences("SajagSosPrefs", MODE_PRIVATE).edit().putString("native_fallback_status", fallbackStatus).apply();
                 try {
                     startForeground(NOTIFICATION_ID, notification);
                 } catch (Exception fallbackEx) {
@@ -242,7 +269,8 @@ public class SosForegroundService extends Service implements LocationListener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) {
-            // OS restarted START_STICKY service after process termination
+            startedFromVisibleUi = false;
+            // OS restarted START_STICKY service after process termination -> Android 11+/14+ audio+GPS fallback
             if (!restoreSosStateIfActive()) {
                 stopSelf();
                 return START_NOT_STICKY;
@@ -257,12 +285,23 @@ public class SosForegroundService extends Service implements LocationListener {
                 return START_NOT_STICKY;
             } else if (ACTION_CAMERA_FALLBACK_ON.equals(action)) {
                 if (isSosActive) {
-                    startNativeCameraCapture();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !startedFromVisibleUi) {
+                        updateFallbackStatus("audio_gps_background");
+                    } else {
+                        startNativeCameraCapture();
+                    }
                 }
                 return START_STICKY;
             } else if (ACTION_CAMERA_FALLBACK_OFF.equals(action)) {
                 stopNativeCameraCapture();
+                updateFallbackStatus("normal");
                 return START_STICKY;
+            }
+
+            startedFromVisibleUi = intent.getBooleanExtra(EXTRA_STARTED_FROM_UI, true);
+            if (intent.hasExtra(EXTRA_SMS_TARGET)) {
+                String smsExtra = intent.getStringExtra(EXTRA_SMS_TARGET);
+                if (smsExtra != null) smsTargetNumber = smsExtra.trim();
             }
 
             if (intent.hasExtra(EXTRA_SERVER_URL)) {
@@ -454,7 +493,21 @@ public class SosForegroundService extends Service implements LocationListener {
     }
 
     private void triggerAutomatedFallbackSms() {
+        if (!BuildConfig.ALLOW_DIRECT_SMS) {
+            // Play Store build NEVER uses background SmsManager; user confirms SMS manually via UI ACTION_SENDTO.
+            return;
+        }
         if (!isSosActive || isDrillMode || lastKnownLocation == null) return;
+        String targetPhone = smsTargetNumber != null ? smsTargetNumber.trim() : "";
+        if (targetPhone.isEmpty()) {
+            targetPhone = getSharedPreferences("SajagSosPrefs", MODE_PRIVATE).getString("pilot_sms_number", "").trim();
+        }
+        String digits = targetPhone.replaceAll("\\D", "");
+        if (targetPhone.isEmpty() || "112".equals(digits)) {
+            Log.w(TAG, "No pilot control-room SMS number configured (or 112 blocked); skipping automated SMS.");
+            return;
+        }
+
         long now = System.currentTimeMillis();
         if (now - lastSmsSentTimestamp < SMS_COOLDOWN_MS) return;
 
@@ -471,22 +524,19 @@ public class SosForegroundService extends Service implements LocationListener {
                 }
 
                 String mapsUrl = "https://maps.google.com/?q=" + String.format(Locale.US, "%.5f,%.5f", lastKnownLocation.getLatitude(), lastKnownLocation.getLongitude());
-                String smsBody = "KAIMUR POLICE SOS: Immediate Thana dispatch required! Victim GPS: " + mapsUrl + " (ID: " + targetId + ")";
-                String fallbackPhone = "9431822987";
+                String smsBody = "SAJAG SOS ALERT: GPS: " + mapsUrl + " (ID: " + targetId + ")";
 
                 ArrayList<String> parts = smsManager.divideMessage(smsBody);
                 if (parts.size() > 1) {
-                    smsManager.sendMultipartTextMessage(fallbackPhone, null, parts, null, null);
+                    smsManager.sendMultipartTextMessage(targetPhone, null, parts, null, null);
                 } else {
-                    smsManager.sendTextMessage(fallbackPhone, null, smsBody, null, null);
+                    smsManager.sendTextMessage(targetPhone, null, smsBody, null, null);
                 }
                 lastSmsSentTimestamp = now;
-                Log.i(TAG, "Autonomous background 2G SMS sent to Kaimur Police Helpline with GPS: " + mapsUrl);
-            } else {
-                Log.w(TAG, "Cannot send automated SMS: SEND_SMS permission not granted");
+                Log.i(TAG, "Pilot sideload 2G SMS dispatched to configured control number.");
             }
         } catch (Exception e) {
-            Log.e(TAG, "Failed autonomous background SMS dispatch", e);
+            Log.e(TAG, "Failed pilot sideload SMS dispatch", e);
         }
     }
 
@@ -735,23 +785,28 @@ public class SosForegroundService extends Service implements LocationListener {
                             camera.close();
                             cameraDevice = null;
                             isCameraFallbackActive = false;
+                            updateFallbackStatus("audio_gps_background");
                         }
                     }, cameraBgHandler);
                 } catch (SecurityException se) {
-                    Log.w(TAG, "Background Camera2 permission denied by OS", se);
+                    Log.w(TAG, "Background Camera2 restricted by Android OS; keeping Audio + GPS", se);
                     isCameraFallbackActive = false;
+                    updateFallbackStatus("audio_gps_background");
                 } catch (Exception e) {
                     Log.e(TAG, "Error opening delayed background Camera2", e);
                     isCameraFallbackActive = false;
+                    updateFallbackStatus("audio_gps_background");
                 }
             };
             cameraBgHandler.postDelayed(pendingCameraOpenRunnable, 400);
         } catch (SecurityException se) {
-            Log.w(TAG, "Background Camera2 permission denied by OS", se);
+            Log.w(TAG, "Background Camera2 restricted by Android OS; keeping Audio + GPS", se);
             isCameraFallbackActive = false;
+            updateFallbackStatus("audio_gps_background");
         } catch (Exception e) {
             Log.e(TAG, "Error starting background Camera2", e);
             isCameraFallbackActive = false;
+            updateFallbackStatus("audio_gps_background");
         }
     }
 

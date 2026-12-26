@@ -3,6 +3,8 @@ sajag.db
 sajag.db-wal
 sajag.db-shm
 evidence_store/
+*.apk
+*.aab
 .venv/
 __pycache__/
 *.py[cod]

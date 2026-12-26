@@ -146,4 +146,8 @@ public final class SecureTokenStore {
     public static String getSavedTargetId(Context ctx) {
         return decrypt(prefs(ctx).getString(KEY_SOS_TARGET_ID, ""));
     }
+
+    public static void clearAllCitizenData(Context ctx) {
+        prefs(ctx).edit().clear().apply();
+    }
 }

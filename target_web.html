@@ -887,6 +887,39 @@
     <!-- MAIN CITIZEN APP FLOW WRAPPER -->
     <div class="app-container" id="mainAppFlow">
 
+        <!-- Step 0: Bilingual Privacy Notice & Explicit Consent Screen (English + हिन्दी) -->
+        <div class="permission-card" id="privacyConsentCard" style="display: none;">
+            <div class="shield-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="M9 12l2 2 4-4" />
+                </svg>
+            </div>
+            <h2>Privacy Notice &amp; Consent<br/><span style="font-size:0.9rem;color:#0284c7;">गोपनीयता सूचना एवं सहमति</span></h2>
+            <div style="text-align:left; font-size:0.78rem; color:#334155; background:rgba(241,245,249,0.85); border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-top:10px; line-height:1.5;">
+                <p style="margin-bottom:8px;"><b>1. What is collected / क्या जानकारी ली जाती है:</b><br/>
+                Name, verified phone/email, your chosen resident station, and <b>strictly after you trigger SOS</b> live GPS, audio, and camera stream.</p>
+                <p style="margin-bottom:8px;"><b>2. Who sees your data / कौन देख सकता है:</b><br/>
+                Only the <b>two authorized stations</b> (Nearest Station &amp; your Selected Resident Station).</p>
+                <p style="margin-bottom:8px;"><b>3. Retention / डेटा संग्रहण अवधि:</b><br/>
+                Recording is OFF by default. If enabled by district authority, media auto-deletes after <span id="consentRetentionDays">30</span> days.</p>
+                <p style="margin-bottom:4px;"><b>4. Delete anytime / कभी भी हटाएं:</b><br/>
+                Use <i>Delete My Account &amp; Data</i> in Profile settings anytime.
+                <a id="privacyPolicyLink" href="/privacy" target="_blank" rel="noopener noreferrer" style="color:#0284c7;font-weight:700;">Read Full Privacy Policy</a></p>
+            </div>
+            <label style="display:flex; align-items:flex-start; gap:8px; text-align:left; margin-top:12px; font-size:0.78rem; font-weight:700; color:#0f172a; cursor:pointer;">
+                <input type="checkbox" id="chkPrivacyConsent" style="width:18px; height:18px; margin-top:2px;">
+                <span>I have read and agree to the Privacy Notice / मैंने गोपनीयता सूचना पढ़ ली है और मैं सहमत हूँ।</span>
+            </label>
+            <div id="consentErrorMsg" style="display:none; color:#dc2626; font-size:0.76rem; font-weight:700; margin-top:8px;">
+                Please tick the consent box to continue / कृपया आगे बढ़ने के लिए सहमति बॉक्स चुनें।
+            </div>
+            <button type="button" class="btn-arm" onclick="acceptPrivacyConsent()" style="margin-top:12px;">
+                I Consent &amp; Continue / सहमत हूँ →
+            </button>
+        </div>
+
         <!-- Citizen Registration & Resident Police Station Setup Card -->
         <div class="permission-card" id="citizenProfileCard" style="display: none;">
             <div class="shield-icon">
@@ -996,6 +1029,11 @@
 
             <button type="button" id="btnSaveProfileOtp" class="btn-arm" onclick="saveCitizenProfileAndProceed()" style="margin-top: 16px;">
                 <span>CONTINUE TO PERMISSIONS &rarr;</span>
+            </button>
+
+            <button type="button" id="btnDeleteCitizenData" onclick="deleteCitizenAccountAndData()"
+                style="display:none; width:100%; margin-top:10px; padding:10px 14px; border-radius:12px; border:1px solid rgba(220,38,38,0.35); background:rgba(254,242,242,0.9); color:#b91c1c; font-size:0.76rem; font-weight:800; cursor:pointer;">
+                🗑️ Delete My Account &amp; Data / मेरा खाता व डेटा हटाएं
             </button>
         </div>
 
@@ -1191,10 +1229,10 @@
                 </div>
                 <div class="live-stat-box">
                     <div class="title">Video Stream</div>
-                    <div class="value" id="liveStreamVal" style="color: #059669;">● Live 1080p WebRTC</div>
+                    <div class="value" id="liveStreamVal" style="color: #059669;">● Live 360p Adaptive</div>
                 </div>
                 <div class="live-stat-box">
-                    <div class="title">Alerted Thanas</div>
+                    <div class="title">Alerted Stations</div>
                     <div class="value" id="liveDispatchedVal">Nearest + Resident</div>
                 </div>
                 <div class="live-stat-box">
@@ -1203,20 +1241,25 @@
                 </div>
             </div>
 
-            <!-- Zero-Network / Offline Fallback Card -->
+            <div id="bgCameraNotice"
+                style="display:none; width:100%; margin-bottom:12px; padding:10px 12px; border-radius:12px; background:rgba(245,158,11,0.12); border:1px solid rgba(217,119,6,0.4); color:#92400e; font-size:0.76rem; font-weight:700; text-align:left;">
+                ⚠️ Android background restriction: camera feed is paused while backgrounded — live Audio &amp; GPS remain active. Reopen Sajag SOS for video.
+            </div>
+
+            <!-- Zero-Network / Offline Fallback Card (User-Confirmed Pre-Filled SMS to Server-Configured Pilot Control Number) -->
             <div class="offline-fallback-card" id="offlineFallbackCard">
                 <div
                     style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 800; color: #dc2626;">
                     <span>📡</span>
-                    <span id="offlineCardTitle">NO CELLULAR DATA DETECTED</span>
+                    <span id="offlineCardTitle">OFFLINE FALLBACK AVAILABLE</span>
                 </div>
                 <div id="offlineCardSubtext" style="font-size: 0.74rem; color: #7f1d1d; margin-top: 4px;">
-                    Mobile internet dropped. GPS locked locally. Send direct emergency SMS over 2G.
+                    If mobile internet drops, send a pre-filled SMS to the configured pilot control-room number (you confirm before sending).
                 </div>
-                <a id="btnSmsFallback" href="sms:9431822987" class="btn-sms-fallback">
+                <button type="button" id="btnSmsFallback" onclick="openFallbackSmsIntent()" class="btn-sms-fallback" style="border:none; cursor:pointer; display:none;">
                     <span>📲</span>
-                    <span>SEND EMERGENCY SMS TO KAIMUR POLICE (1-TAP)</span>
-                </a>
+                    <span>PREPARE PILOT CONTROL SMS</span>
+                </button>
             </div>
 
             <div class="actions-col">
@@ -1357,12 +1400,149 @@
             return Boolean(profile.otp_verified && profile.verified_token && getCitizenJwt() && (profile.email || profile.phone));
         }
 
-        // Citizen App Initialization (Start from Profile + Inline OTP -> Permissions -> SOS)
+        let citizenAppConfig = {
+            pilot_sms_number: "",
+            privacy_policy_url: "/privacy",
+            retention_days: 30
+        };
+
+        async function loadCitizenAppConfig() {
+            try {
+                const resp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/app-config`);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    citizenAppConfig = data || citizenAppConfig;
+                    const retEl = document.getElementById('consentRetentionDays');
+                    if (retEl && data.retention_days) retEl.innerText = String(data.retention_days);
+                    const ppLink = document.getElementById('privacyPolicyLink');
+                    if (ppLink && data.privacy_policy_url) ppLink.href = data.privacy_policy_url;
+                    const smsNum = (data.pilot_sms_number || '').trim();
+                    if (smsNum && window.AndroidBridge && typeof window.AndroidBridge.setPilotSmsNumber === 'function') {
+                        window.AndroidBridge.setPilotSmsNumber(smsNum);
+                    }
+                    updateSmsFallbackButtonVisibility();
+                }
+            } catch (e) { }
+        }
+
+        function updateSmsFallbackButtonVisibility() {
+            const btn = document.getElementById('btnSmsFallback');
+            const num = (citizenAppConfig.pilot_sms_number || '').trim();
+            const digits = num.replace(/\D/g, '');
+            if (!btn) return;
+            if (num && digits !== '112') {
+                btn.style.display = 'flex';
+            } else {
+                btn.style.display = 'none';
+            }
+        }
+
+        function openFallbackSmsIntent() {
+            const num = (citizenAppConfig.pilot_sms_number || '').trim();
+            const digits = num.replace(/\D/g, '');
+            if (!num || digits === '112') {
+                alert('No pilot control-room SMS number is configured. For general emergencies call 112.');
+                return;
+            }
+            const gpsTxt = currentGpsData
+                ? `GPS: https://maps.google.com/?q=${currentGpsData.lat.toFixed(5)},${currentGpsData.lng.toFixed(5)}`
+                : 'GPS acquiring';
+            const body = `Sajag SOS Alert (${myTargetId || 'Pending'}). ${gpsTxt}`;
+            if (window.AndroidBridge && typeof window.AndroidBridge.openSmsComposer === 'function') {
+                window.AndroidBridge.openSmsComposer(num, body);
+            } else {
+                window.location.href = `smsto:${encodeURIComponent(num)}?body=${encodeURIComponent(body)}`;
+            }
+        }
+
+        function acceptPrivacyConsent() {
+            const chk = document.getElementById('chkPrivacyConsent');
+            const err = document.getElementById('consentErrorMsg');
+            if (!chk || !chk.checked) {
+                if (err) err.style.display = 'block';
+                return;
+            }
+            if (err) err.style.display = 'none';
+            localStorage.setItem('sajag_privacy_consented', '1');
+            localStorage.setItem('sajag_privacy_consented_at', new Date().toISOString());
+            document.getElementById('privacyConsentCard').style.display = 'none';
+            initCitizenSession();
+        }
+
+        async function deleteCitizenAccountAndData() {
+            if (!confirm('Permanently delete your Sajag account and personal profile data? / क्या आप अपना खाता और डेटा स्थायी रूप से हटाना चाहते हैं?')) {
+                return;
+            }
+            const jwt = getCitizenJwt();
+            const devId = getOrCreateDeviceId();
+            if (jwt) {
+                try {
+                    const resp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/account/delete`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${jwt}`,
+                            'X-Device-Id': devId
+                        }
+                    });
+                    if (!resp.ok && resp.status !== 404 && resp.status !== 401) {
+                        alert('Could not complete server deletion request right now.');
+                        return;
+                    }
+                } catch (e) { }
+            }
+            if (ws) {
+                try { ws.close(); } catch (e) { }
+                ws = null;
+            }
+            setCitizenJwt('');
+            localStorage.removeItem('district_citizen_profile');
+            localStorage.removeItem('sajag_permissions_consented');
+            localStorage.removeItem('sajag_privacy_consented');
+            localStorage.removeItem('sajag_privacy_consented_at');
+            citizenProfile = null;
+            verifiedOtpRecord = null;
+            if (window.AndroidBridge && typeof window.AndroidBridge.clearLocalAuthData === 'function') {
+                try { window.AndroidBridge.clearLocalAuthData(); } catch (e) { }
+            }
+            alert('Your Sajag account and local data have been deleted.');
+            initCitizenSession();
+        }
+
+        function handleExternalSosStopped() {
+            isSosActive = false;
+            isDrillSos = false;
+            releaseScreenWakeLock();
+            if (streamWatchdogInterval) {
+                clearInterval(streamWatchdogInterval);
+                streamWatchdogInterval = null;
+            }
+            if (adaptiveStatsTimer) {
+                clearInterval(adaptiveStatsTimer);
+                adaptiveStatsTimer = null;
+            }
+            document.getElementById('emergencyCard').style.display = 'none';
+            document.getElementById('armedContainer').style.display = 'flex';
+            const sysDot = document.getElementById('sysDot');
+            const sysStatus = document.getElementById('sysStatus');
+            if (sysDot) sysDot.className = 'dot-status ready';
+            if (sysStatus) sysStatus.innerText = 'ARMED (STANDBY)';
+        }
+
+        // Citizen App Initialization (Privacy Consent -> Profile + Inline OTP -> Permissions -> SOS)
         function initCitizenSession() {
             const hdr = document.getElementById('mainAppHeader');
             const flow = document.getElementById('mainAppFlow');
             if (hdr) hdr.style.display = 'flex';
             if (flow) flow.style.display = 'flex';
+
+            if (localStorage.getItem('sajag_privacy_consented') !== '1') {
+                document.getElementById('privacyConsentCard').style.display = 'block';
+                document.getElementById('citizenProfileCard').style.display = 'none';
+                document.getElementById('permissionCard').style.display = 'none';
+                document.getElementById('armedContainer').style.display = 'none';
+                return;
+            }
+            document.getElementById('privacyConsentCard').style.display = 'none';
 
             const saved = localStorage.getItem('district_citizen_profile');
             if (saved) {
@@ -1370,6 +1550,9 @@
                     citizenProfile = JSON.parse(saved);
                 } catch (e) { }
             }
+
+            const delBtn = document.getElementById('btnDeleteCitizenData');
+            if (delBtn) delBtn.style.display = (getCitizenJwt() || citizenProfile) ? 'block' : 'none';
 
             if (!hasValidVerifiedContact(citizenProfile)) {
                 populateProfileInputs(citizenProfile);
@@ -1391,6 +1574,8 @@
 
         function openCitizenProfileEditor() {
             populateProfileInputs(citizenProfile);
+            const delBtn = document.getElementById('btnDeleteCitizenData');
+            if (delBtn) delBtn.style.display = (getCitizenJwt() || citizenProfile) ? 'block' : 'none';
             document.getElementById('citizenProfileCard').style.display = 'block';
             document.getElementById('permissionCard').style.display = 'none';
             document.getElementById('armedContainer').style.display = 'none';
@@ -1803,6 +1988,13 @@
             const isNative = window.AndroidBridge && typeof window.AndroidBridge.getBackgroundReadinessJson === 'function';
             const permBtn = document.getElementById('btnBatterySetupPerm');
             if (permBtn && isNative) permBtn.style.display = 'block';
+            const bgNotice = document.getElementById('bgCameraNotice');
+            if (bgNotice && window.AndroidBridge && typeof window.AndroidBridge.getNativeFallbackStatus === 'function') {
+                try {
+                    const st = window.AndroidBridge.getNativeFallbackStatus();
+                    bgNotice.style.display = (st === 'audio_gps_background' && isSosActive) ? 'block' : 'none';
+                } catch (e) { }
+            }
             const banner = document.getElementById('batteryChecklistBanner');
             if (!banner || !isNative) return;
             try {
@@ -2457,9 +2649,7 @@
                         if (dd.geofence_status === 'outside_kaimur') {
                             const outsideHtml = `⚠️ <b>Outside Coverage:</b> ${dd.out_of_area_warning || 'pilot covers only Kaimur, call 112 now'}`;
                             if (nEl) nEl.innerHTML = outsideHtml;
-                            if (rEl) rEl.innerHTML = `📞 Dial <b>112</b> for immediate emergency response.`;
-                            const smsBtn = document.getElementById('btnSmsFallback');
-                            if (smsBtn) smsBtn.href = `sms:112`;
+                            if (rEl) rEl.innerHTML = `📞 Please dial <b>112</b> manually for emergencies outside Kaimur.`;
                             const oobCard = document.getElementById('outOfBoundsAlertCard');
                             const oobMsgEl = document.getElementById('oobMessageText');
                             if (oobMsgEl) oobMsgEl.innerText = dd.out_of_area_warning || 'pilot covers only Kaimur, call 112 now';
@@ -2478,13 +2668,7 @@
                         const dispEl = document.getElementById('liveDispatchedVal');
                         if (dispEl) dispEl.innerText = `${dd.nearest_station_short} + ${dd.resident_station_short || 'Home Thana'}`;
 
-                        // Update SMS fallback link only when SP-verified; otherwise default safely to 112
-                        const smsBtn = document.getElementById('btnSmsFallback');
-                        if (smsBtn) {
-                            smsBtn.href = (dd.nearest_numbers_verified && (dd.nearest_mobile || dd.nearest_phone))
-                                ? `sms:${dd.nearest_mobile || dd.nearest_phone}`
-                                : `sms:112`;
-                        }
+                        updateSmsFallbackButtonVisibility();
 
                         // Check server geofence warning
                         if (dd.in_pilot_area === false || dd.out_of_area_warning) {
@@ -2749,6 +2933,7 @@
             }
 
             initCitizenSession();
+            loadCitizenAppConfig();
             loadDistrictPoliceStations();
             refreshNativeReadinessBanner();
         });

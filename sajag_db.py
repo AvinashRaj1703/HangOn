@@ -911,6 +911,26 @@ def update_citizen_profile_in_db(
         return _citizen_to_dict(row)
 
 
+def delete_citizen_account(citizen_id: str, ip: str = "") -> bool:
+    """Deletes a citizen's personal profile from SQLite and anonymizes incident PII (Play Store deletion requirement)."""
+    init_db()
+    clean_id = (citizen_id or "").strip().upper()
+    if not clean_id:
+        return False
+    with get_session() as sess:
+        row = sess.get(Citizen, clean_id)
+        if not row:
+            return False
+        sess.query(Incident).filter(Incident.citizen_id == clean_id).update(
+            {"citizen_id": None, "citizen_name": "[DELETED]", "citizen_phone": ""},
+            synchronize_session=False,
+        )
+        sess.delete(row)
+        sess.commit()
+    log_audit("CITIZEN_ACCOUNT_DELETED", actor=clean_id, ip=ip, detail="self-service data deletion")
+    return True
+
+
 def issue_citizen_jwt(
     citizen_id: str,
     device_id: str,
