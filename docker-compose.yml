@@ -1,25 +1,45 @@
 version: '3.8'
 
+# Production single-node India-region VPS stack:
+# App (FastAPI) + Caddy (automatic Let's Encrypt TLS) + Coturn (TURN/STUN) + SQLite Volume + Daily Backup
 services:
   sajag-app:
     build: .
     container_name: sajag_app
     restart: always
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
+    env_file:
+      - .env
     environment:
       - PORT=8000
       - PYTHONUNBUFFERED=1
-      - SERVER_SECRET=${SERVER_SECRET:?Set SERVER_SECRET in environment or .env}
-      - TURN_SECRET=${TURN_SECRET:-}
-      - TURN_HOST=${TURN_HOST:-localhost}
-      - TURN_PORT=${TURN_PORT:-3478}
-      - TURN_TLS_PORT=${TURN_TLS_PORT:-443}
+      - SAJAG_DB_PATH=/app/data/sajag.db
+      - EVIDENCE_DIR=/app/evidence_store
+    volumes:
+      - sajag_sqlite_data:/app/data
+      - sajag_evidence_data:/app/evidence_store
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: sajag_caddy_tls
+    restart: always
+    depends_on:
+      - sajag-app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - SERVER_DOMAIN=${SERVER_DOMAIN:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
   coturn:
     image: coturn/coturn:4.6.2-alpine
@@ -28,13 +48,39 @@ services:
     ports:
       - "3478:3478/udp"
       - "3478:3478/tcp"
-      - "443:443/tcp"
+      - "5349:5349/tcp"
       - "49152-49252:49152-49252/udp"
     volumes:
       - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
     command:
       - -c
       - /etc/coturn/turnserver.conf
-      - --static-auth-secret=${TURN_SECRET:?Set TURN_SECRET in environment or .env}
+      - --static-auth-secret=${TURN_SECRET:?Set TURN_SECRET in .env}
       - --realm=${TURN_REALM:-sajag.local}
       - --external-ip=${TURN_EXTERNAL_IP:-}
+
+  sqlite-backup:
+    image: alpine:3.20
+    container_name: sajag_sqlite_backup
+    restart: always
+    depends_on:
+      - sajag-app
+    environment:
+      - SAJAG_DB_PATH=/app/data/sajag.db
+      - BACKUP_DIR=/app/backups
+      - BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - sajag_sqlite_data:/app/data:ro
+      - sajag_backups:/app/backups
+      - ./scripts/daily_backup.sh:/usr/local/bin/daily_backup.sh:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "apk add --no-cache sqlite bash >/dev/null && while true; do /bin/bash /usr/local/bin/daily_backup.sh; sleep 86400; done"
+
+volumes:
+  sajag_sqlite_data:
+  sajag_evidence_data:
+  sajag_backups:
+  caddy_data:
+  caddy_config:

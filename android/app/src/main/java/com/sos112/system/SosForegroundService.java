@@ -85,7 +85,7 @@ public class SosForegroundService extends Service implements LocationListener {
     private LocationManager locationManager;
     private OkHttpClient httpClient;
     private WebSocket webSocket;
-    private String serverWsUrl = "wss://hangon-k31m.onrender.com/ws/target/";
+    private String serverWsUrl = "";
     private String targetId = "SOS-APP-" + System.currentTimeMillis();
     private String citizenProfileJson = "";
     private String citizenToken = "";

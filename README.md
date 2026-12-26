@@ -81,18 +81,27 @@
 
 ## 🚀 Quick Start & Deployment
 
-### Method 1: Docker (Recommended for Police / Government Servers)
+### Method 1: India-Region VPS Production Stack (Recommended — Do NOT Use Free Render)
 
-Run the entire platform with a single command:
+> [!IMPORTANT]
+> `render.yaml` is kept strictly as a **DEMO ONLY** reference. Free Render spins down after inactivity and uses ephemeral storage. For a live district pilot, deploy on an **India-region VPS** (e.g. Mumbai / Bangalore / NIC cloud) using `docker-compose.yml`.
 
-```bash
-docker compose up -d --build
-```
+1. **Configure `.env`:**
+   ```bash
+   cp .env.example .env
+   # Set SERVER_SECRET, TURN_SECRET, SERVER_URL, SERVER_DOMAIN, TURN_HOST, DISTRICT_NAME, SMS_PROVIDER
+   ```
+2. **Start App + Caddy (Let's Encrypt TLS) + Coturn (TURN/STUN) + SQLite Volume + Daily Backups:**
+   ```bash
+   docker compose up -d --build
+   ```
+   - Optional Nginx TLS config is provided in `deploy/nginx.conf`.
+   - Daily online-safe SQLite backups run automatically via `scripts/daily_backup.sh`.
 
 Access the services:
-* **CAD Dispatcher Dashboard:** `http://localhost:8000/dashboard`
-* **Victim SOS Interface:** `http://localhost:8000/target`
-* **Android APK Direct Download:** `http://localhost:8000/download-apk`
+* **CAD Dispatcher Dashboard:** `https://<SERVER_DOMAIN>/dashboard`
+* **Citizen Web Terminal:** `https://<SERVER_DOMAIN>/target`
+* **Health Check (DB-verified, non-leaking):** `https://<SERVER_DOMAIN>/api/health`
 
 ---
 

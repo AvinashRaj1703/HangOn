@@ -20,6 +20,12 @@ android {
         versionName "1.0.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        def configuredServerUrl = project.findProperty("SAJAG_SERVER_URL") ?: "https://sajag.kaimur.example.in"
+        buildConfigField "String", "DEFAULT_SERVER_URL", "\"${configuredServerUrl}\""
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     signingConfigs {

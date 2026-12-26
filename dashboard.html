@@ -1612,7 +1612,7 @@
             </p>
             <label style="font-size:0.72rem; font-weight:800; color:#1e293b; display:block; margin-bottom:4px;">BACKEND
                 SERVER URL</label>
-            <input type="url" id="dashServerUrlInput" placeholder="https://hangon-k31m.onrender.com"
+            <input type="url" id="dashServerUrlInput" placeholder="https://sajag.kaimur.example.in"
                 style="width:100%; box-sizing:border-box; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace; margin-bottom:14px;">
             <div style="display:flex; gap:8px;">
                 <button type="button" onclick="saveDashServerSettings()"
@@ -1693,8 +1693,9 @@
     </main>
 
     <script>
-        const cloudHost = "hangon-k31m.onrender.com";
-        const DEFAULT_BACKEND_ORIGIN = `https://${cloudHost}`;
+        const DEFAULT_BACKEND_ORIGIN = (
+            window.location.protocol && (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.host
+        ) ? `${window.location.protocol}//${window.location.host}` : "http://localhost:8000";
         let currentWsIndex = 0;
         let wsCandidateUrls = [];
 
@@ -1714,8 +1715,7 @@
             const saved = localStorage.getItem('sajag_server_url');
             if (saved && saved.trim()) return normalizeDashServerBase(saved);
             if (window.__SAJAG_SERVER_URL__) return normalizeDashServerBase(window.__SAJAG_SERVER_URL__);
-            if (window.location.hostname === cloudHost) return `${window.location.protocol}//${window.location.host}`;
-            if (window.location.port === "8000" && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+            if (window.location.protocol === "http:" || window.location.protocol === "https:") {
                 return `${window.location.protocol}//${window.location.host}`;
             }
             return DEFAULT_BACKEND_ORIGIN;
@@ -2059,36 +2059,12 @@
         }
 
         function initWsCandidates() {
-            const hostname = window.location.hostname;
-            const port = window.location.port;
             const token = localStorage.getItem('police_officer_token') || sessionStorage.getItem('police_officer_token') || '';
             const officerInfo = getLoggedInOfficerInfo();
             const stationId = officerInfo ? (officerInfo.station_id || '') : '';
             const queryParam = token ? `?token=${encodeURIComponent(token)}&station=${encodeURIComponent(stationId)}` : '';
             const configuredWs = toDashWsUrl(getDashBackendHttpBase(), `/ws/controller${queryParam}`);
-
-            if (localStorage.getItem('sajag_server_url') || window.__SAJAG_DESKTOP_MODE__) {
-                wsCandidateUrls = [configuredWs];
-            } else if (hostname === cloudHost) {
-                wsCandidateUrls = [`wss://${cloudHost}/ws/controller${queryParam}`];
-            } else if (port === "8000") {
-                wsCandidateUrls = [
-                    `ws://${window.location.host}/ws/controller${queryParam}`,
-                    `wss://${cloudHost}/ws/controller${queryParam}`
-                ];
-            } else if (hostname === "localhost" || hostname === "127.0.0.1") {
-                wsCandidateUrls = [
-                    `ws://${hostname}:8000/ws/controller${queryParam}`,
-                    `wss://${cloudHost}/ws/controller${queryParam}`
-                ];
-            } else {
-                wsCandidateUrls = [
-                    configuredWs,
-                    `wss://${cloudHost}/ws/controller${queryParam}`,
-                    `ws://${hostname && hostname !== "" ? hostname : "localhost"}:8000/ws/controller${queryParam}`,
-                    `ws://localhost:8000/ws/controller${queryParam}`
-                ];
-            }
+            wsCandidateUrls = [configuredWs];
         }
         initWsCandidates();
 

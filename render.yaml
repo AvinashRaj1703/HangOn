@@ -1,6 +1,8 @@
+# DEMO ONLY: Free Render spins down after inactivity and has an ephemeral filesystem.
+# Do NOT use Render Free Tier for the live Kaimur pilot; deploy on an India-region VPS via docker-compose.yml.
 services:
   - type: web
-    name: hangon-server
+    name: sajag-demo-only
     runtime: python
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
@@ -9,3 +11,7 @@ services:
         value: 3.11.0
       - key: SERVER_SECRET
         generateValue: true
+      - key: DISTRICT_NAME
+        value: Kaimur (Bhabhua)
+      - key: DEBUG
+        value: "false"

@@ -873,7 +873,7 @@
             </p>
             <label style="font-size:0.72rem; font-weight:800; color:#334155; display:block; margin-bottom:4px;">BACKEND
                 SERVER URL</label>
-            <input type="url" id="inputServerUrl" placeholder="https://hangon-k31m.onrender.com"
+            <input type="url" id="inputServerUrl" placeholder="https://sajag.kaimur.example.in"
                 style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:0.84rem; margin-bottom:12px; user-select:text; -webkit-user-select:text;">
             <div style="display:flex; gap:8px;">
                 <button type="button" onclick="saveServerSettings()" class="btn-arm"
@@ -1723,7 +1723,9 @@
             }
         }
 
-        const DEFAULT_CLOUD_ORIGIN = "https://hangon-k31m.onrender.com";
+        const DEFAULT_CLOUD_ORIGIN = (
+            window.location.protocol && (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.host
+        ) ? `${window.location.protocol}//${window.location.host}` : "http://localhost:8000";
 
         function normalizeServerBase(raw) {
             if (!raw || typeof raw !== 'string') return DEFAULT_CLOUD_ORIGIN;
@@ -1748,10 +1750,7 @@
             }
             const proto = window.location.protocol;
             const host = window.location.host;
-            if (proto && (proto === 'http:' || proto === 'https:') && host && window.location.port === '8000') {
-                return `${proto}//${host}`;
-            }
-            if (host === "hangon-k31m.onrender.com") {
+            if (proto && (proto === 'http:' || proto === 'https:') && host) {
                 return `${proto}//${host}`;
             }
             return DEFAULT_CLOUD_ORIGIN;
@@ -1839,37 +1838,23 @@
         }
 
         // WebRTC & Target Signaling Implementation
-        const cloudHost = "hangon-k31m.onrender.com";
         let currentWsIndex = 0;
         let wsCandidateUrls = [];
 
         function initTargetWsCandidates() {
-            const hostname = window.location.hostname;
-            const port = window.location.port;
             const configuredOrigin = getConfiguredServerOrigin();
             const configuredWs = toWsUrl(configuredOrigin, "/ws/target");
+            const hostname = window.location.hostname;
+            const port = window.location.port;
 
-            if (localStorage.getItem('sajag_server_url')) {
+            if (localStorage.getItem('sajag_server_url') || (window.AndroidBridge && window.AndroidBridge.isNativeApp)) {
                 wsCandidateUrls = [configuredWs];
-            } else if (hostname === cloudHost) {
-                wsCandidateUrls = [`wss://${cloudHost}/ws/target`];
-            } else if (port === "8000") {
-                wsCandidateUrls = [
-                    `ws://${window.location.host}/ws/target`,
-                    `wss://${cloudHost}/ws/target`
-                ];
-            } else if (hostname === "localhost" || hostname === "127.0.0.1") {
-                wsCandidateUrls = [
-                    `ws://${hostname}:8000/ws/target`,
-                    `wss://${cloudHost}/ws/target`
-                ];
+            } else if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+                wsCandidateUrls = [configuredWs];
+            } else if (hostname === "localhost" || hostname === "127.0.0.1" || port === "8000") {
+                wsCandidateUrls = [`ws://${hostname || "localhost"}:8000/ws/target`];
             } else {
-                wsCandidateUrls = [
-                    configuredWs,
-                    `wss://${cloudHost}/ws/target`,
-                    `ws://${hostname && hostname !== "" ? hostname : "localhost"}:8000/ws/target`,
-                    `ws://localhost:8000/ws/target`
-                ];
+                wsCandidateUrls = [configuredWs];
             }
         }
         initTargetWsCandidates();
@@ -2303,7 +2288,7 @@
                 if (isSosActive) ensureLiveMediaStreamAndReplace();
             }, 2500);
 
-            const baseWsUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length] || `wss://${cloudHost}/ws/target`;
+            const baseWsUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length] || toWsUrl(getConfiguredServerOrigin(), "/ws/target");
             const citizenJwt = getCitizenJwt();
             const devId = getOrCreateDeviceId();
             const activeWsBase = citizenJwt

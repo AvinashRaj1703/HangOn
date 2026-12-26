@@ -17,7 +17,7 @@ namespace SajagPoliceCAD;
 
 internal static class Program
 {
-    private const string DefaultServerUrl = "https://hangon-k31m.onrender.com";
+    private const string DefaultServerUrl = "http://127.0.0.1:8000";
 
     private static string AppDataDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -113,6 +113,11 @@ internal static class Program
 
     private static string LoadServerUrl()
     {
+        string? envUrl = Environment.GetEnvironmentVariable("SAJAG_SERVER_URL");
+        if (!string.IsNullOrWhiteSpace(envUrl))
+        {
+            return envUrl.Trim().TrimEnd('/');
+        }
         foreach (string path in new[] { UserConfigPath, ExeConfigPath })
         {
             try

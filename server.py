@@ -18,6 +18,7 @@ from typing import Optional, Tuple
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import text
 import uvicorn
 
 import sajag_db
@@ -30,15 +31,47 @@ from stations import (
     validate_stations_config,
 )
 
+
+def get_server_url() -> str:
+    return (os.environ.get("SERVER_URL") or "").strip().rstrip("/")
+
+
+def get_district_name() -> str:
+    return (os.environ.get("DISTRICT_NAME") or "Kaimur (Bhabhua)").strip()
+
+
+def get_allowed_cors_origins() -> list:
+    origins = []
+    srv = get_server_url()
+    if srv and srv != "*":
+        origins.append(srv)
+    raw_extra = (os.environ.get("CORS_ORIGINS") or "").strip()
+    for part in raw_extra.split(","):
+        cleaned = part.strip().rstrip("/")
+        if cleaned and cleaned != "*" and cleaned not in origins:
+            origins.append(cleaned)
+    for app_origin in ("capacitor://localhost", "https://localhost", "http://localhost", "http://127.0.0.1:8000"):
+        if app_origin not in origins:
+            origins.append(app_origin)
+    return origins
+
+
 app = FastAPI(title="District Police Pilot - Emergency Response & Dual-Station CAD System")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=get_allowed_cors_origins(),
+    allow_origin_regex=r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Device-Id"],
 )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    print(f"[ERROR] Unhandled exception on {request.url.path}: {exc}")
+    return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SERVER_SECRET = sajag_db.get_server_secret(require_strong=True)
@@ -329,7 +362,8 @@ async def police_official_register(request: Request):
             content={"success": True, "status": "pending", "officer_id": officer_id, "station_id": station["id"], "message": msg}
         )
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+        print(f"[ERROR] Server endpoint error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 
 @app.post("/api/police/auth")
@@ -410,7 +444,8 @@ async def police_official_auth(request: Request):
             "station": station
         }
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+        print(f"[ERROR] Server endpoint error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 
 @app.post("/api/police/verify-token")
@@ -432,7 +467,8 @@ async def police_verify_token(request: Request):
             "station": station
         }
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+        print(f"[ERROR] Server endpoint error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 # Citizen OTP Verification Store: {(channel, normalized_dest): dict}
 pending_citizen_otps: dict[Tuple[str, str], dict] = {}
@@ -504,8 +540,12 @@ def _deliver_email_otp_sync(to_email: str, otp_code: str, citizen_name: str = ""
 
 
 def _deliver_sms_otp_sync(to_phone: str, otp_code: str) -> bool:
+    provider = os.environ.get("SMS_PROVIDER", "").strip().lower()
+    if provider == "disabled":
+        return False
+
     fast2sms_key = os.environ.get("FAST2SMS_API_KEY", "").strip()
-    if fast2sms_key:
+    if fast2sms_key and provider in ("", "fast2sms"):
         payload = json.dumps({
             "route": "q",
             "message": f"Your Sajag Emergency SOS verification OTP is {otp_code}. Valid for 5 minutes.",
@@ -639,7 +679,8 @@ async def send_citizen_otp(request: Request):
             "delivery_mode": delivery_mode
         }
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+        print(f"[ERROR] Server endpoint error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 
 @app.post("/api/citizen/verify-otp")
@@ -723,7 +764,8 @@ async def verify_citizen_otp(request: Request):
             }
         }
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+        print(f"[ERROR] Server endpoint error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 
 def _extract_bearer_token(request: Request, body_token: str = "") -> str:
@@ -797,7 +839,8 @@ async def update_citizen_profile_endpoint(request: Request):
             }
         }
     except Exception as e:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+        print(f"[ERROR] Server endpoint error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 
 @app.post("/api/citizen/nearest-station")
@@ -856,7 +899,8 @@ async def calculate_nearest_station(request: Request):
             "out_of_area_msg": None,
         }
     except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        print(f"[ERROR] /api/citizen/nearest-station failed: {e}")
+        return JSONResponse(status_code=500, content={"error": "Internal server error."})
 
 def _extract_police_from_request(request: Request) -> Optional[dict]:
     token = _extract_bearer_token(request)
@@ -1194,13 +1238,20 @@ async def get_server_metrics(request: Request):
 
 @app.get("/api/health")
 async def health_check():
-    return {
-        "status": "healthy",
-        "service": "District Police Pilot - Dual-Station Emergency Response System",
-        "active_targets": len(active_targets),
-        "active_police_controllers": len(controller_sockets),
-        "district_stations_count": len(DISTRICT_STATIONS)
-    }
+    try:
+        with sajag_db.get_session() as sess:
+            sess.execute(text("SELECT 1"))
+        return {
+            "status": "healthy",
+            "database": "ok",
+            "district": get_district_name(),
+        }
+    except Exception as exc:
+        print(f"[ERROR] /api/health DB check failed: {exc}")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": "error"},
+        )
 
 # WebSockets
 @app.websocket("/ws/target")

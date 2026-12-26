@@ -35,7 +35,16 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private static final int PERMISSION_REQ_CODE = 1121;
     private static final String PREFS_NAME = "SajagSosPrefs";
-    private static final String DEFAULT_SERVER_BASE = "https://hangon-k31m.onrender.com";
+    private static final String DEFAULT_SERVER_BASE = BuildConfig.DEFAULT_SERVER_URL;
+
+    private static String toWsTargetUrl(String httpBase) {
+        if (httpBase == null) return "";
+        String clean = httpBase.trim().replaceAll("/+$", "");
+        if (clean.startsWith("https://")) return "wss://" + clean.substring(8) + "/ws/target";
+        if (clean.startsWith("http://")) return "ws://" + clean.substring(7) + "/ws/target";
+        if (clean.startsWith("wss://") || clean.startsWith("ws://")) return clean;
+        return "wss://" + clean + "/ws/target";
+    }
 
     private WebView webView;
     private boolean isSosActive = false;
@@ -43,7 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private android.content.BroadcastReceiver powerButtonReceiver;
     private int powerClickCount = 0;
     private long firstPowerClickTime = 0;
-    private String lastServerUrl = "wss://hangon-k31m.onrender.com/ws/target";
+    private String lastServerUrl = toWsTargetUrl(DEFAULT_SERVER_BASE);
     private String lastTargetId = "";
 
     private final String[] REQUIRED_PERMISSIONS = new String[]{
