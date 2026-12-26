@@ -432,6 +432,62 @@
             transform: scale(0.98);
         }
 
+        .inline-otp-field {
+            position: relative;
+            display: flex;
+            align-items: center;
+            width: 100%;
+        }
+
+        .inline-otp-field input {
+            padding-right: 98px !important;
+        }
+
+        .btn-get-otp {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+            border-radius: 9px;
+            padding: 7px 11px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s ease;
+        }
+
+        .btn-get-otp:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .btn-get-otp.verified {
+            background: #059669;
+        }
+
+        .otp-tagline {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #0369a1;
+            background: rgba(2, 132, 199, 0.08);
+            border: 1px solid rgba(2, 132, 199, 0.22);
+            border-radius: 10px;
+            padding: 7px 10px;
+            text-align: center;
+        }
+
+        .inline-verify-box {
+            display: none;
+            background: rgba(248, 250, 252, 0.95);
+            border: 1.5px solid rgba(2, 132, 199, 0.35);
+            border-radius: 14px;
+            padding: 12px;
+        }
+
         /* Form Inputs */
         input[type="text"],
         input[type="email"],
@@ -853,16 +909,49 @@
                     <input type="text" id="inputCitName" placeholder="e.g. Rahul Kumar">
                 </div>
                 <div>
-                    <label
+                    <label id="labelCitEmail"
                         style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">EMAIL
-                        ID (ईमेल आईडी) *</label>
-                    <input type="email" id="inputCitEmail" placeholder="e.g. rahul@example.com">
+                        ID (ईमेल आईडी)</label>
+                    <div class="inline-otp-field">
+                        <input type="email" id="inputCitEmail" placeholder="e.g. rahul@example.com"
+                            oninput="handleContactFieldEdited('email')">
+                        <button type="button" id="btnGetOtpEmail" class="btn-get-otp"
+                            onclick="requestInlineOtp('email')">Get OTP</button>
+                    </div>
                 </div>
                 <div>
-                    <label
+                    <label id="labelCitPhone"
                         style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">MOBILE
-                        NUMBER (मोबाइल नंबर - Optional)</label>
-                    <input type="tel" id="inputCitPhone" placeholder="e.g. 9876543210">
+                        NUMBER (मोबाइल नंबर)</label>
+                    <div class="inline-otp-field">
+                        <input type="tel" id="inputCitPhone" placeholder="e.g. 9876543210"
+                            oninput="handleContactFieldEdited('phone')">
+                        <button type="button" id="btnGetOtpPhone" class="btn-get-otp"
+                            onclick="requestInlineOtp('phone')">Get OTP</button>
+                    </div>
+                </div>
+                <div class="otp-tagline">
+                    Choose any one OTP method for verification
+                </div>
+                <div class="inline-verify-box" id="inlineOtpBox">
+                    <div id="otpSentSubtitle"
+                        style="font-size: 0.76rem; color: #334155; font-weight: 600; margin-bottom: 8px;">
+                        Enter the 6-digit OTP sent to your contact.
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="text" id="inputOtpCode" inputmode="numeric" maxlength="6"
+                            autocomplete="one-time-code" placeholder="6-digit OTP"
+                            style="flex:1; text-align:center; font-family:'JetBrains Mono', monospace; font-size:16px; font-weight:800; letter-spacing:4px;">
+                        <button type="button" id="btnVerifyOtp" onclick="verifyInlineOtp()"
+                            style="background:#059669; color:#fff; border:none; border-radius:12px; padding:12px 16px; font-size:0.8rem; font-weight:800; cursor:pointer; white-space:nowrap;">
+                            Verify OTP
+                        </button>
+                    </div>
+                    <div id="otpDeliveryStatus"
+                        style="display:none; margin-top:6px; font-size:0.71rem; color:#475569; font-weight:600;"></div>
+                    <div id="otpErrorMsg"
+                        style="display:none; margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.35); color:#b91c1c; font-size:0.74rem; font-weight:700;">
+                    </div>
                 </div>
                 <div>
                     <label
@@ -901,7 +990,11 @@
                 </div>
             </div>
 
-            <button type="button" class="btn-arm" onclick="saveCitizenProfileAndProceed()" style="margin-top: 18px;">
+            <div id="profileErrorMsg"
+                style="display:none; margin-top:12px; padding:9px 12px; border-radius:10px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.35); color:#b91c1c; font-size:0.76rem; font-weight:700; text-align:left;">
+            </div>
+
+            <button type="button" id="btnSaveProfileOtp" class="btn-arm" onclick="saveCitizenProfileAndProceed()" style="margin-top: 16px;">
                 <span>CONTINUE TO PERMISSIONS &rarr;</span>
             </button>
         </div>
@@ -1153,7 +1246,71 @@
                 lng <= KAIMUR_DISTRICT_BOUNDS.maxLng);
         }
 
-        // Citizen App Initialization (Start from Profile -> Permissions -> SOS)
+        let activeOtpPending = null; // { channel, destination }
+        let verifiedOtpRecord = null; // { channel, destination, token }
+        const otpCooldownTimers = { email: null, phone: null };
+
+        function updateOtpButtonStates() {
+            const btnEmail = document.getElementById('btnGetOtpEmail');
+            const btnPhone = document.getElementById('btnGetOtpPhone');
+            const emailVal = (document.getElementById('inputCitEmail')?.value || '').trim().toLowerCase();
+            const phoneDigits = (document.getElementById('inputCitPhone')?.value || '').replace(/\D/g, '').slice(-10);
+
+            const emailVerified = verifiedOtpRecord && verifiedOtpRecord.channel === 'email' &&
+                verifiedOtpRecord.destination === emailVal && emailVal !== '';
+            const phoneVerified = verifiedOtpRecord && verifiedOtpRecord.channel === 'phone' &&
+                verifiedOtpRecord.destination.slice(-10) === phoneDigits && phoneDigits.length >= 10;
+
+            if (btnEmail && !otpCooldownTimers.email) {
+                btnEmail.classList.toggle('verified', Boolean(emailVerified));
+                btnEmail.innerText = emailVerified ? '✓ Verified' : 'Get OTP';
+            }
+            if (btnPhone && !otpCooldownTimers.phone) {
+                btnPhone.classList.toggle('verified', Boolean(phoneVerified));
+                btnPhone.innerText = phoneVerified ? '✓ Verified' : 'Get OTP';
+            }
+        }
+
+        function handleContactFieldEdited(channel) {
+            if (verifiedOtpRecord && verifiedOtpRecord.channel === channel) {
+                const emailVal = (document.getElementById('inputCitEmail')?.value || '').trim().toLowerCase();
+                const phoneDigits = (document.getElementById('inputCitPhone')?.value || '').replace(/\D/g, '').slice(-10);
+                const stillMatches = channel === 'email'
+                    ? verifiedOtpRecord.destination === emailVal
+                    : verifiedOtpRecord.destination.slice(-10) === phoneDigits;
+                if (!stillMatches) {
+                    verifiedOtpRecord = null;
+                }
+            }
+            updateOtpButtonStates();
+        }
+
+        function populateProfileInputs(profile) {
+            if (!profile) return;
+            const n = document.getElementById('inputCitName');
+            const em = document.getElementById('inputCitEmail');
+            const p = document.getElementById('inputCitPhone');
+            const s = document.getElementById('selectResidentStation');
+            if (n && profile.name) n.value = profile.name;
+            if (em && profile.email) em.value = profile.email;
+            if (p && profile.phone) p.value = profile.phone;
+            if (s && profile.home_police_station) s.value = profile.home_police_station;
+            if (profile.otp_verified && profile.verified_token && profile.otp_channel && profile.otp_destination) {
+                verifiedOtpRecord = {
+                    channel: profile.otp_channel,
+                    destination: profile.otp_destination,
+                    token: profile.verified_token
+                };
+            }
+            updateOtpButtonStates();
+        }
+
+        function hasValidVerifiedContact(profile) {
+            if (!profile || !profile.name || !profile.home_police_station) return false;
+            return Boolean(profile.otp_verified && profile.verified_token && (profile.email || profile.phone));
+        }
+
+        // Citizen App Initialization (Start from Profile + Inline OTP -> Permissions -> SOS)
         function initCitizenSession() {
             const hdr = document.getElementById('mainAppHeader');
             const flow = document.getElementById('mainAppFlow');
@@ -1167,17 +1324,8 @@
                 } catch (e) { }
             }
 
-            if (!citizenProfile || !citizenProfile.name || !citizenProfile.email || !citizenProfile.home_police_station) {
-                if (citizenProfile) {
-                    const n = document.getElementById('inputCitName');
-                    const em = document.getElementById('inputCitEmail');
-                    const p = document.getElementById('inputCitPhone');
-                    const s = document.getElementById('selectResidentStation');
-                    if (n && citizenProfile.name) n.value = citizenProfile.name;
-                    if (em && citizenProfile.email) em.value = citizenProfile.email;
-                    if (p && citizenProfile.phone) p.value = citizenProfile.phone;
-                    if (s && citizenProfile.home_police_station) s.value = citizenProfile.home_police_station;
-                }
+            if (!hasValidVerifiedContact(citizenProfile)) {
+                populateProfileInputs(citizenProfile);
                 document.getElementById('citizenProfileCard').style.display = 'block';
                 document.getElementById('permissionCard').style.display = 'none';
                 document.getElementById('armedContainer').style.display = 'none';
@@ -1195,20 +1343,191 @@
         }
 
         function openCitizenProfileEditor() {
-            if (citizenProfile) {
-                const n = document.getElementById('inputCitName');
-                const em = document.getElementById('inputCitEmail');
-                const p = document.getElementById('inputCitPhone');
-                const s = document.getElementById('selectResidentStation');
-                if (n && citizenProfile.name) n.value = citizenProfile.name;
-                if (em && citizenProfile.email) em.value = citizenProfile.email;
-                if (p && citizenProfile.phone) p.value = citizenProfile.phone;
-                if (s && citizenProfile.home_police_station) s.value = citizenProfile.home_police_station;
-            }
+            populateProfileInputs(citizenProfile);
             document.getElementById('citizenProfileCard').style.display = 'block';
             document.getElementById('permissionCard').style.display = 'none';
             document.getElementById('armedContainer').style.display = 'none';
             document.getElementById('emergencyCard').style.display = 'none';
+        }
+
+        function startInlineOtpCooldown(channel, seconds) {
+            const btnId = channel === 'email' ? 'btnGetOtpEmail' : 'btnGetOtpPhone';
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            if (otpCooldownTimers[channel]) clearInterval(otpCooldownTimers[channel]);
+            let rem = seconds;
+            btn.disabled = true;
+            btn.classList.remove('verified');
+            btn.innerText = `${rem}s`;
+            otpCooldownTimers[channel] = setInterval(() => {
+                rem--;
+                if (rem <= 0) {
+                    clearInterval(otpCooldownTimers[channel]);
+                    otpCooldownTimers[channel] = null;
+                    btn.disabled = false;
+                    updateOtpButtonStates();
+                } else {
+                    btn.innerText = `${rem}s`;
+                }
+            }, 1000);
+        }
+
+        async function requestInlineOtp(channel) {
+            const name = (document.getElementById('inputCitName').value || '').trim();
+            const email = (document.getElementById('inputCitEmail').value || '').trim();
+            const phone = (document.getElementById('inputCitPhone').value || '').trim();
+            const errEl = document.getElementById('profileErrorMsg');
+            const otpErrEl = document.getElementById('otpErrorMsg');
+            if (errEl) errEl.style.display = 'none';
+            if (otpErrEl) otpErrEl.style.display = 'none';
+
+            const destination = channel === 'email' ? email : phone;
+            if (channel === 'email' && (!email || !email.includes('@'))) {
+                if (errEl) {
+                    errEl.innerText = 'Please enter a valid Email ID before tapping Get OTP.';
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+            if (channel === 'phone' && phone.replace(/\D/g, '').length < 10) {
+                if (errEl) {
+                    errEl.innerText = 'Please enter a valid 10-digit Mobile Number before tapping Get OTP.';
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+
+            const btn = document.getElementById(channel === 'email' ? 'btnGetOtpEmail' : 'btnGetOtpPhone');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'Sending...';
+            }
+
+            try {
+                const resp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/send-otp`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ channel, destination, name })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    if (errEl) {
+                        errEl.innerText = data.error || 'Could not send OTP. Please check your input.';
+                        errEl.style.display = 'block';
+                    }
+                    if (btn) {
+                        btn.disabled = false;
+                        updateOtpButtonStates();
+                    }
+                    return;
+                }
+
+                activeOtpPending = {
+                    channel: data.channel,
+                    destination: data.destination
+                };
+
+                const box = document.getElementById('inlineOtpBox');
+                const subEl = document.getElementById('otpSentSubtitle');
+                const statusEl = document.getElementById('otpDeliveryStatus');
+                const otpInput = document.getElementById('inputOtpCode');
+                if (subEl) {
+                    const via = channel === 'email' ? 'Email ID' : 'Mobile Number';
+                    subEl.innerHTML = `OTP sent to ${via}: <b>${data.masked_destination || destination}</b>`;
+                }
+                if (statusEl) {
+                    if (data.delivery_mode === 'smtp') {
+                        statusEl.innerText = '📧 Check your email inbox (or spam folder) for the 6-digit code.';
+                    } else if (data.delivery_mode === 'sms') {
+                        statusEl.innerText = '📱 Check your SMS inbox for the 6-digit verification code.';
+                    } else {
+                        statusEl.innerText = '🔐 OTP generated in server logs (add SMTP/SMS credentials in .env for live inbox delivery).';
+                    }
+                    statusEl.style.display = 'block';
+                }
+                if (otpInput) otpInput.value = '';
+                if (box) box.style.display = 'block';
+
+                startInlineOtpCooldown(channel, 15);
+            } catch (e) {
+                if (errEl) {
+                    errEl.innerText = 'Network error reaching Sajag server to send OTP.';
+                    errEl.style.display = 'block';
+                }
+                if (btn) {
+                    btn.disabled = false;
+                    updateOtpButtonStates();
+                }
+            }
+        }
+
+        async function verifyInlineOtp() {
+            if (!activeOtpPending) return;
+            const otpCode = (document.getElementById('inputOtpCode').value || '').trim();
+            const otpErrEl = document.getElementById('otpErrorMsg');
+            const btn = document.getElementById('btnVerifyOtp');
+            if (otpErrEl) otpErrEl.style.display = 'none';
+
+            if (!/^\d{6}$/.test(otpCode)) {
+                if (otpErrEl) {
+                    otpErrEl.innerText = 'Please enter the 6-digit OTP code.';
+                    otpErrEl.style.display = 'block';
+                }
+                return;
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'Verifying...';
+            }
+
+            try {
+                const resp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/verify-otp`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        channel: activeOtpPending.channel,
+                        destination: activeOtpPending.destination,
+                        otp: otpCode
+                    })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    if (otpErrEl) {
+                        otpErrEl.innerText = data.error || 'Incorrect OTP. Please try again.';
+                        otpErrEl.style.display = 'block';
+                    }
+                    return;
+                }
+
+                verifiedOtpRecord = {
+                    channel: data.channel,
+                    destination: data.destination,
+                    token: data.verified_token
+                };
+                if (otpCooldownTimers[data.channel]) {
+                    clearInterval(otpCooldownTimers[data.channel]);
+                    otpCooldownTimers[data.channel] = null;
+                    const getBtn = document.getElementById(data.channel === 'email' ? 'btnGetOtpEmail' : 'btnGetOtpPhone');
+                    if (getBtn) getBtn.disabled = false;
+                }
+                updateOtpButtonStates();
+
+                const box = document.getElementById('inlineOtpBox');
+                if (box) box.style.display = 'none';
+                const errEl = document.getElementById('profileErrorMsg');
+                if (errEl) errEl.style.display = 'none';
+            } catch (e) {
+                if (otpErrEl) {
+                    otpErrEl.innerText = 'Network error verifying OTP with Sajag server.';
+                    otpErrEl.style.display = 'block';
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = 'Verify OTP';
+                }
+            }
         }
 
         function saveCitizenProfileAndProceed() {
@@ -1216,9 +1535,27 @@
             const email = (document.getElementById('inputCitEmail').value || '').trim();
             const phone = (document.getElementById('inputCitPhone').value || '').trim();
             const station = document.getElementById('selectResidentStation').value;
+            const errEl = document.getElementById('profileErrorMsg');
+            if (errEl) errEl.style.display = 'none';
 
-            if (!name || !email || !email.includes('@') || !station) {
-                alert("Please enter your Full Name, a valid Email ID, and select your Native Police Station.");
+            if (!name || !station) {
+                if (errEl) {
+                    errEl.innerText = 'Please enter your Full Name and select your Native Police Station.';
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+
+            const emailVal = email.toLowerCase();
+            const phoneDigits = phone.replace(/\D/g, '').slice(-10);
+            const hasVerifiedEmail = verifiedOtpRecord && verifiedOtpRecord.channel === 'email' && verifiedOtpRecord.destination === emailVal;
+            const hasVerifiedPhone = verifiedOtpRecord && verifiedOtpRecord.channel === 'phone' && verifiedOtpRecord.destination.slice(-10) === phoneDigits && phoneDigits.length >= 10;
+
+            if (!hasVerifiedEmail && !hasVerifiedPhone) {
+                if (errEl) {
+                    errEl.innerText = 'Please tap "Get OTP" on either Email ID or Mobile Number and verify your OTP first.';
+                    errEl.style.display = 'block';
+                }
                 return;
             }
 
@@ -1227,6 +1564,10 @@
                 email: email,
                 phone: phone,
                 home_police_station: station,
+                otp_channel: verifiedOtpRecord.channel,
+                otp_destination: verifiedOtpRecord.destination,
+                otp_verified: true,
+                verified_token: verifiedOtpRecord.token,
                 registered_at: new Date().toISOString()
             };
 

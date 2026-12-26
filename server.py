@@ -1,10 +1,18 @@
 import os
+import re
 import uuid
 import json
 import math
 import hmac
 import hashlib
+import secrets
+import smtplib
+import asyncio
 import time
+import urllib.request
+import urllib.parse
+from email.message import EmailMessage
+from typing import Optional, Tuple
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -21,6 +29,28 @@ app.add_middleware(
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_local_env():
+    env_path = os.path.join(BASE_DIR, ".env")
+    if not os.path.exists(env_path):
+        return
+    try:
+        with open(env_path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = val
+    except Exception as exc:
+        print(f"[!] Could not load .env: {exc}")
+
+
+_load_local_env()
 
 # Kaimur District Official Police Stations Directory (Pilot Launch Project, Bihar)
 # Source: District Administration Kaimur (kaimur.nic.in / Bihar Police)
@@ -479,6 +509,228 @@ async def police_verify_token(request: Request):
         }
     except Exception as e:
         return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
+# Citizen OTP Verification Store: {(channel, normalized_dest): dict}
+pending_citizen_otps: dict[Tuple[str, str], dict] = {}
+OTP_EXPIRY_SECONDS = 300
+OTP_RESEND_COOLDOWN_SECONDS = 15
+OTP_MAX_ATTEMPTS = 5
+
+
+def normalize_otp_destination(channel: str, raw_dest: str) -> Tuple[Optional[str], Optional[str]]:
+    val = (raw_dest or "").strip()
+    if channel == "email":
+        val_lower = val.lower()
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", val_lower):
+            return None, "Please enter a valid Email ID."
+        return val_lower, None
+    if channel == "phone":
+        digits = re.sub(r"\D", "", val)
+        if len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]
+        elif len(digits) == 11 and digits.startswith("0"):
+            digits = digits[1:]
+        if len(digits) < 10 or len(digits) > 15:
+            return None, "Please enter a valid 10-digit mobile number."
+        return digits, None
+    return None, "Invalid OTP channel. Choose 'email' or 'phone'."
+
+
+def mask_otp_destination(channel: str, dest: str) -> str:
+    if channel == "email":
+        local, _, domain = dest.partition("@")
+        prefix = local[:2] if len(local) > 2 else local[:1]
+        return f"{prefix}***@{domain}"
+    return f"******{dest[-4:]}" if len(dest) >= 4 else dest
+
+
+def hash_otp_code(channel: str, dest: str, otp_code: str) -> str:
+    payload = f"{channel}:{dest}:{otp_code}".encode("utf-8")
+    return hmac.new(DISTRICT_POLICE_SECRET_KEY.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+
+
+def _deliver_email_otp_sync(to_email: str, otp_code: str, citizen_name: str = "") -> bool:
+    smtp_host = os.environ.get("SMTP_HOST", "").strip()
+    smtp_user = os.environ.get("SMTP_USER", "").strip()
+    smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+    if not (smtp_host and smtp_user and smtp_pass):
+        return False
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_from = os.environ.get("SMTP_FROM", smtp_user).strip()
+
+    msg = EmailMessage()
+    msg["Subject"] = f"Sajag Verification Code: {otp_code}"
+    msg["From"] = smtp_from
+    msg["To"] = to_email
+    greeting = f"Hello {citizen_name},\n\n" if citizen_name else "Hello,\n\n"
+    msg.set_content(
+        f"{greeting}Your Sajag Emergency SOS verification OTP is: {otp_code}\n"
+        f"This code expires in 5 minutes. Do not share it with anyone.\n"
+    )
+    if smtp_port == 465:
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+            server.starttls()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    return True
+
+
+def _deliver_sms_otp_sync(to_phone: str, otp_code: str) -> bool:
+    fast2sms_key = os.environ.get("FAST2SMS_API_KEY", "").strip()
+    if fast2sms_key:
+        payload = json.dumps({
+            "route": "q",
+            "message": f"Your Sajag Emergency SOS verification OTP is {otp_code}. Valid for 5 minutes.",
+            "numbers": to_phone[-10:]
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://www.fast2sms.com/dev/bulkV2",
+            data=payload,
+            headers={"authorization": fast2sms_key, "Content-Type": "application/json"},
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return 200 <= resp.status < 300
+
+    tw_sid = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
+    tw_token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+    tw_from = os.environ.get("TWILIO_FROM", "").strip()
+    if tw_sid and tw_token and tw_from:
+        e164_phone = f"+91{to_phone}" if len(to_phone) == 10 else f"+{to_phone}"
+        form = urllib.parse.urlencode({
+            "To": e164_phone,
+            "From": tw_from,
+            "Body": f"Your Sajag Emergency SOS verification OTP is {otp_code}. Valid for 5 minutes."
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://api.twilio.com/2010-04-01/Accounts/{tw_sid}/Messages.json",
+            data=form,
+            method="POST"
+        )
+        creds = f"{tw_sid}:{tw_token}".encode("utf-8")
+        import base64
+        req.add_header("Authorization", "Basic " + base64.b64encode(creds).decode("ascii"))
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return 200 <= resp.status < 300
+
+    return False
+
+
+@app.post("/api/citizen/send-otp")
+async def send_citizen_otp(request: Request):
+    try:
+        data = await request.json()
+        channel = (data.get("channel") or "").strip().lower()
+        raw_dest = data.get("destination") or ""
+        citizen_name = (data.get("name") or "").strip()
+
+        normalized_dest, err = normalize_otp_destination(channel, raw_dest)
+        if err:
+            return JSONResponse(status_code=400, content={"success": False, "error": err})
+
+        key = (channel, normalized_dest)
+        now = time.time()
+        existing = pending_citizen_otps.get(key)
+        if existing and now - existing["sent_at"] < OTP_RESEND_COOLDOWN_SECONDS:
+            wait_sec = int(OTP_RESEND_COOLDOWN_SECONDS - (now - existing["sent_at"])) + 1
+            return JSONResponse(
+                status_code=429,
+                content={"success": False, "error": f"Please wait {wait_sec}s before requesting another OTP."}
+            )
+
+        otp_code = f"{secrets.randbelow(900000) + 100000}"
+        pending_citizen_otps[key] = {
+            "otp_hash": hash_otp_code(channel, normalized_dest, otp_code),
+            "expires_at": now + OTP_EXPIRY_SECONDS,
+            "sent_at": now,
+            "attempts": 0
+        }
+
+        delivered = False
+        delivery_mode = "server_log"
+        try:
+            if channel == "email":
+                delivered = await asyncio.to_thread(_deliver_email_otp_sync, normalized_dest, otp_code, citizen_name)
+                if delivered:
+                    delivery_mode = "smtp"
+            else:
+                delivered = await asyncio.to_thread(_deliver_sms_otp_sync, normalized_dest, otp_code)
+                if delivered:
+                    delivery_mode = "sms"
+        except Exception as deliver_err:
+            print(f"[!] External OTP delivery failed ({channel}): {deliver_err}")
+            delivered = False
+
+        if not delivered:
+            print(f"[OTP SERVICE] Channel={channel} | Destination={normalized_dest} | OTP={otp_code}")
+
+        return {
+            "success": True,
+            "channel": channel,
+            "destination": normalized_dest,
+            "masked_destination": mask_otp_destination(channel, normalized_dest),
+            "expires_in": OTP_EXPIRY_SECONDS,
+            "delivery_mode": delivery_mode
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
+
+@app.post("/api/citizen/verify-otp")
+async def verify_citizen_otp(request: Request):
+    try:
+        data = await request.json()
+        channel = (data.get("channel") or "").strip().lower()
+        raw_dest = data.get("destination") or ""
+        otp_input = re.sub(r"\s+", "", str(data.get("otp") or ""))
+
+        normalized_dest, err = normalize_otp_destination(channel, raw_dest)
+        if err:
+            return JSONResponse(status_code=400, content={"success": False, "error": err})
+
+        if not re.match(r"^\d{6}$", otp_input):
+            return JSONResponse(status_code=400, content={"success": False, "error": "Please enter the 6-digit OTP code."})
+
+        key = (channel, normalized_dest)
+        record = pending_citizen_otps.get(key)
+        if not record:
+            return JSONResponse(status_code=400, content={"success": False, "error": "No active OTP found. Please request a new OTP."})
+
+        now = time.time()
+        if now > record["expires_at"]:
+            pending_citizen_otps.pop(key, None)
+            return JSONResponse(status_code=400, content={"success": False, "error": "OTP expired. Please request a new code."})
+
+        if record["attempts"] >= OTP_MAX_ATTEMPTS:
+            pending_citizen_otps.pop(key, None)
+            return JSONResponse(status_code=429, content={"success": False, "error": "Too many failed attempts. Please request a new OTP."})
+
+        record["attempts"] += 1
+        candidate_hash = hash_otp_code(channel, normalized_dest, otp_input)
+        if not hmac.compare_digest(candidate_hash, record["otp_hash"]):
+            remaining = OTP_MAX_ATTEMPTS - record["attempts"]
+            return JSONResponse(
+                status_code=401,
+                content={"success": False, "error": f"Incorrect OTP. {remaining} attempt(s) remaining."}
+            )
+
+        pending_citizen_otps.pop(key, None)
+        ts = int(now)
+        token_payload = f"CITIZEN:{channel}:{normalized_dest}:{ts}"
+        sig = hmac.new(DISTRICT_POLICE_SECRET_KEY.encode("utf-8"), token_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        return {
+            "success": True,
+            "channel": channel,
+            "destination": normalized_dest,
+            "verified_token": f"{token_payload}:{sig}"
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
 
 @app.post("/api/citizen/nearest-station")
 async def calculate_nearest_station(request: Request):

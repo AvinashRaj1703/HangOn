@@ -7,8 +7,10 @@
     <title>Sajag - Kaimur Police</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
     <!-- Leaflet Map CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -51,7 +53,7 @@
             min-height: 100dvh;
             overflow-y: auto;
             overflow-x: hidden;
-            background: 
+            background:
                 radial-gradient(circle at 10% 12%, rgba(186, 230, 253, 0.55) 0%, transparent 42%),
                 radial-gradient(circle at 90% 18%, rgba(224, 242, 254, 0.65) 0%, transparent 45%),
                 radial-gradient(circle at 50% 60%, rgba(219, 234, 254, 0.45) 0%, transparent 55%),
@@ -138,7 +140,8 @@
             gap: 8px;
             padding: 6px 14px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 8px rgba(15, 45, 95, 0.04);
+            background: rgba(255, 255, 255, 0.85);
+            box-shadow: 0 2px 8px rgba(15, 45, 95, 0.04);
             border: 1.5px solid var(--border-color);
             font-family: 'JetBrains Mono', monospace;
             font-size: 0.78rem;
@@ -222,8 +225,15 @@
         }
 
         @keyframes bounceIn {
-            0% { transform: translate(-50%, -20px); opacity: 0; }
-            100% { transform: translate(-50%, 0); opacity: 1; }
+            0% {
+                transform: translate(-50%, -20px);
+                opacity: 0;
+            }
+
+            100% {
+                transform: translate(-50%, 0);
+                opacity: 1;
+            }
         }
 
         .dot {
@@ -252,13 +262,31 @@
         }
 
         @keyframes pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.5; transform: scale(0.85); }
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(0.85);
+            }
         }
 
         @keyframes pulse-rapid {
-            0%, 100% { opacity: 1; transform: scale(1.2); }
-            50% { opacity: 0.3; transform: scale(0.8); }
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1.2);
+            }
+
+            50% {
+                opacity: 0.3;
+                transform: scale(0.8);
+            }
         }
 
         /* Banner */
@@ -398,7 +426,8 @@
 
         .target-card-header {
             padding: 14px 20px;
-            background: rgba(255, 255, 255, 0.75); color: var(--text-main);
+            background: rgba(255, 255, 255, 0.75);
+            color: var(--text-main);
             border-bottom: 1px solid var(--border-color);
             display: flex;
             justify-content: space-between;
@@ -455,7 +484,8 @@
             cursor: pointer;
         }
 
-        .camera-pane video, .camera-pane canvas {
+        .camera-pane video,
+        .camera-pane canvas {
             width: 100%;
             height: 100%;
             object-fit: cover;
@@ -693,12 +723,19 @@
             border-left: 5px solid transparent;
             border-right: 5px solid transparent;
             border-bottom: 8px solid #ffffff;
-            filter: drop-shadow(0 1px 2px rgba(0,0,0,0.4));
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
         }
 
         @keyframes gmapPuckPulse {
-            0% { transform: scale(0.6); opacity: 1; }
-            100% { transform: scale(2.2); opacity: 0; }
+            0% {
+                transform: scale(0.6);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(2.2);
+                opacity: 0;
+            }
         }
 
         .address-box {
@@ -918,7 +955,7 @@
             cursor: default !important;
         }
 
-        .section-fullscreen-mode > .section-close-btn {
+        .section-fullscreen-mode>.section-close-btn {
             display: none !important;
         }
 
@@ -1451,30 +1488,44 @@
     <!-- High-Security SP District Pilot Police Command Gate Modal -->
     <div id="policeGateModal" style="display: none;">
         <div class="police-gate-box">
-            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;">
+            <div
+                style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;">
                 <div style="font-size: 2rem;">👮‍♂️</div>
                 <div>
-                    <h2 style="font-size: 1.15rem; font-weight: 900; color: #0f172a; letter-spacing: 0.5px;">DISTRICT POLICE CAD COMMAND</h2>
-                    <p style="font-size: 0.74rem; color: #0284c7; font-weight: 700; margin-top: 2px;">SP District Pilot &bull; Law Enforcement Secure Terminal</p>
+                    <h2 style="font-size: 1.15rem; font-weight: 900; color: #0f172a; letter-spacing: 0.5px;">DISTRICT
+                        POLICE CAD COMMAND</h2>
+                    <p style="font-size: 0.74rem; color: #0284c7; font-weight: 700; margin-top: 2px;">SP District Pilot
+                        &bull; Law Enforcement Secure Terminal</p>
                 </div>
             </div>
 
-            <div style="background: rgba(254, 242, 242, 0.95); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; font-size: 0.76rem; color: #991b1b; font-weight: 600; line-height: 1.4;">
-                🔒 <b>High Security Gate:</b> Citizens are restricted from accessing official police dashboards. Authentication requires official Badge/PNO ID and the SP Office Secret Passkey.
+            <div
+                style="background: rgba(254, 242, 242, 0.95); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; font-size: 0.76rem; color: #991b1b; font-weight: 600; line-height: 1.4;">
+                🔒 <b>High Security Gate:</b> Citizens are restricted from accessing official police dashboards.
+                Authentication requires official Badge/PNO ID and the SP Office Secret Passkey.
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 12px;">
                 <div>
-                    <label style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER NAME & RANK (नाम व पद) *</label>
-                    <input type="text" id="gateOfficerName" placeholder="e.g. Insp. S. K. Verma (SHO)" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 600; outline: none;">
+                    <label
+                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER
+                        NAME & RANK (नाम व पद) *</label>
+                    <input type="text" id="gateOfficerName" placeholder="e.g. Insp. S. K. Verma (SHO)"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 600; outline: none;">
                 </div>
                 <div>
-                    <label style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER PNO / BADGE ID (पीएनओ नंबर) *</label>
-                    <input type="text" id="gateOfficerId" placeholder="e.g. PNO-883120" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none; font-family: monospace;">
+                    <label
+                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER
+                        PNO / BADGE ID (पीएनओ नंबर) *</label>
+                    <input type="text" id="gateOfficerId" placeholder="e.g. PNO-883120"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none; font-family: monospace;">
                 </div>
                 <div>
-                    <label style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">ASSIGNED POLICE STATION (तैनात थाना) *</label>
-                    <select id="gateOfficerStation" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0369a1; font-weight: 800; font-size: 0.84rem; outline: none;">
+                    <label
+                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">ASSIGNED
+                        POLICE STATION (तैनात थाना) *</label>
+                    <select id="gateOfficerStation"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0369a1; font-weight: 800; font-size: 0.84rem; outline: none;">
                         <option value="STN-BHABHUA">Bhabhua Police Station (भभुआ थाना)</option>
                         <option value="STN-BHAGWANPUR">Bhagwanpur Police Station (भगवानपुर थाना)</option>
                         <option value="STN-ADHAURA">Adhaura Police Station (अधौरा थाना)</option>
@@ -1494,19 +1545,27 @@
                     </select>
                 </div>
                 <div>
-                    <label style="font-size: 0.72rem; font-weight: 800; color: #ef4444; display: block; margin-bottom: 4px;">DISTRICT POLICE SECRET PASSKEY (गोपनीय पासकी) *</label>
-                    <input type="password" id="gateSecretPasskey" placeholder="Enter District Police Secret Passkey" style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #ef4444; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none;">
-                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600; margin-top: 3px;">Authorized Thana Pilot Passkey: <b style="color: #b91c1c;">SP-DISTRICT-PILOT-2026</b></div>
+                    <label
+                        style="font-size: 0.72rem; font-weight: 800; color: #ef4444; display: block; margin-bottom: 4px;">DISTRICT
+                        POLICE SECRET PASSKEY (गोपनीय पासकी) *</label>
+                    <input type="password" id="gateSecretPasskey" placeholder="Enter District Police Secret Passkey"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #ef4444; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none;">
+                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600; margin-top: 3px;">Authorized Thana
+                        Pilot Passkey: <b style="color: #b91c1c;">SP-DISTRICT-PILOT-2026</b></div>
                 </div>
             </div>
 
-            <div id="gateAuthError" style="display: none; margin-top: 12px; color: #b91c1c; font-size: 0.76rem; font-weight: 700; background: rgba(239,68,68,0.12); padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(239,68,68,0.3);"></div>
+            <div id="gateAuthError"
+                style="display: none; margin-top: 12px; color: #b91c1c; font-size: 0.76rem; font-weight: 700; background: rgba(239,68,68,0.12); padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(239,68,68,0.3);">
+            </div>
 
             <div style="display: flex; align-items: center; gap: 10px; margin-top: 18px;">
-                <button type="button" onclick="submitOfficerGateLogin()" style="flex: 1; background: #ef4444; color: #fff; border: none; padding: 12px 16px; border-radius: 8px; font-weight: 800; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <button type="button" onclick="submitOfficerGateLogin()"
+                    style="flex: 1; background: #ef4444; color: #fff; border: none; padding: 12px 16px; border-radius: 8px; font-weight: 800; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
                     <span>🚀 VERIFY &amp; OPEN THANA DASHBOARD</span>
                 </button>
-                <button type="button" onclick="openDashServerSettings()" title="Configure Backend Server URL" style="background: rgba(2, 132, 199, 0.1); color: #0369a1; border: 1.5px solid rgba(2, 132, 199, 0.35); padding: 12px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 800; cursor: pointer;">
+                <button type="button" onclick="openDashServerSettings()" title="Configure Backend Server URL"
+                    style="background: rgba(2, 132, 199, 0.1); color: #0369a1; border: 1.5px solid rgba(2, 132, 199, 0.35); padding: 12px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 800; cursor: pointer;">
                     ⚙️ Server
                 </button>
             </div>
@@ -1514,23 +1573,32 @@
     </div>
 
     <!-- Police Dashboard Backend Server URL Modal -->
-    <div id="dashServerModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center; padding:16px;">
-        <div style="background:#fff; border:2px solid #0284c7; border-radius:18px; width:100%; max-width:440px; padding:22px; box-shadow:0 20px 50px rgba(15,23,42,0.3); text-align:left; color:#0f172a;">
+    <div id="dashServerModal"
+        style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center; padding:16px;">
+        <div
+            style="background:#fff; border:2px solid #0284c7; border-radius:18px; width:100%; max-width:440px; padding:22px; box-shadow:0 20px 50px rgba(15,23,42,0.3); text-align:left; color:#0f172a;">
             <h3 style="font-size:1rem; font-weight:900; margin-bottom:6px;">🌐 Sajag Police CAD Server URL</h3>
             <p style="font-size:0.76rem; color:#475569; margin-bottom:12px; line-height:1.45;">
-                Enter the live Sajag backend server URL (e.g. Render, Railway, Hostinger VPS, or local IP). Saved automatically for this workstation.
+                Enter the live Sajag backend server URL (e.g. Render, Railway, Hostinger VPS, or local IP). Saved
+                automatically for this workstation.
             </p>
-            <label style="font-size:0.72rem; font-weight:800; color:#1e293b; display:block; margin-bottom:4px;">BACKEND SERVER URL</label>
-            <input type="url" id="dashServerUrlInput" placeholder="https://hangon-k31m.onrender.com" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace; margin-bottom:14px;">
+            <label style="font-size:0.72rem; font-weight:800; color:#1e293b; display:block; margin-bottom:4px;">BACKEND
+                SERVER URL</label>
+            <input type="url" id="dashServerUrlInput" placeholder="https://hangon-k31m.onrender.com"
+                style="width:100%; box-sizing:border-box; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace; margin-bottom:14px;">
             <div style="display:flex; gap:8px;">
-                <button type="button" onclick="saveDashServerSettings()" style="flex:1; background:#0284c7; color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:800; cursor:pointer;">Save &amp; Connect</button>
-                <button type="button" onclick="closeDashServerSettings()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:10px 14px; border-radius:8px; font-weight:700; cursor:pointer;">Cancel</button>
+                <button type="button" onclick="saveDashServerSettings()"
+                    style="flex:1; background:#0284c7; color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:800; cursor:pointer;">Save
+                    &amp; Connect</button>
+                <button type="button" onclick="closeDashServerSettings()"
+                    style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:10px 14px; border-radius:8px; font-weight:700; cursor:pointer;">Cancel</button>
             </div>
         </div>
     </div>
 
     <!-- Global Fullscreen Close Button (Always visible whenever any camera/map/telemetry is fullscreen) -->
-    <button type="button" id="globalFullscreenCloseBtn" onclick="closeAllSectionFullscreen()" title="Close Fullscreen (ESC)">
+    <button type="button" id="globalFullscreenCloseBtn" onclick="closeAllSectionFullscreen()"
+        title="Close Fullscreen (ESC)">
         ✕ CLOSE
     </button>
 
@@ -1538,7 +1606,8 @@
     <header>
         <div class="brand">
             <div class="brand-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                 </svg>
             </div>
@@ -1547,7 +1616,9 @@
 
         <div class="status-bar">
             <!-- Profile Section -->
-            <button type="button" onclick="logoutOfficer()" title="Officer Profile (Click to switch officer / station)" class="status-pill" style="cursor: pointer; border-color: rgba(56, 189, 248, 0.4); background: rgba(14, 165, 233, 0.1);">
+            <button type="button" onclick="logoutOfficer()" title="Officer Profile (Click to switch officer / station)"
+                class="status-pill"
+                style="cursor: pointer; border-color: rgba(56, 189, 248, 0.4); background: rgba(14, 165, 233, 0.1);">
                 <span style="font-size: 0.95rem;">👮</span>
                 <span id="headerOfficerTitle" style="color: #0f172a; font-weight: 800;">Officer</span>
                 <span style="color: #64748b;">|</span>
@@ -1557,15 +1628,19 @@
     </header>
 
     <!-- Floating Quick Silence Alert Banner (Shows when emergency alarm sounds) -->
-    <div class="active-alarm-banner" id="activeAlarmBanner" style="display: none; cursor: pointer;" onclick="handleAlarmBannerClick(event)">
+    <div class="active-alarm-banner" id="activeAlarmBanner" style="display: none; cursor: pointer;"
+        onclick="handleAlarmBannerClick(event)">
         <div style="display: flex; align-items: center; gap: 10px;">
             <span style="font-size: 1.4rem; animation: pulse-rapid 0.6s infinite;">🚨</span>
             <div>
-                <strong style="color: #fff; font-size: 0.88rem; letter-spacing: 0.5px;">EMERGENCY ALARM SOUNDING</strong>
-                <div id="alarmBannerSubtext" style="font-size: 0.72rem; color: #fee2e2;">District Police Emergency SOS incident active. Click or press ESC to silence sound.</div>
+                <strong style="color: #fff; font-size: 0.88rem; letter-spacing: 0.5px;">EMERGENCY ALARM
+                    SOUNDING</strong>
+                <div id="alarmBannerSubtext" style="font-size: 0.72rem; color: #fee2e2;">District Police Emergency SOS
+                    incident active. Click or press ESC to silence sound.</div>
             </div>
         </div>
-        <button class="btn-silence-alarm" onclick="silenceCurrentAlarm(event)" title="Instantly silence the emergency siren (Shortcut: ESC or M)">
+        <button class="btn-silence-alarm" onclick="silenceCurrentAlarm(event)"
+            title="Instantly silence the emergency siren (Shortcut: ESC or M)">
             🛑 SILENCE ALARM (ESC)
         </button>
     </div>
@@ -1580,7 +1655,8 @@
                     <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
                 <h3>No Active Incidents</h3>
-                <p>When citizens trigger an SOS from Sajag, incidents routed to your Thana (Nearest or Resident Thana) appear here automatically with live camera, audio, and GPS telemetry.</p>
+                <p>When citizens trigger an SOS from Sajag, incidents routed to your Thana (Nearest or Resident Thana)
+                    appear here automatically with live camera, audio, and GPS telemetry.</p>
             </div>
         </div>
     </main>
@@ -1645,7 +1721,7 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ serverUrl: val })
                     });
-                } catch (e) {}
+                } catch (e) { }
             }
             closeDashServerSettings();
             updateCitizenLinkTargets();
@@ -1706,7 +1782,7 @@
             sessionStorage.removeItem('police_officer_token');
             sessionStorage.removeItem('police_officer_info');
             if (ws) {
-                try { ws.close(); } catch (e) {}
+                try { ws.close(); } catch (e) { }
             }
             targets.forEach((_, tid) => removeTargetSession(tid));
             const gateModal = document.getElementById('policeGateModal');
@@ -1961,7 +2037,7 @@
                 }
             }
             if (audioCtx && audioCtx.state === 'suspended') {
-                audioCtx.resume().catch(() => {});
+                audioCtx.resume().catch(() => { });
             }
             return audioCtx;
         }
@@ -2016,7 +2092,7 @@
                         const subtext = document.getElementById('alarmBannerSubtext');
                         if (subtext) subtext.innerText = 'Kaimur Police Emergency SOS incident active. Click or press ESC to silence sound.';
                     }
-                }).catch(() => {});
+                }).catch(() => { });
             }
         }
 
@@ -2070,8 +2146,8 @@
                     try {
                         activeSirenGain.gain.cancelScheduledValues(audioCtx.currentTime);
                         activeSirenGain.gain.setValueAtTime(activeSirenGain.gain.value, audioCtx.currentTime);
-                        activeSirenGain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
-                    } catch(e) {}
+                        activeSirenGain.gain.linearRampToValueAtTime(0.001, audioCt x.cur rentTime + 0.08);
+                    } catch (e) { }
                 }
                 const oscToStop = activeSirenOsc;
                 const lfoToStop = activeSirenLfo;
@@ -2082,13 +2158,13 @@
 
                 setTimeout(() => {
                     if (oscToStop) {
-                        try { oscToStop.stop(); oscToStop.disconnect(); } catch (e) {}
+                        try { oscTo Stop.stop(); oscToStop.disconnect(); } catch (e) { }
                     }
                     if (lfoToStop) {
-                        try { lfoToStop.stop(); lfoToStop.disconnect(); } catch (e) {}
+                        try { lfoTo Stop.stop(); lfoToStop.disconnect(); } catch (e) { }
                     }
                     if (gainToDisconnect) {
-                        try { gainToDisconnect.disconnect(); } catch (e) {}
+                        try { gainToDisconnect.disconnect(); } catch (e) { }
                     }
                 }, 90);
             } catch (e) {
@@ -2119,7 +2195,7 @@
                             startSirenOscillators(ctx);
                             if (subtext) subtext.innerText = 'Kaimur Police Emergency SOS incident active. Click or press ESC to silence sound.';
                         }
-                    }).catch(() => {});
+                    }).catch(() => { });
                     return;
                 }
 
@@ -2166,9 +2242,8 @@
 
             const grid = document.getElementById('targetsGrid');
             const card = document.createElement('div');
-            card.className = 'target-card';
-            card.id = `card-${targetId}`;
-            
+            card.className = 'target        card.id = `card-${targetId}`;
+
             card.innerHTML = `
                 <div class="target-card-header">
                     <div class="target-id">
@@ -2400,12 +2475,12 @@
                 }).addTo(mapInstance);
 
                 // Free click inspector on map to measure distance & inspect roads
-                mapInstance.on('click', function(e) {
+                mapInstance.on('click', function (e) {
                     const session = targets.get(targetId);
                     let distanceText = "";
                     if (session && session.gps) {
                         const d = mapInstance.distance([session.gps.lat, session.gps.lng], [e.latlng.lat, e.latlng.lng]);
-                        distanceText = `<br><b style="color:#00f2fe;">${(d < 1000 ? Math.round(d) + 'm' : (d/1000).toFixed(2) + 'km')} from Victim</b>`;
+                        distanceText = `<br><b style="color:#00f2fe;">${(d < 1000 ? Math.round(d) + 'm' : (d / 1000).toFixed(2) + 'km')} from Victim</b>`;
                     }
                     const gmapDirect = `https://www.google.com/maps/dir/?api=1&destination=${e.latlng.lat},${e.latlng.lng}`;
                     L.popup()
@@ -2788,7 +2863,7 @@
             canvas.height = 360;
             ctx.fillStyle = '#050914';
             ctx.fillRect(0, 0, 640, 360);
-            
+
             ctx.strokeStyle = '#334155';
             ctx.lineWidth = 2;
             ctx.strokeRect(280, 120, 80, 50);
@@ -2814,7 +2889,8 @@
             const speed = session.gps ? `${Math.round((session.gps.speed || 0) * 3.6)} km/h` : "0 km/h";
             const battery = (document.getElementById(`battery-${targetId}`) || {}).innerText || "100%";
             const dateStr = new Date().toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'medium' });
-            const crashStr = session.crashTelemetry ? `${session.crashTelemetry.g_force}G Severe Impact (${session.crashTelemetry.speed_kmh} km/h)` : "Normal / No Crash Impact Detected";
+            const crashStr = session.crashTelemesion.crashTelemetry.g_force
+        }G Severe Impact(${ session.crashTelemetry.speed_kmh } km / h)` : "Normal / No Crash Impact Detected";
             const nearestThana = (session.dualDispatch && session.dualDispatch.nearest_station_name) || "Nearest Thana";
             const residentThana = (session.dualDispatch && session.dualDispatch.resident_station_name) || "Resident Thana";
 
@@ -2822,94 +2898,94 @@
             const frontImg = session.canvasFront ? session.canvasFront.toDataURL('image/jpeg', 0.85) : '';
             const rearImg = session.canvasRear ? session.canvasRear.toDataURL('image/jpeg', 0.85) : '';
 
-            const hashRaw = `${incidentNum}-${targetId}-${coords}-${Date.now()}`;
+            const hashRaw = `${ incidentNum } -${ targetId } -${ coords } -${ Date.now() } `;
             let hashVal = "";
             for (let i = 0; i < 64; i++) {
                 hashVal += "0123456789abcdef"[((i * 17) + hashRaw.length + (hashRaw.charCodeAt(i % hashRaw.length) || 0)) % 16];
             }
 
             const dossierHtml = `
-                <!DOCTYPE html>
+            < !DOCTYPE html >
                 <html>
-                <head>
-                    <title>Police Incident Report - ${incidentNum}</title>
-                    <style>
-                        @page { size: A4; margin: 15mm; }
-                        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
-                        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #dc2626; padding-bottom: 12px; margin-bottom: 16px; }
-                        .title { font-size: 20px; font-weight: 900; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px; }
-                        .sub { font-size: 11px; color: #475569; font-weight: 600; text-transform: uppercase; }
-                        .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
-                        .meta-item { display: flex; flex-direction: column; }
-                        .meta-label { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; }
-                        .meta-val { font-size: 13px; font-weight: 700; color: #0f172a; }
-                        .section-title { font-size: 13px; font-weight: 800; text-transform: uppercase; color: #1e293b; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin: 16px 0 8px; }
-                        .evidence-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-                        .evidence-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #f1f5f9; text-align: center; }
-                        .evidence-box img { max-width: 100%; height: auto; border-radius: 4px; border: 1px solid #94a3b8; }
-                        .evidence-cap { font-size: 10px; color: #475569; font-weight: 700; margin-top: 4px; }
-                        .hash-box { background: #0f172a; color: #38bdf8; font-family: monospace; font-size: 10px; padding: 10px; border-radius: 6px; word-break: break-all; margin-top: 14px; }
-                        .signatures { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 20px; border-top: 1px dashed #cbd5e1; }
-                        .sig-block { text-align: center; width: 200px; }
-                        .sig-line { border-top: 1px solid #0f172a; margin-top: 40px; padding-top: 4px; font-weight: 700; font-size: 11px; }
-                        .btn-print { background: #dc2626; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; display: block; margin: 0 auto 20px; }
-                        @media print { .btn-print { display: none; } }
-                    </style>
-                </head>
-                <body>
-                    <button class="btn-print" onclick="window.print()">🖨️ PRINT / SAVE AS COURT DOSSIER PDF</button>
+                    <head>
+                        <title>Police Incident Report - ${incidentNum}</title>
+                        <style>
+                            @page {size: A4; margin: 15mm; }
+                            body {font - family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
+                            .header {display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #dc2626; padding-bottom: 12px; margin-bottom: 16px; }
+                            .title {font - size: 20px; font-weight: 900; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px; }
+                            .sub {font - size: 11px; color: #475569; font-weight: 600; text-transform: uppercase; }
+                            .meta-grid {display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+                            .meta-item {display: flex; flex-direction: column; }
+                            .meta-label {font - size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; }
+                            .meta-val {font - size: 13px; font-weight: 700; color: #0f172a; }
+                            .section-title {font - size: 13px; font-weight: 800; text-transform: uppercase; color: #1e293b; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin: 16px 0 8px; }
+                            .evidence-grid {display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+                            .evidence-box {border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #f1f5f9; text-align: center; }
+                            .evidence-box img {max - width: 100%; height: auto; border-radius: 4px; border: 1px solid #94a3b8; }
+                            .evidence-cap {font - size: 10px; color: #475569; font-weight: 700; margin-top: 4px; }
+                            .hash-box {background: #0f172a; color: #38bdf8; font-family: monospace; font-size: 10px; padding: 10px; border-radius: 6px; word-break: break-all; margin-top: 14px; }
+                            .signatures {display: flex; justify-content: space-between; margin-top: 40px; padding-top: 20px; border-top: 1px dashed #cbd5e1; }
+                            .sig-block {text - align: center; width: 200px; }
+                            .sig-line {border - top: 1px solid #0f172a; margin-top: 40px; padding-top: 4px; font-weight: 700; font-size: 11px; }
+                            .btn-print {background: #dc2626; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; display: block; margin: 0 auto 20px; }
+                            @media print { .btn - print {display: none; } }
+                        </style>
+                    </head>
+                    <body>
+                        <button class="btn-print" onclick="window.print()">🖨️ PRINT / SAVE AS COURT DOSSIER PDF</button>
 
-                    <div class="header">
-                        <div>
-                            <div class="title">KAIMUR DISTRICT POLICE EMERGENCY CAD SYSTEM</div>
-                            <div class="sub">Dual-Thana CAD Forensic Incident Dossier</div>
+                        <div class="header">
+                            <div>
+                                <div class="title">KAIMUR DISTRICT POLICE EMERGENCY CAD SYSTEM</div>
+                                <div class="sub">Dual-Thana CAD Forensic Incident Dossier</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="font-size: 16px; font-weight: 800; color: #dc2626;">CASE ID: ${incidentNum}</div>
+                                <div style="font-size: 10px; color: #64748b;">COURT ADMISSIBLE EVIDENCE REPORT</div>
+                            </div>
                         </div>
-                        <div style="text-align: right;">
-                            <div style="font-size: 16px; font-weight: 800; color: #dc2626;">CASE ID: ${incidentNum}</div>
-                            <div style="font-size: 10px; color: #64748b;">COURT ADMISSIBLE EVIDENCE REPORT</div>
-                        </div>
-                    </div>
 
-                    <div class="meta-grid">
-                        <div class="meta-item"><span class="meta-label">Incident Timestamp</span><span class="meta-val">${dateStr}</span></div>
-                        <div class="meta-item"><span class="meta-label">Citizen Target Terminal ID</span><span class="meta-val">${targetId}</span></div>
-                        <div class="meta-item"><span class="meta-label">Street Address Fix</span><span class="meta-val">${address}</span></div>
-                        <div class="meta-item"><span class="meta-label">GPS Coordinates & Precision</span><span class="meta-val">${coords} (${accuracy} | ${speed})</span></div>
-                        <div class="meta-item"><span class="meta-label">Nearest Alerted Thana</span><span class="meta-val">${nearestThana}</span></div>
-                        <div class="meta-item"><span class="meta-label">Resident Alerted Thana</span><span class="meta-val">${residentThana}</span></div>
-                        <div class="meta-item"><span class="meta-label">Vehicular Impact / Crash Status</span><span class="meta-val">${crashStr}</span></div>
-                        <div class="meta-item"><span class="meta-label">Terminal Status & Battery</span><span class="meta-val">${battery} | WebRTC Encrypted Stream</span></div>
-                    </div>
+                        <div class="meta-grid">
+                            <div class="meta-item"><span class="meta-label">Incident Timestamp</span><span class="meta-val">${dateStr}</span></div>
+                            <div class="meta-item"><span class="meta-label">Citizen Target Terminal ID</span><span class="meta-val">${targetId}</span></div>
+                            <div class="meta-item"><span class="meta-label">Street Address Fix</span><span class="meta-val">${address}</span></div>
+                            <div class="meta-item"><span class="meta-label">GPS Coordinates & Precision</span><span class="meta-val">${coords} (${accuracy} | ${speed})</span></div>
+                            <div class="meta-item"><span class="meta-label">Nearest Alerted Thana</span><span class="meta-val">${nearestThana}</span></div>
+                            <div class="meta-item"><span class="meta-label">Resident Alerted Thana</span><span class="meta-val">${residentThana}</span></div>
+                            <div class="meta-item"><span class="meta-label">Vehicular Impact / Crash Status</span><span class="meta-val">${crashStr}</span></div>
+                            <div class="meta-item"><span class="meta-label">Terminal Status & Battery</span><span class="meta-val">${battery} | WebRTC Encrypted Stream</span></div>
+                        </div>
 
-                    <div class="section-title">Visual Forensic Camera Snapshots (Chain of Custody Captured)</div>
-                    <div class="evidence-grid">
-                        <div class="evidence-box">
-                            ${frontImg ? `<img src="${frontImg}" alt="Front Camera Snapshot" />` : `<div style="padding: 40px; color: #475569;">Front camera snapshot recorded</div>`}
-                            <div class="evidence-cap">EXHIBIT A: Front Camera Feed at Time of Trigger</div>
+                        <div class="section-title">Visual Forensic Camera Snapshots (Chain of Custody Captured)</div>
+                        <div class="evidence-grid">
+                            <div class="evidence-box">
+                                ${frontImg ? `<img src="${frontImg}" alt="Front Camera Snapshot" />` : `<div style="padding: 40px; color: #475569;">Front camera snapshot recorded</div>`}
+                                <div class="evidence-cap">EXHIBIT A: Front Camera Feed at Time of Trigger</div>
+                            </div>
+                            <div class="evidence-box">
+                                ${rearImg ? `<img src="${rearImg}" alt="Rear Camera Snapshot" />` : `<div style="padding: 40px; color: #475569;">Rear camera snapshot recorded</div>`}
+                                <div class="evidence-cap">EXHIBIT B: Rear Camera Scene Perspective</div>
+                            </div>
                         </div>
-                        <div class="evidence-box">
-                            ${rearImg ? `<img src="${rearImg}" alt="Rear Camera Snapshot" />` : `<div style="padding: 40px; color: #475569;">Rear camera snapshot recorded</div>`}
-                            <div class="evidence-cap">EXHIBIT B: Rear Camera Scene Perspective</div>
-                        </div>
-                    </div>
 
-                    <div class="section-title">Digital Evidence Integrity & Cryptographic Hash</div>
-                    <div class="hash-box">
-                        SHA-256 DIGITAL CHAIN-OF-CUSTODY CHECKSUM:<br/>
-                        ${hashVal}
-                    </div>
+                        <div class="section-title">Digital Evidence Integrity & Cryptographic Hash</div>
+                        <div class="hash-box">
+                            SHA-256 DIGITAL CHAIN-OF-CUSTODY CHECKSUM:<br />
+                            ${hashVal}
+                        </div>
 
-                    <div class="signatures">
-                        <div class="sig-block">
-                            <div class="sig-line">Thana Duty Officer</div>
+                        <div class="signatures">
+                            <div class="sig-block">
+                                <div class="sig-line">Thana Duty Officer</div>
+                            </div>
+                            <div class="sig-block">
+                                <div class="sig-line">Station House Officer (SHO)</div>
+                            </div>
                         </div>
-                        <div class="sig-block">
-                            <div class="sig-line">Station House Officer (SHO)</div>
-                        </div>
-                    </div>
-                </body>
+                    </body>
                 </html>
-            `;
+        `;
             const dossierWin = window.open('', '_blank', 'width=850,height=950');
             if (dossierWin) {
                 dossierWin.document.write(dossierHtml);
@@ -2925,18 +3001,18 @@
             if (!session || !gps) return;
             session.gps = gps;
 
-            const coordsEl = document.getElementById(`coords-${targetId}`);
-            const accEl = document.getElementById(`acc-${targetId}`);
+            const coordsEl = document.getElementById(`coords - ${ targetId } `);
+            const accEl = document.getElementById(`acc - ${ targetId } `);
 
-            if (coordsEl) coordsEl.innerText = `${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}`;
-            if (accEl) accEl.innerText = `±${gps.accuracy}m | ${gps.speed ? Math.round(gps.speed * 3.6) : 0} km/h`;
+            if (coordsEl) coordsEl.innerText = `${ gps.lat.toFixed(5) }, ${ gps.lng.toFixed(5) } `;
+            if (accEl) accEl.innerText = `±${ gps.accuracy } m | ${ gps.speed ? Math.round(gps.speed * 3.6) : 0 } km / h`;
 
             // Update Crash Telemetry
             if (crashTelemetry && crashTelemetry.crash_detected) {
                 session.crashTelemetry = crashTelemetry;
-                const crashEl = document.getElementById(`crash-${targetId}`);
+                const crashEl = document.getElementById(`crash - ${ targetId } `);
                 if (crashEl) {
-                    crashEl.innerHTML = `<b style="color: #ef4444;">💥 IMPACT: ${crashTelemetry.g_force}G (${crashTelemetry.speed_kmh} km/h)</b>`;
+                    crashEl.innerHTML = `< b style = "color: #ef4444;" >💥 IMPACT: ${ crashTelemetry.g_force } G(${ crashTelemetry.speed_kmh } km / h)</b > `;
                 }
                 session.badgeEl.className = 'target-status-badge sos';
                 session.badgeEl.innerText = '💥 KAIMUR CRASH SOS (HIGH IMPACT)';
@@ -2966,14 +3042,14 @@
                 }
 
                 // Google Maps style navigation puck with heading arrow
-                const headingTransform = gps.heading ? `transform: rotate(${gps.heading}deg);` : 'display: none;';
+                const headingTransform = gps.heading ? `transform: rotate(${ gps.heading }deg); ` : 'display: none;';
                 const puckHtml = `
-                    <div class="gmap-puck-container">
+            < div class="gmap-puck-container" >
                         <div class="gmap-puck-pulse"></div>
                         <div class="gmap-puck-heading" style="${headingTransform}"></div>
                         <div class="gmap-puck-dot"></div>
-                    </div>
-                `;
+                    </div >
+            `;
 
                 if (!session.markerInstance) {
                     const customIcon = L.divIcon({
@@ -3022,23 +3098,23 @@
             session.badgeEl.className = 'target-status-badge sos';
             session.badgeEl.innerText = crashTelemetry && crashTelemetry.crash_detected ? '💥 KAIMUR CRASH SOS (IMPACT)' : '🚨 KAIMUR SOS TRIGGERED (LIVE)';
 
-            const headerStatusEl = document.getElementById(`header-status-${targetId}`);
-            if (headerStatusEl) headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `<b style="color: #ef4444;">💥 VEHICULAR CRASH SOS ACTIVE</b>` : `<b style="color: #ef4444;">EMERGENCY SOS ACTIVE</b>`;
+            const headerStatusEl = document.getElementById(`header - status - ${ targetId } `);
+            if (headerStatusEl) headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `< b style = "color: #ef4444;" >💥 VEHICULAR CRASH SOS ACTIVE</b > ` : ` < b style = "color: #ef4444;" > EMERGENCY SOS ACTIVE</b > `;
 
-            const dotEl = document.getElementById(`dot-status-${targetId}`);
+            const dotEl = document.getElementById(`dot - status - ${ targetId } `);
             if (dotEl) dotEl.className = 'dot sos-beacon';
 
             // Remove Privacy Lock Overlays
-            const frontLock = document.getElementById(`lock-overlay-front-${targetId}`);
-            const rearLock = document.getElementById(`lock-overlay-rear-${targetId}`);
-            const mapLock = document.getElementById(`map-lock-${targetId}`);
+            const frontLock = document.getElementById(`lock - overlay - front - ${ targetId } `);
+            const rearLock = document.getElementById(`lock - overlay - rear - ${ targetId } `);
+            const mapLock = document.getElementById(`map - lock - ${ targetId } `);
             if (frontLock) frontLock.style.display = 'none';
             if (rearLock) rearLock.style.display = 'none';
             if (mapLock) mapLock.style.display = 'none';
 
             if (battery) {
-                const bEl = document.getElementById(`battery-${targetId}`);
-                if (bEl) bEl.innerText = `${battery.level}% ${battery.charging ? '⚡' : ''}`;
+                const bEl = document.getElementById(`battery - ${ targetId } `);
+                if (bEl) bEl.innerText = `${ battery.level }% ${ battery.charging ? '⚡' : '' } `;
             }
 
             if (gps) updateTargetGps(targetId, gps, crashTelemetry);
@@ -3096,7 +3172,7 @@
             if (!session) return;
 
             const nextCam = specificMode || (session.activeCamera === 'environment' ? 'user' : 'environment');
-            const btn = document.getElementById(`camBtn-${targetId}`);
+            const btn = document.getElementById(`camBtn - ${ targetId } `);
             if (btn) btn.innerText = "⏳ Switching Lens...";
 
             captureCurrentActiveSnapshot(session);
@@ -3115,13 +3191,13 @@
             if (!session) return;
 
             session.activeCamera = activeCam;
-            const btn = document.getElementById(`camBtn-${targetId}`);
-            const paneFront = document.getElementById(`pane-front-${targetId}`);
-            const paneRear = document.getElementById(`pane-rear-${targetId}`);
-            const dotFront = document.getElementById(`dot-front-${targetId}`);
-            const dotRear = document.getElementById(`dot-rear-${targetId}`);
-            const labelFront = document.getElementById(`label-front-${targetId}`);
-            const labelRear = document.getElementById(`label-rear-${targetId}`);
+            const btn = document.getElementById(`camBtn - ${ targetId } `);
+            const paneFront = document.getElementById(`pane - front - ${ targetId } `);
+            const paneRear = document.getElementById(`pane - rear - ${ targetId } `);
+            const dotFront = document.getElementById(`dot - front - ${ targetId } `);
+            const dotRear = document.getElementById(`dot - rear - ${ targetId } `);
+            const labelFront = document.getElementById(`label - front - ${ targetId } `);
+            const labelRear = document.getElementById(`label - rear - ${ targetId } `);
 
             if (activeCam === 'environment') {
                 if (btn) btn.innerText = "🔄 Switch to Front Lens";
@@ -3164,7 +3240,7 @@
                         session.videoFront.play().catch(() => {});
                     }
                 }
-                session.videoEl = session.videoFront;
+                 session.videoEl = session.videoFront;
             }
         }
 
@@ -3193,10 +3269,10 @@
             if (!wsCandidateUrls || wsCandidateUrls.length === 0) initWsCandidates();
             const currentUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length];
             const isCloud = currentUrl.includes("onrender.com");
-            console.log(`[CAD] Connecting to WebSocket candidate [${currentWsIndex % wsCandidateUrls.length}]: ${currentUrl}`);
+            console.log(`[CAD] Connecting to WebSocket candidate[${ currentWsIndex % wsCandidateUrls.length }]: ${ currentUrl } `);
 
             if (serverHostBadge) {
-                serverHostBadge.innerText = isCloud ? "CLOUD" : "LOCAL";
+                serverHostBadge.innerText = isCloud  ? "CLOUD" : "LOCAL";
                 serverHostBadge.style.color = isCloud ? "#00f2fe" : "#10b981";
             }
             if (serverStatusText) {
@@ -3218,7 +3294,7 @@
             // 4.5s failover timeout if the socket remains in CONNECTING state
             wsConnectionTimeout = setTimeout(() => {
                 if (ws && ws.readyState === WebSocket.CONNECTING) {
-                    console.warn(`[CAD] Connection timed out for ${currentUrl}. Switching candidate...`);
+                    console.warn(`[CAD] Connection timed out for ${ curre ntUrl }.Switching candidate...`);
                     try { ws.close(); } catch (e) {}
                     currentWsIndex++;
                     connectWebSocket();
@@ -3230,7 +3306,7 @@
                 openedSuccessfully = true;
                 if (serverDot) serverDot.classList.remove('offline');
                 if (serverStatusText) serverStatusText.innerText = "DISPATCH ONLINE";
-                console.log(`[CAD] Connected successfully to: ${currentUrl}`);
+                console.log(`[CAD] Connected successfully to: ${ currentUrl } `);
 
                 if (pingInterval) clearInterval(pingInterval);
                 pingInterval = setInterval(() => {
@@ -3250,7 +3326,7 @@
                             msg.targets_data.forEach(meta => {
                                 if (!meta.sos_active) return;
                                 ensureTargetSession(meta.targetId, meta);
-                                if (meta.dual_dispatch) updateTargetDualRouting(meta.targetId, meta.dual_dispatch);
+                                if (meta.dual_dispatch) updateTargetDualRouting(meta .targetId, meta.dual_dispatch);
                                 if (meta.citizen_profile) updateTargetCitizenProfile(meta.targetId, meta.citizen_profile);
                                 markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.crash_telemetry);
                             });
@@ -3312,7 +3388,7 @@
             };
 
             ws.onerror = (e) => {
-                console.warn(`[CAD] WebSocket error on ${currentUrl}`);
+                console.warn(`[CAD] WebSocket error on ${ currentUrl } `);
                 if (serverDot) serverDot.classList.add('offline');
                 if (serverStatusText) serverStatusText.innerText = "SWITCHING...";
             };
@@ -3398,7 +3474,7 @@
                         targetId,
                         type: "ice",
                         data: event.candidate
-                    }));
+    }));
                 }
             };
 
@@ -3413,7 +3489,7 @@
             while (session.pendingIce.length > 0) {
                 const cand = session.pendingIce.shift();
                 try {
-                    await pc.addIceCandidate(cand);
+                     await pc.addIceCandidate(cand);
                 } catch (e) { }
             }
 
@@ -3424,7 +3500,7 @@
                 ws.send(JSON.stringify({
                     targetId,
                     type: "answer",
-                    data: answer
+                     data: answer
                 }));
             }
         }
@@ -3449,7 +3525,7 @@
 
         function toggleMute(targetId) {
             const session = targets.get(targetId);
-            const btn = document.getElementById(`muteBtn-${targetId}`);
+            const btn = document.getElementById(`muteBtn - ${ targetId } `);
             if (!session || !btn) return;
 
             const isMuted = session.videoFront ? session.videoFront.muted : true;
@@ -3465,10 +3541,10 @@
 
         function toggleFovFit(targetId) {
             const session = targets.get(targetId);
-            const btn = document.getElementById(`fitBtn-${targetId}`);
+            const btn = document.getElementById(`fitBtn - ${ targetId } `);
             if (!session || !btn) return;
 
-            session.isFullWide = !session.isFullWide;
+            session.isFull Wide = !session.isFullWide;
             const fitMode = session.isFullWide ? "contain" : "cover";
 
             if (session.videoFront) session.videoFront.style.objectFit = fitMode;
@@ -3483,7 +3559,7 @@
 
         function cycleZoomLevel(targetId) {
             const session = targets.get(targetId);
-            const btn = document.getElementById(`zoomBtn-${targetId}`);
+            const btn = document.getElementById(`zoomBtn - ${ targetId } `);
             if (!session || !btn) return;
 
             const levels = [1.0, 1.4, 1.8, 2.5, 3.5];
@@ -3492,13 +3568,13 @@
             let nextIndex = (currentIndex + 1) % levels.length;
             session.zoomLevel = levels[nextIndex];
 
-            const scaleTransform = `scale(${session.zoomLevel})`;
+            const scaleTransform = `scale(${ session.zoomLevel })`;
             if (session.videoFront) session.videoFront.style.transform = scaleTransform;
             if (session.videoRear) session.videoRear.style.transform = scaleTransform;
             if (session.canvasFront) session.canvasFront.style.transform = scaleTransform;
             if (session.canvasRear) session.canvasRear.style.transform = scaleTransform;
 
-            btn.innerText = `🔍 Zoom: ${session.zoomLevel}x`;
+            btn.innerText = `🔍 Zoom: ${ session.zoomLevel } x`;
             btn.style.background = session.zoomLevel > 1.0 ? "rgba(245, 158, 11, 0.25)" : "";
             btn.style.borderColor = session.zoomLevel > 1.0 ? "#f59e0b" : "";
         }
@@ -3586,7 +3662,7 @@
 
         // Purge any stale legacy PWA Service Worker cache on load
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+            navigat or.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
         }
         if (window.caches) {
             caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
