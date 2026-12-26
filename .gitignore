@@ -1,4 +1,7 @@
 .env
+sajag.db
+sajag.db-wal
+sajag.db-shm
 .venv/
 __pycache__/
 *.py[cod]

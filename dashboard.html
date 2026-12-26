@@ -1500,69 +1500,97 @@
             </div>
 
             <div
-                style="background: rgba(254, 242, 242, 0.95); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; font-size: 0.76rem; color: #991b1b; font-weight: 600; line-height: 1.4;">
-                🔒 <b>High Security Gate:</b> Citizens are restricted from accessing official police dashboards.
-                Authentication requires official Badge/PNO ID and the SP Office Secret Passkey.
+                style="background: rgba(254, 242, 242, 0.95); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.76rem; color: #991b1b; font-weight: 600; line-height: 1.4;">
+                🔒 <b>High Security Gate:</b> Law enforcement terminal only. Sign in with your approved PNO / Badge ID and password, or register using a one-time station enrollment code.
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; gap: 6px; margin-bottom: 14px; background: #f1f5f9; padding: 4px; border-radius: 10px;">
+                <button type="button" id="gateTabLoginBtn" onclick="switchGateTab('login')"
+                    style="flex:1; padding:8px; border:none; border-radius:8px; background:#1e40af; color:#fff; font-weight:800; font-size:0.8rem; cursor:pointer;">
+                    Officer Sign In
+                </button>
+                <button type="button" id="gateTabRegisterBtn" onclick="switchGateTab('register')"
+                    style="flex:1; padding:8px; border:none; border-radius:8px; background:transparent; color:#334155; font-weight:800; font-size:0.8rem; cursor:pointer;">
+                    Enroll / Register
+                </button>
+            </div>
+
+            <!-- Sign In Form -->
+            <div id="gateLoginForm" style="display: flex; flex-direction: column; gap: 12px;">
                 <div>
                     <label
                         style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER
-                        NAME & RANK (नाम व पद) *</label>
+                        PNO / BADGE ID *</label>
+                    <input type="text" id="gateLoginOfficerId" placeholder="e.g. PNO-883120"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none; font-family: monospace;">
+                </div>
+                <div>
+                    <label
+                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">PASSWORD *</label>
+                    <input type="password" id="gateLoginPassword" placeholder="Enter your password"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none;">
+                </div>
+                <div id="gateTotpRow">
+                    <label
+                        style="font-size: 0.74rem; font-weight: 800; color: #475569; display: block; margin-bottom: 4px;">TOTP
+                        CODE (If 2FA Enabled)</label>
+                    <input type="text" id="gateLoginTotp" inputmode="numeric" maxlength="6" placeholder="6-digit authenticator code (optional)"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none; font-family: monospace;">
+                </div>
+            </div>
+
+            <!-- New Officer Enrollment Registration Form -->
+            <div id="gateRegisterForm" style="display: none; flex-direction: column; gap: 10px;">
+                <div>
+                    <label
+                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER
+                        NAME &amp; RANK *</label>
                     <input type="text" id="gateOfficerName" placeholder="e.g. Insp. S. K. Verma (SHO)"
-                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 600; outline: none;">
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 600; outline: none;">
                 </div>
                 <div>
                     <label
                         style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">OFFICER
-                        PNO / BADGE ID (पीएनओ नंबर) *</label>
+                        PNO / BADGE ID *</label>
                     <input type="text" id="gateOfficerId" placeholder="e.g. PNO-883120"
-                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none; font-family: monospace;">
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none; font-family: monospace;">
                 </div>
                 <div>
                     <label
                         style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">ASSIGNED
-                        POLICE STATION (तैनात थाना) *</label>
+                        POLICE STATION *</label>
                     <select id="gateOfficerStation"
-                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0369a1; font-weight: 800; font-size: 0.84rem; outline: none;">
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0369a1; font-weight: 800; font-size: 16px; outline: none;">
                         <option value="STN-BHABHUA">Bhabhua Police Station (भभुआ थाना)</option>
-                        <option value="STN-BHAGWANPUR">Bhagwanpur Police Station (भगवानपुर थाना)</option>
-                        <option value="STN-ADHAURA">Adhaura Police Station (अधौरा थाना)</option>
-                        <option value="STN-SONHAN">Sonhan Police Station (सोनहन थाना)</option>
-                        <option value="STN-KARAMCHAT">Karamchat Police Station (करमचट थाना)</option>
-                        <option value="STN-BELAON">Belaon Police Station (बेलांव थाना)</option>
-                        <option value="STN-CHAND">Chand Police Station (चांद थाना)</option>
-                        <option value="STN-CHAINPUR">Chainpur Police Station (चैनपुर थाना)</option>
-                        <option value="STN-MOHANIA">Mohania Police Station (मोहनिया थाना)</option>
-                        <option value="STN-DURGAWATI">Durgawati Police Station (दुर्गावती थाना)</option>
-                        <option value="STN-KUDRA">Kudra Police Station (कुदरा थाना)</option>
-                        <option value="STN-RAMGARH">Ramgarh Police Station (रामगढ़ थाना)</option>
-                        <option value="STN-KURDHNI">Kurdhni Police Station (कुढ़नी थाना)</option>
-                        <option value="STN-KUCCHILA">Kucchila Police Station (कुच्छीला थाना)</option>
-                        <option value="STN-NUAON">Nuaon Police Station (नुआंव थाना)</option>
-                        <option value="STN-LOHRA">Lohra Police Station (लोहरा थाना)</option>
                     </select>
                 </div>
                 <div>
                     <label
-                        style="font-size: 0.72rem; font-weight: 800; color: #ef4444; display: block; margin-bottom: 4px;">DISTRICT
-                        POLICE SECRET PASSKEY (गोपनीय पासकी) *</label>
-                    <input type="password" id="gateSecretPasskey" placeholder="Enter District Police Secret Passkey"
-                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #ef4444; border-radius: 8px; color: #0f172a; font-size: 0.85rem; font-weight: 700; outline: none;">
-                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600; margin-top: 3px;">Authorized Thana
-                        Pilot Passkey: <b style="color: #b91c1c;">SP-DISTRICT-PILOT-2026</b></div>
+                        style="font-size: 0.74rem; font-weight: 800; color: #b91c1c; display: block; margin-bottom: 4px;">ONE-TIME
+                        ENROLLMENT CODE (48h) *</label>
+                    <input type="text" id="gateEnrollmentCode" placeholder="XXXX-XXXX-XXXX"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #ef4444; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none; font-family: monospace;">
+                </div>
+                <div>
+                    <label
+                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">CREATE
+                        PASSWORD (min 8 chars) *</label>
+                    <input type="password" id="gateRegPassword" placeholder="Minimum 8 characters"
+                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none;">
                 </div>
             </div>
 
+            <div id="gateAuthSuccess"
+                style="display: none; margin-top: 12px; color: #065f46; font-size: 0.76rem; font-weight: 700; background: rgba(16,185,129,0.12); padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.35);">
+            </div>
             <div id="gateAuthError"
                 style="display: none; margin-top: 12px; color: #b91c1c; font-size: 0.76rem; font-weight: 700; background: rgba(239,68,68,0.12); padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(239,68,68,0.3);">
             </div>
 
             <div style="display: flex; align-items: center; gap: 10px; margin-top: 18px;">
-                <button type="button" onclick="submitOfficerGateLogin()"
+                <button type="button" id="gateSubmitActionBtn" onclick="submitOfficerGateLogin()"
                     style="flex: 1; background: #ef4444; color: #fff; border: none; padding: 12px 16px; border-radius: 8px; font-weight: 800; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                    <span>🚀 VERIFY &amp; OPEN THANA DASHBOARD</span>
+                    <span>🚀 SIGN IN TO THANA DASHBOARD</span>
                 </button>
                 <button type="button" onclick="openDashServerSettings()" title="Configure Backend Server URL"
                     style="background: rgba(2, 132, 199, 0.1); color: #0369a1; border: 1.5px solid rgba(2, 132, 199, 0.35); padding: 12px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 800; cursor: pointer;">
@@ -1789,16 +1817,98 @@
             if (gateModal) gateModal.style.display = 'flex';
         }
 
-        async function submitOfficerGateLogin() {
+        function switchGateTab(mode) {
+            const loginForm = document.getElementById('gateLoginForm');
+            const regForm = document.getElementById('gateRegisterForm');
+            const tabLogin = document.getElementById('gateTabLoginBtn');
+            const tabReg = document.getElementById('gateTabRegisterBtn');
+            const submitBtn = document.getElementById('gateSubmitActionBtn');
+            const errEl = document.getElementById('gateAuthError');
+            const okEl = document.getElementById('gateAuthSuccess');
+            if (errEl) errEl.style.display = 'none';
+            if (okEl) okEl.style.display = 'none';
+
+            const isReg = mode === 'register';
+            if (loginForm) loginForm.style.display = isReg ? 'none' : 'flex';
+            if (regForm) regForm.style.display = isReg ? 'flex' : 'none';
+            if (tabLogin) {
+                tabLogin.style.background = isReg ? 'transparent' : '#1e40af';
+                tabLogin.style.color = isReg ? '#334155' : '#ffffff';
+            }
+            if (tabReg) {
+                tabReg.style.background = isReg ? '#1e40af' : 'transparent';
+                tabReg.style.color = isReg ? '#ffffff' : '#334155';
+            }
+            if (submitBtn) {
+                submitBtn.onclick = isReg ? submitOfficerRegistration : submitOfficerGateLogin;
+                submitBtn.innerHTML = isReg
+                    ? '<span>📝 REGISTER OFFICER ACCOUNT</span>'
+                    : '<span>🚀 SIGN IN TO THANA DASHBOARD</span>';
+            }
+        }
+
+        async function submitOfficerRegistration() {
             const name = (document.getElementById('gateOfficerName').value || '').trim();
             const officerId = (document.getElementById('gateOfficerId').value || '').trim();
             const stationId = document.getElementById('gateOfficerStation').value;
-            const secretKey = (document.getElementById('gateSecretPasskey').value || '').trim();
+            const enrollmentCode = (document.getElementById('gateEnrollmentCode').value || '').trim();
+            const password = document.getElementById('gateRegPassword').value || '';
             const errEl = document.getElementById('gateAuthError');
+            const okEl = document.getElementById('gateAuthSuccess');
+            if (errEl) errEl.style.display = 'none';
+            if (okEl) okEl.style.display = 'none';
 
-            if (!officerId || !secretKey || !stationId) {
+            if (!name || !officerId || !stationId || !enrollmentCode || password.length < 8) {
                 if (errEl) {
-                    errEl.innerText = "Officer PNO ID, Assigned Thana, and District Secret Passkey are strictly required.";
+                    errEl.innerText = "All fields are required (password minimum 8 characters).";
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+
+            try {
+                const resp = await fetch(`${getDashBackendHttpBase()}/api/police/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        officer_name: name,
+                        officer_id: officerId,
+                        station_id: stationId,
+                        enrollment_code: enrollmentCode,
+                        password: password
+                    })
+                });
+                const data = await resp.json();
+                if (resp.ok && data.success) {
+                    if (okEl) {
+                        okEl.innerText = data.message || "Registration submitted (pending approval by station in-charge).";
+                        okEl.style.display = 'block';
+                    }
+                    document.getElementById('gateEnrollmentCode').value = '';
+                    document.getElementById('gateRegPassword').value = '';
+                } else if (errEl) {
+                    errEl.innerText = data.error || "Registration failed.";
+                    errEl.style.display = 'block';
+                }
+            } catch (e) {
+                if (errEl) {
+                    errEl.innerText = "Network error connecting to Police CAD server.";
+                    errEl.style.display = 'block';
+                }
+            }
+        }
+
+        async function submitOfficerGateLogin() {
+            const officerId = (document.getElementById('gateLoginOfficerId').value || '').trim();
+            const password = document.getElementById('gateLoginPassword').value || '';
+            const totpCode = (document.getElementById('gateLoginTotp').value || '').trim();
+            const errEl = document.getElementById('gateAuthError');
+            const okEl = document.getElementById('gateAuthSuccess');
+            if (okEl) okEl.style.display = 'none';
+
+            if (!officerId || !password) {
+                if (errEl) {
+                    errEl.innerText = "Officer PNO / Badge ID and Password are required.";
                     errEl.style.display = 'block';
                 }
                 return;
@@ -1810,9 +1920,8 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         officer_id: officerId,
-                        station_id: stationId,
-                        secret_passkey: secretKey,
-                        officer_name: name || officerId
+                        password: password,
+                        totp_code: totpCode
                     })
                 });
 
@@ -1829,7 +1938,7 @@
                     connectWebSocket();
                 } else {
                     if (errEl) {
-                        errEl.innerText = data.error || "Authentication failed: Invalid credentials or unauthorized passkey.";
+                        errEl.innerText = data.error || "Authentication failed.";
                         errEl.style.display = 'block';
                     }
                 }
@@ -3400,12 +3509,14 @@
                 if (serverStatusText) serverStatusText.innerText = "RECONNECTING...";
 
                 if (event && event.code === 4003) {
-                    console.warn("[CAD] 4003 Forbidden: Police Token Rejected by SP Gate.");
+                    console.warn("[CAD] 4003 Forbidden: Police Token Rejected or Revoked.");
                     localStorage.removeItem('police_officer_token');
                     localStorage.removeItem('police_officer_info');
+                    sessionStorage.removeItem('police_officer_token');
+                    sessionStorage.removeItem('police_officer_info');
                     const errEl = document.getElementById('gateAuthError');
                     if (errEl) {
-                        errEl.innerText = "Access Denied (4003 Forbidden): Invalid officer passkey or session expired.";
+                        errEl.innerText = "Access Denied (4003): Session expired, invalid, or officer access revoked.";
                         errEl.style.display = 'block';
                     }
                     const gateModal = document.getElementById('policeGateModal');

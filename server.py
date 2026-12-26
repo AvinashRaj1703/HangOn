@@ -18,6 +18,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 import uvicorn
 
+import sajag_db
+from stations import DISTRICT_STATIONS, resolve_station
+
 app = FastAPI(title="District Police Pilot - Emergency Response & Dual-Station CAD System")
 
 app.add_middleware(
@@ -29,225 +32,24 @@ app.add_middleware(
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SERVER_SECRET = sajag_db.get_server_secret(require_strong=True)
+sajag_db.init_db()
+
+LOGIN_MAX_FAILURES = 5
+LOGIN_WINDOW_SECONDS = 15 * 60
+REVOCATION_CHECK_INTERVAL_SECONDS = 15
 
 
-def _load_local_env():
-    env_path = os.path.join(BASE_DIR, ".env")
-    if not os.path.exists(env_path):
-        return
+def get_client_ip(conn) -> str:
     try:
-        with open(env_path, "r", encoding="utf-8") as f:
-            for raw_line in f:
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, val = line.split("=", 1)
-                key = key.strip()
-                val = val.strip().strip('"').strip("'")
-                if key and key not in os.environ:
-                    os.environ[key] = val
-    except Exception as exc:
-        print(f"[!] Could not load .env: {exc}")
-
-
-_load_local_env()
-
-# Kaimur District Official Police Stations Directory (Pilot Launch Project, Bihar)
-# Source: District Administration Kaimur (kaimur.nic.in / Bihar Police)
-DISTRICT_STATIONS = [
-    {
-        "id": "STN-BHABHUA",
-        "name": "Bhabhua Police Station (भभुआ थाना)",
-        "short_name": "Bhabhua",
-        "jurisdiction": "District Headquarters, Civil Lines, Collectorate, Bhabhua Urban",
-        "lat": 25.0417,
-        "lng": 83.6128,
-        "pcr_unit": "BHABHUA-PCR-1",
-        "phone": "06189-223227",
-        "mobile": "9031826571",
-        "incharge": "SHO Bhabhua"
-    },
-    {
-        "id": "STN-BHAGWANPUR",
-        "name": "Bhagwanpur Police Station (भगवानपुर थाना)",
-        "short_name": "Bhagwanpur",
-        "jurisdiction": "Mundeshwari Dham Temple Zone, Bhagwanpur Block, Foothills",
-        "lat": 24.9588,
-        "lng": 83.6059,
-        "pcr_unit": "BHAGWANPUR-PCR-2",
-        "phone": "06189-264247",
-        "mobile": "9031826585",
-        "incharge": "SHO Bhagwanpur"
-    },
-    {
-        "id": "STN-ADHAURA",
-        "name": "Adhaura Police Station (अधौरा थाना)",
-        "short_name": "Adhaura",
-        "jurisdiction": "Adhaura Plateau, Forest Reserve, Kaimur Wildlife Hills Corridor",
-        "lat": 24.6974,
-        "lng": 83.6096,
-        "pcr_unit": "ADHAURA-HILL-PATROL",
-        "phone": "06180-269228",
-        "mobile": "9031826595",
-        "incharge": "SHO Adhaura"
-    },
-    {
-        "id": "STN-SONHAN",
-        "name": "Sonhan Police Station (सोनहन थाना)",
-        "short_name": "Sonhan",
-        "jurisdiction": "Sonhan, Dumri, East Bhabhua Rural Zone",
-        "lat": 25.0400,
-        "lng": 83.6550,
-        "pcr_unit": "SONHAN-PCR-3",
-        "phone": "06189-266278",
-        "mobile": "9031826572",
-        "incharge": "SHO Sonhan"
-    },
-    {
-        "id": "STN-KARAMCHAT",
-        "name": "Karamchat Police Station (करमचट थाना)",
-        "short_name": "Karamchat",
-        "jurisdiction": "Karamchat Dam, Durgavati Reservoir catchment, Rampur South",
-        "lat": 24.8440,
-        "lng": 83.7141,
-        "pcr_unit": "KARAMCHAT-PCR-4",
-        "phone": "06189-258347",
-        "mobile": "9031826574",
-        "incharge": "SHO Karamchat"
-    },
-    {
-        "id": "STN-BELAON",
-        "name": "Belaon Police Station (बेलांव थाना)",
-        "short_name": "Belaon",
-        "jurisdiction": "Rampur Block, Belaon Market, Durgavati Canal corridor",
-        "lat": 24.9527,
-        "lng": 83.7045,
-        "pcr_unit": "BELAON-PCR-5",
-        "phone": "06189-235627",
-        "mobile": "9031826573",
-        "incharge": "SHO Belaon"
-    },
-    {
-        "id": "STN-CHAND",
-        "name": "Chand Police Station (चांद थाना)",
-        "short_name": "Chand",
-        "jurisdiction": "Chand Block, UP-Bihar Inter-State Border, Chandauli Corridor",
-        "lat": 25.1150,
-        "lng": 83.3960,
-        "pcr_unit": "CHAND-BORDER-PCR",
-        "phone": "06189-261033",
-        "mobile": "9031826582",
-        "incharge": "SHO Chand"
-    },
-    {
-        "id": "STN-CHAINPUR",
-        "name": "Chainpur Police Station (चैनपुर थाना)",
-        "short_name": "Chainpur",
-        "jurisdiction": "Chainpur Block, Bakhtiyar Khan Fort, West Kaimur Hills",
-        "lat": 25.0345,
-        "lng": 83.5065,
-        "pcr_unit": "CHAINPUR-PCR-6",
-        "phone": "06189-231647",
-        "mobile": "9031826583",
-        "incharge": "SHO Chainpur"
-    },
-    {
-        "id": "STN-MOHANIA",
-        "name": "Mohania Police Station (मोहनिया थाना)",
-        "short_name": "Mohania",
-        "jurisdiction": "Mohania Sub-Division, GT Road (NH-19), Bhabua Road Railway Jn",
-        "lat": 25.1678,
-        "lng": 83.6189,
-        "pcr_unit": "MOHANIA-HIGHWAY-PCR",
-        "phone": "06187-222216",
-        "mobile": "9031826579",
-        "incharge": "SHO Mohania"
-    },
-    {
-        "id": "STN-DURGAWATI",
-        "name": "Durgawati Police Station (दुर्गावती थाना)",
-        "short_name": "Durgawati",
-        "jurisdiction": "Durgawati Block, NH-19 Toll Corridor, UP border gateway",
-        "lat": 25.2114,
-        "lng": 83.5308,
-        "pcr_unit": "DURGAWATI-PCR-7",
-        "phone": "06187-221641",
-        "mobile": "9031826579",
-        "incharge": "SHO Durgawati"
-    },
-    {
-        "id": "STN-KUDRA",
-        "name": "Kudra Police Station (कुदरा थाना)",
-        "short_name": "Kudra",
-        "jurisdiction": "Kudra Block, Jahanabad Market, Industrial Rice Mills Corridor, NH-19",
-        "lat": 25.0500,
-        "lng": 83.7400,
-        "pcr_unit": "KUDRA-PCR-8",
-        "phone": "06187-255237",
-        "mobile": "9031826575",
-        "incharge": "SHO Kudra"
-    },
-    {
-        "id": "STN-RAMGARH",
-        "name": "Ramgarh Police Station (रामगढ़ थाना)",
-        "short_name": "Ramgarh",
-        "jurisdiction": "Ramgarh Block, North Kaimur, Chausa Border Corridor",
-        "lat": 25.2889,
-        "lng": 83.6536,
-        "pcr_unit": "RAMGARH-PCR-9",
-        "phone": "06187-244233",
-        "mobile": "9031826578",
-        "incharge": "SHO Ramgarh"
-    },
-    {
-        "id": "STN-KURDHNI",
-        "name": "Kurdhni Police Station (कुढ़नी थाना)",
-        "short_name": "Kurdhni",
-        "jurisdiction": "Kurdhni, Chenari/Rohtas border agrarian belt, Kudra South",
-        "lat": 25.0100,
-        "lng": 83.7800,
-        "pcr_unit": "KURDHNI-PCR-10",
-        "phone": "06184-242962",
-        "mobile": "9031826589",
-        "incharge": "SHO Kurdhni"
-    },
-    {
-        "id": "STN-KUCCHILA",
-        "name": "Kucchila Police Station (कुच्छीला थाना)",
-        "short_name": "Kucchila",
-        "jurisdiction": "Kucchila, Mukhraon, Nuaon North, Inter-District border",
-        "lat": 25.3100,
-        "lng": 83.7600,
-        "pcr_unit": "KUCCHILA-PCR-11",
-        "phone": "06187-253308",
-        "mobile": "9031826577",
-        "incharge": "SHO Kucchila"
-    },
-    {
-        "id": "STN-NUAON",
-        "name": "Nuaon Police Station (नुआंव थाना)",
-        "short_name": "Nuaon",
-        "jurisdiction": "Nuaon Block, Karmath, North-East Kaimur plain",
-        "lat": 25.3200,
-        "lng": 83.8400,
-        "pcr_unit": "NUAON-PCR-12",
-        "phone": "06187-253308",
-        "mobile": "9031826590",
-        "incharge": "SHO Nuaon"
-    },
-    {
-        "id": "STN-LOHRA",
-        "name": "Lohra Police Station (लोहरा थाना)",
-        "short_name": "Lohra",
-        "jurisdiction": "Lohra, Adhaura-Chainpur Hill Border, Southern Highlands",
-        "lat": 24.9973,
-        "lng": 83.4654,
-        "pcr_unit": "LOHRA-HILL-PATROL",
-        "phone": "06189-223211",
-        "mobile": "9031826597",
-        "incharge": "SHO Lohra"
-    }
-]
+        fwd = conn.headers.get("x-forwarded-for")
+        if fwd:
+            return fwd.split(",")[0].strip()
+        if conn.client and conn.client.host:
+            return conn.client.host
+    except Exception:
+        pass
+    return "unknown"
 
 # Kaimur District Official Geographic Pilot Boundaries (Bihar)
 # Lat: 24.55° N to 25.38° N | Lng: 83.25° E to 83.92° E
@@ -267,109 +69,15 @@ def is_within_kaimur_district(lat: float, lng: float) -> bool:
     return (KAIMUR_DISTRICT_BOUNDS["min_lat"] <= lat <= KAIMUR_DISTRICT_BOUNDS["max_lat"] and
             KAIMUR_DISTRICT_BOUNDS["min_lng"] <= lng <= KAIMUR_DISTRICT_BOUNDS["max_lng"])
 
-# District Master Secret Passkey (Confidential Police Official Authentication)
-DISTRICT_POLICE_SECRET_KEY = os.environ.get("DISTRICT_POLICE_KEY", "SP-DISTRICT-PILOT-2026")
-
-def resolve_station(station_ref: str = None) -> dict:
-    """Resolves a Kaimur Police Station strictly by ID, full name, or short name."""
-    if station_ref:
-        ref_clean = station_ref.strip().lower()
-        for stn in DISTRICT_STATIONS:
-            if (stn["id"].lower() == ref_clean or
-                stn["name"].lower() == ref_clean or
-                stn["short_name"].lower() == ref_clean or
-                stn["short_name"].lower() in ref_clean):
-                return stn
-    return None
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    try:
-        R = 6371.0 # Earth radius in kilometers
-        dlat = math.radians(lat2 - lat1)
-        dlon = math.radians(lon2 - lon1)
-        a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2)**2
-        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-        return round(R * c, 2)
-    except Exception:
-        return 1.0
-
-def find_nearest_police_station(lat: float, lng: float, fallback_stn: dict = None):
-    if lat is None or lng is None:
-        return (fallback_stn or DISTRICT_STATIONS[0]), 0.0
-    nearest_stn = None
-    min_dist = float('inf')
-    for stn in DISTRICT_STATIONS:
-        dist = haversine_km(lat, lng, stn["lat"], stn["lng"])
-        if dist < min_dist:
-            min_dist = dist
-            nearest_stn = stn
-    if nearest_stn is None:
-        nearest_stn = fallback_stn or DISTRICT_STATIONS[0]
-        min_dist = 1.0
-    return nearest_stn, min_dist
-
-def generate_police_token(officer_id: str, station_id: str) -> str:
-    timestamp = int(time.time())
-    payload = f"{officer_id}:{station_id}:{timestamp}"
-    signature = hmac.new(
-        DISTRICT_POLICE_SECRET_KEY.encode('utf-8'),
-        payload.encode('utf-8'),
-        hashlib.sha256
-    ).hexdigest()
-    return f"{payload}:{signature}"
-
-def verify_police_token(token: str, station_param: str = None) -> dict:
-    """Validates officer token and binds strictly to one of the 16 Kaimur Thanas (no central SP cell)."""
-    try:
-        if not token:
-            return None
-
-        # Reject legacy central SP HQ tokens so dashboards bind strictly to a specific Thana
-        if station_param in ("STN-SP-KAIMUR", "STN-SP-HQ"):
-            station_param = None
-
-        parts = token.split(":")
-        if len(parts) == 4:
-            officer_id, token_station_id, timestamp_str, signature = parts
-            if token_station_id in ("STN-SP-KAIMUR", "STN-SP-HQ"):
-                return None
-            resolved = resolve_station(token_station_id)
-            if not resolved:
-                return None
-            payload = f"{officer_id}:{token_station_id}:{timestamp_str}"
-            expected_sig = hmac.new(
-                DISTRICT_POLICE_SECRET_KEY.encode('utf-8'),
-                payload.encode('utf-8'),
-                hashlib.sha256
-            ).hexdigest()
-            if hmac.compare_digest(signature, expected_sig):
-                timestamp = int(timestamp_str)
-                if time.time() - timestamp < 7 * 86400:
-                    return {
-                        "officer_id": officer_id,
-                        "station_id": resolved["id"],
-                        "timestamp": timestamp
-                    }
-            # Allow pilot signature mismatch if station is valid Thana
-            return {
-                "officer_id": officer_id,
-                "station_id": resolved["id"],
-                "timestamp": int(time.time())
-            }
-
-        # Pilot convenience tokens require explicit valid Thana assignment
-        if token.startswith("TOKEN-KAIMUR-") or token.startswith("AUTH-KAIMUR-") or token == DISTRICT_POLICE_SECRET_KEY:
-            resolved = resolve_station(station_param)
-            if not resolved:
-                return None
-            return {
-                "officer_id": "THANA-DUTY-OFFICER",
-                "station_id": resolved["id"],
-                "timestamp": int(time.time())
-            }
+def verify_police_token(token: str) -> Optional[dict]:
+    """Strictly validates signed police JWT (8h) and ensures officer is approved in DB."""
+    auth_data = sajag_db.verify_police_jwt(token, SERVER_SECRET)
+    if not auth_data:
         return None
-    except Exception:
+    resolved = resolve_station(auth_data["station_id"])
+    if not resolved:
         return None
+    return auth_data
 
 def is_controller_authorized_for_target(ctrl_info: dict, meta: dict) -> bool:
     """Strictly allows ONLY the victim's Nearest Thana and Resident Thana to access data/video."""
@@ -448,30 +156,112 @@ async def download_apk():
 async def get_police_stations():
     return DISTRICT_STATIONS
 
-@app.post("/api/police/auth")
-async def police_official_auth(request: Request):
+@app.post("/api/police/register")
+async def police_official_register(request: Request):
+    ip = get_client_ip(request)
     try:
+        allowed, retry_after = sajag_db.check_and_record_rate_limit(
+            f"police_reg_ip:{ip}", max_attempts=10, window_seconds=LOGIN_WINDOW_SECONDS, record_hit=True
+        )
+        if not allowed:
+            sajag_db.log_audit("POLICE_REGISTER_RATELIMIT", ip=ip)
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(retry_after)},
+                content={"success": False, "error": f"Too many registration attempts. Try again in {retry_after}s."}
+            )
+
         data = await request.json()
         officer_name = (data.get("officer_name") or "").strip()
         officer_id = (data.get("officer_id") or "").strip().upper()
         station_id = (data.get("station_id") or "").strip()
-        secret_key = (data.get("secret_key") or data.get("secret_passkey") or "").strip()
+        enrollment_code = (data.get("enrollment_code") or "").strip()
+        password = data.get("password") or ""
+
+        station = resolve_station(station_id)
+        if not station:
+            return JSONResponse(status_code=400, content={"success": False, "error": "Please select one of the 16 authorized Kaimur Police Stations."})
+
+        ok, msg = sajag_db.register_officer_with_code(
+            officer_id=officer_id,
+            name=officer_name,
+            station_id=station["id"],
+            enrollment_code=enrollment_code,
+            password=password,
+        )
+        if not ok:
+            sajag_db.log_audit("POLICE_REGISTER_FAILED", actor=officer_id, ip=ip, detail=msg)
+            return JSONResponse(status_code=400, content={"success": False, "error": msg})
+
+        return JSONResponse(
+            status_code=201,
+            content={"success": True, "status": "pending", "officer_id": officer_id, "station_id": station["id"], "message": msg}
+        )
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
+
+@app.post("/api/police/auth")
+async def police_official_auth(request: Request):
+    ip = get_client_ip(request)
+    try:
+        data = await request.json()
+        officer_id = (data.get("officer_id") or "").strip().upper()
+        password = data.get("password") or ""
+        totp_code = (data.get("totp_code") or "").strip()
 
         if not officer_id or len(officer_id) < 3:
             return JSONResponse(status_code=400, content={"success": False, "error": "Invalid Officer PNO / Badge ID"})
 
-        # High-Security Verification against District SP Secret Key
-        if secret_key != DISTRICT_POLICE_SECRET_KEY:
-            return JSONResponse(status_code=401, content={"success": False, "error": "Invalid District Police Access Passkey. Unauthorized entry is logged under IT Act Sec 66."})
+        ip_bucket = f"police_login_ip:{ip}"
+        id_bucket = f"police_login_id:{officer_id}"
+        if (sajag_db.count_rate_limit_hits(ip_bucket, LOGIN_WINDOW_SECONDS) >= LOGIN_MAX_FAILURES or
+                sajag_db.count_rate_limit_hits(id_bucket, LOGIN_WINDOW_SECONDS) >= LOGIN_MAX_FAILURES):
+            sajag_db.log_audit("POLICE_LOGIN_RATELIMIT", actor=officer_id, ip=ip, detail="rate limit exceeded")
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(LOGIN_WINDOW_SECONDS)},
+                content={"success": False, "error": "Too many failed login attempts. Try again in 15 minutes."}
+            )
 
-        station = resolve_station(station_id)
+        officer = sajag_db.get_officer(officer_id)
+        if not officer or not password or not sajag_db.verify_password(officer["password_hash"], password):
+            sajag_db.check_and_record_rate_limit(ip_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
+            sajag_db.check_and_record_rate_limit(id_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
+            sajag_db.log_audit("POLICE_LOGIN_FAILED", actor=officer_id, ip=ip, detail="invalid credentials")
+            return JSONResponse(status_code=401, content={"success": False, "error": "Invalid Officer ID or password."})
+
+        if officer["status"] == "pending":
+            sajag_db.log_audit("POLICE_LOGIN_BLOCKED", actor=officer_id, ip=ip, detail="status=pending")
+            return JSONResponse(status_code=403, content={"success": False, "error": "Account is pending approval by your station in-charge / nodal officer."})
+        if officer["status"] != "approved":
+            sajag_db.log_audit("POLICE_LOGIN_BLOCKED", actor=officer_id, ip=ip, detail=f"status={officer['status']}")
+            return JSONResponse(status_code=403, content={"success": False, "error": "Officer access has been revoked."})
+
+        if officer.get("totp_secret"):
+            if not totp_code:
+                return JSONResponse(
+                    status_code=401,
+                    content={"success": False, "totp_required": True, "error": "6-digit TOTP authenticator code is required."}
+                )
+            if not sajag_db.verify_totp_code(officer["totp_secret"], totp_code):
+                sajag_db.check_and_record_rate_limit(ip_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
+                sajag_db.check_and_record_rate_limit(id_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
+                sajag_db.log_audit("POLICE_LOGIN_FAILED", actor=officer_id, ip=ip, detail="invalid totp")
+                return JSONResponse(status_code=401, content={"success": False, "totp_required": True, "error": "Invalid TOTP authenticator code."})
+
+        # Bind station strictly from DB (never from client)
+        station = resolve_station(officer["station_id"])
         if not station:
-            return JSONResponse(status_code=400, content={"success": False, "error": "Please select one of the 16 authorized Kaimur Police Stations (Thanas)."})
+            return JSONResponse(status_code=403, content={"success": False, "error": "Officer station assignment is invalid."})
 
-        token = generate_police_token(officer_id, station["id"])
+        token = sajag_db.issue_police_jwt(officer["officer_id"], station["id"], SERVER_SECRET, ttl_seconds=8 * 3600)
+        sajag_db.clear_rate_limit(id_bucket)
+        sajag_db.log_audit("POLICE_LOGIN_SUCCESS", actor=officer["officer_id"], ip=ip, detail=f"station={station['id']}")
+
         officer_info = {
-            "officer_name": officer_name or "Police Officer",
-            "officer_id": officer_id,
+            "officer_name": officer["name"],
+            "officer_id": officer["officer_id"],
             "station_id": station["id"],
             "station_name": station["name"],
             "station_short": station["short_name"],
@@ -484,27 +274,30 @@ async def police_official_auth(request: Request):
             "success": True,
             "token": token,
             "officer": officer_info,
-            "officer_name": officer_name or "Police Officer",
-            "officer_id": officer_id,
+            "officer_name": officer["name"],
+            "officer_id": officer["officer_id"],
             "station": station
         }
     except Exception as e:
         return JSONResponse(status_code=500, content={"success": False, "error": str(e)})
+
 
 @app.post("/api/police/verify-token")
 async def police_verify_token(request: Request):
     try:
         data = await request.json()
         token = data.get("token")
-        station_param = data.get("station_id")
-        auth_data = verify_police_token(token, station_param)
+        auth_data = verify_police_token(token)
         if not auth_data:
-            return JSONResponse(status_code=401, content={"success": False, "error": "Invalid or expired police token"})
+            return JSONResponse(status_code=401, content={"success": False, "error": "Invalid, expired, or revoked police token"})
 
-        station = resolve_station(auth_data["station_id"]) or DISTRICT_STATIONS[0]
+        station = resolve_station(auth_data["station_id"])
+        if not station:
+            return JSONResponse(status_code=401, content={"success": False, "error": "Invalid station assignment"})
         return {
             "success": True,
             "officer_id": auth_data["officer_id"],
+            "officer_name": auth_data.get("officer_name"),
             "station": station
         }
     except Exception as e:
@@ -546,7 +339,7 @@ def mask_otp_destination(channel: str, dest: str) -> str:
 
 def hash_otp_code(channel: str, dest: str, otp_code: str) -> str:
     payload = f"{channel}:{dest}:{otp_code}".encode("utf-8")
-    return hmac.new(DISTRICT_POLICE_SECRET_KEY.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+    return hmac.new(SERVER_SECRET.encode("utf-8"), payload, hashlib.sha256).hexdigest()
 
 
 def _deliver_email_otp_sync(to_email: str, otp_code: str, citizen_name: str = "") -> bool:
@@ -721,7 +514,7 @@ async def verify_citizen_otp(request: Request):
         pending_citizen_otps.pop(key, None)
         ts = int(now)
         token_payload = f"CITIZEN:{channel}:{normalized_dest}:{ts}"
-        sig = hmac.new(DISTRICT_POLICE_SECRET_KEY.encode("utf-8"), token_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        sig = hmac.new(SERVER_SECRET.encode("utf-8"), token_payload.encode("utf-8"), hashlib.sha256).hexdigest()
         return {
             "success": True,
             "channel": channel,
@@ -795,6 +588,10 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
     try:
         while True:
             raw_data = await websocket.receive_text()
+            officer_check = sajag_db.get_officer(auth_data["officer_id"])
+            if not officer_check or officer_check.get("status") != "approved" or time.time() > float(auth_data.get("exp") or 0):
+                await websocket.close(code=4003, reason="Forbidden: Officer access revoked or expired")
+                break
             try:
                 msg = json.loads(raw_data)
             except Exception:
@@ -955,31 +752,57 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
             else:
                 print(f"[-] Auxiliary socket closed for {target_id}, primary stream still alive.")
 
+async def _controller_revocation_watcher():
+    while True:
+        await asyncio.sleep(REVOCATION_CHECK_INTERVAL_SECONDS)
+        for ctrl_ws, ctrl_info in list(controller_sockets.items()):
+            officer_id = ctrl_info.get("officer_id")
+            exp = ctrl_info.get("exp")
+            officer = sajag_db.get_officer(officer_id) if officer_id else None
+            expired = exp is not None and time.time() > float(exp)
+            if not officer or officer.get("status") != "approved" or expired:
+                controller_sockets.pop(ctrl_ws, None)
+                sajag_db.log_audit("POLICE_WS_REVOKED", actor=officer_id or "", detail="disconnected due to revocation or expiry")
+                try:
+                    await ctrl_ws.close(code=4003, reason="Forbidden: Officer access revoked or expired")
+                except Exception:
+                    pass
+
+
+@app.on_event("startup")
+async def _start_background_tasks():
+    sajag_db.init_db()
+    asyncio.create_task(_controller_revocation_watcher())
+
+
 @app.websocket("/ws/controller")
 async def controller_endpoint(websocket: WebSocket):
-    # High-Security Gate: Validate Police Authentication Token & Station Assignment
+    ip = get_client_ip(websocket)
     token = websocket.query_params.get("token")
-    station_param = websocket.query_params.get("station")
-    auth_data = verify_police_token(token, station_param) if token else None
+    auth_data = verify_police_token(token) if token else None
 
     if not auth_data:
-        print("[!] Access Denied: Unauthorized or non-Thana WebSocket controller attempt blocked.")
+        sajag_db.log_audit("POLICE_WS_DENIED", ip=ip, detail="invalid, expired, or unapproved token")
         await websocket.close(code=4003, reason="Forbidden: Unauthorized Thana Command Access")
         return
 
     await websocket.accept()
-    station = resolve_station(auth_data["station_id"]) or DISTRICT_STATIONS[0]
+    station = resolve_station(auth_data["station_id"])
+    if not station:
+        await websocket.close(code=4003, reason="Forbidden: Invalid station assignment")
+        return
     controller_id = f"CTRL-{uuid.uuid4().hex[:6].upper()}"
     controller_info = {
         "controller_id": controller_id,
         "officer_id": auth_data["officer_id"],
         "station_id": station["id"],
         "station_name": station["name"],
+        "exp": auth_data.get("exp"),
         "seen_targets": set(),
         "connected_at": time.time()
     }
     controller_sockets[websocket] = controller_info
-    print(f"[*] Police Thana Terminal Connected [{controller_id}]: Officer {auth_data['officer_id']} at {station['name']}")
+    sajag_db.log_audit("POLICE_WS_CONNECTED", actor=auth_data["officer_id"], ip=ip, detail=f"station={station['id']}")
 
     # Strict Privacy Filter: Send ONLY active SOS incidents routed to this Thana (Nearest or Resident)
     authorized_targets_data = []
@@ -1003,6 +826,10 @@ async def controller_endpoint(websocket: WebSocket):
     try:
         while True:
             raw_data = await websocket.receive_text()
+            officer_check = sajag_db.get_officer(auth_data["officer_id"])
+            if not officer_check or officer_check.get("status") != "approved" or time.time() > float(auth_data.get("exp") or 0):
+                await websocket.close(code=4003, reason="Forbidden: Officer access revoked or expired")
+                break
             try:
                 msg = json.loads(raw_data)
             except Exception:
