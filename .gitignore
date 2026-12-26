@@ -2,6 +2,7 @@
 sajag.db
 sajag.db-wal
 sajag.db-shm
+evidence_store/
 .venv/
 __pycache__/
 *.py[cod]

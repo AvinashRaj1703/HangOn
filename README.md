@@ -30,15 +30,14 @@
 * **Ambient Speech-to-Text:** Live transcription on the victim device streamed over encrypted WebSockets to the dispatcher console.
 * **Multilingual Danger Keyword Spotter:** Scans conversations for distress and threat terminology (*"gun"*, *"knife"*, *"fire"*, *"accident"*, *"blood"*, *"chaku"*, *"goli"*, *"bachao"*), instantly elevating incident priority.
 
-### 5. 📄 Court-Admissible Forensic PCR Dossier Generator
-* **1-Click Forensic Dossier:** Generates an official state-format Police Incident Report including:
-  * Unique Incident Case ID (`CAD-2026-XXXXX`).
+### 5. 📄 System-Generated Incident Evidence Support Report
+* **1-Click Incident Report & Export (PDF / JSON):** Generates a system-generated Police Incident Report including:
+  * Unique Incident Case ID (`INC-YYYYMMDD-XXXXXX`).
   * Citizen terminal ID, reverse-geocoded street address, and high-precision GPS coordinates.
   * 3D Building Floor elevation and Crash G-Force telemetry.
-  * Time-stamped verbal speech transcript and threat keyword tags.
-  * Captured Front & Rear camera evidence snapshots.
-  * **Cryptographic SHA-256 Chain-of-Custody Checksum** for legal and judicial admissibility.
-  * Dispatcher, field officer, and magistrate signature blocks.
+  * Time-stamped event timeline and optional captured snapshots (recording OFF by default pending SP approval; 30-day retention auto-purge when enabled).
+  * **SHA-256 integrity hash** for evidence support (legal admissibility requires a certificate under **Bharatiya Sakshya Adhiniyam (BSA), 2023 Section 63**).
+  * Duty officer and SHO review blocks.
 
 ### 6. 📱 Disguised Stealth Calculator Mode
 * **Dual Disguise Interface:** Functional arithmetic calculator interface to protect victims under surveillance or hostage situations.
@@ -74,7 +73,7 @@
                         │     - HD Leaflet / Google Maps Satellite Tracking       │
                         │     - Dual Camera Live Surveillance (Front / Rear)      │
                         │     - Multi-Agency CAD Fleet Dispatch (112, 108, 101)  │
-                        │     - Court-Admissible Forensic PCR Dossier Export      │
+                        │     - System-Generated Incident Export (PDF / JSON)    │
                         └────────────────────────────────────────────────────────┘
 ```
 

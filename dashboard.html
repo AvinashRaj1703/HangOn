@@ -1675,6 +1675,9 @@
 
     <!-- Main Live Workspace -->
     <main>
+        <div id="globalEscalationBanner" style="display:none; background:linear-gradient(135deg,#991b1b,#dc2626); color:#fff; border:2px solid #fca5a5; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.84rem; font-weight:700; box-shadow:0 6px 20px rgba(220,38,38,0.35);">
+            🚨 <span id="globalEscalationText">ESCALATION ALERT: Unacknowledged SOS incident escalated to Resident Station &amp; duty phones.</span>
+        </div>
         <div class="targets-grid" id="targetsGrid">
             <div class="empty-state" id="emptyState">
                 <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -2351,15 +2354,19 @@
 
             const grid = document.getElementById('targetsGrid');
             const card = document.createElement('div');
-            card.className = 'target        card.id = `card-${targetId}`;
+            card.className = 'target-card';
+            card.id = `card-${targetId}`;
 
             card.innerHTML = `
                 <div class="target-card-header">
                     <div class="target-id">
                         <span class="dot standby" id="dot-status-${targetId}"></span>
-                        INCIDENT [${targetId}] &bull; <span id="header-status-${targetId}">STANDBY (ARMED)</span>
+                        INCIDENT [<span id="inc-label-${targetId}">${initialMeta.incident_id || targetId}</span>] &bull; <span id="header-status-${targetId}">STANDBY (ARMED)</span>
                     </div>
                     <span class="target-status-badge" id="badge-${targetId}">🔒 STANDBY (PRIVACY SECURED)</span>
+                </div>
+                <div id="escalation-banner-${targetId}" style="display:${initialMeta.escalated_at ? 'block' : 'none'}; background:#dc2626; color:#ffffff; padding:8px 12px; font-size:0.78rem; font-weight:800; border-bottom:1px solid #fca5a5;">
+                    🚨 ESCALATED: Nearest Thana did not acknowledge within timeout — Resident Station &amp; duty phones alerted!
                 </div>
 
                 <!-- Dual-Station Jurisdiction & Citizen Safety Banner -->
@@ -2536,7 +2543,10 @@
                         <button class="btn-action" id="muteBtn-${targetId}" onclick="toggleMute('${targetId}')">🔊 Unmute Audio</button>
                         <button class="btn-action" id="fitBtn-${targetId}" onclick="toggleFovFit('${targetId}')">📐 View: Fill</button>
                         <button class="btn-action" id="zoomBtn-${targetId}" onclick="cycleZoomLevel('${targetId}')">🔍 Zoom: 1x</button>
-                        <button class="btn-action emergency" style="background: linear-gradient(135deg, #4f46e5, #4338ca); border-color: #6366f1; color: #fff; font-weight: 700;" onclick="generateForensicDossier('${targetId}')">📄 Forensic Dossier</button>
+                        <button class="btn-action" id="ackBtn-${targetId}" onclick="acknowledgeIncident('${targetId}')" style="background: linear-gradient(135deg, #059669, #047857); border-color: #10b981; color: #fff; font-weight: 700;">✅ Acknowledge</button>
+                        <button class="btn-action" onclick="exportIncidentServer('${targetId}', 'pdf')" style="background: #1e293b; border-color: #475569; color: #fff; font-weight: 700;">📥 Export PDF</button>
+                        <button class="btn-action" onclick="exportIncidentServer('${targetId}', 'json')" style="background: #1e293b; border-color: #475569; color: #fff; font-weight: 700;">📥 Export JSON</button>
+                        <button class="btn-action emergency" style="background: linear-gradient(135deg, #4f46e5, #4338ca); border-color: #6366f1; color: #fff; font-weight: 700;" onclick="generateForensicDossier('${targetId}')">📄 Incident Sheet</button>
                         <button class="btn-action" onclick="fullscreenVideo('${targetId}')">Fullscreen</button>
                     </div>
                 </div>
@@ -2986,20 +2996,105 @@
             ctx.fillText(text, 320, 200);
         }
 
-        // Court-Admissible Forensic Police Incident Dossier Generator
+        // System-Generated Incident Dossier & Integrity Report
+        async function acknowledgeIncident(targetId) {
+            const session = targets.get(targetId);
+            if (!session) return;
+            const incId = session.incidentId;
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: "incident_ack", targetId, incident_id: incId }));
+            }
+            if (incId && policeOfficerToken) {
+                try {
+                    const resp = await fetch(`${getDashBackendHttpBase()}/api/police/incidents/${encodeURIComponent(incId)}/acknowledge`, {
+                        method: "POST",
+                        headers: { "Authorization": `Bearer ${policeOfficerToken}` }
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        applyIncidentAcknowledgedUI(targetId, data.incident?.acknowledged_by || "Officer", data.incident?.acknowledged_station_id || "");
+                    }
+                } catch (e) { console.warn("Ack HTTP error:", e); }
+            }
+        }
+
+        function applyIncidentAcknowledgedUI(targetId, ackBy, ackStation) {
+            const session = targets.get(targetId);
+            if (session) session.acknowledged = true;
+            const ackBtn = document.getElementById(`ackBtn-${targetId}`);
+            if (ackBtn) {
+                ackBtn.disabled = true;
+                ackBtn.innerText = `✓ Ack: ${ackBy || 'Verified'}`;
+                ackBtn.style.opacity = '0.75';
+            }
+            const escEl = document.getElementById(`escalation-banner-${targetId}`);
+            if (escEl) escEl.style.display = 'none';
+            const gBan = document.getElementById('globalEscalationBanner');
+            if (gBan) gBan.style.display = 'none';
+        }
+
+        function applyIncidentEscalatedUI(targetId, bannerMessage) {
+            const escEl = document.getElementById(`escalation-banner-${targetId}`);
+            if (escEl) {
+                escEl.innerText = `🚨 ${bannerMessage || 'ESCALATED: Nearest Thana missed acknowledge timeout — Resident Station & duty phones alerted!'}`;
+                escEl.style.display = 'block';
+            }
+            const gBan = document.getElementById('globalEscalationBanner');
+            const gTxt = document.getElementById('globalEscalationText');
+            if (gBan && gTxt) {
+                gTxt.innerText = bannerMessage || `ESCALATION ALERT: Incident [${targetId}] unacknowledged!`;
+                gBan.style.display = 'block';
+            }
+        }
+
+        async function exportIncidentServer(targetId, fmt) {
+            const session = targets.get(targetId);
+            const incId = session && session.incidentId;
+            if (!incId) {
+                alert("Incident ID not yet persisted from server for this card.");
+                return;
+            }
+            if (!policeOfficerToken) {
+                alert("Officer session token missing.");
+                return;
+            }
+            try {
+                const resp = await fetch(`${getDashBackendHttpBase()}/api/police/incidents/${encodeURIComponent(incId)}/export?format=${encodeURIComponent(fmt)}`, {
+                    headers: { "Authorization": `Bearer ${policeOfficerToken}` }
+                });
+                if (!resp.ok) {
+                    const errText = await resp.text();
+                    alert("Export failed: " + errText);
+                    return;
+                }
+                const blob = await resp.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Sajag_${incId}_System_Generated.${fmt}`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (e) {
+                alert("Export error: " + e.message);
+            }
+        }
+
         function generateForensicDossier(targetId) {
             const session = targets.get(targetId);
             if (!session) return;
 
-            const incidentNum = session.incidentId || `CAD-2026-${targetId.toUpperCase()}`;
+            const incidentNum = session.incidentId || `INC-2026-${targetId.toUpperCase()}`;
             const address = (document.getElementById(`address-${targetId}`) || {}).innerText || "Lat/Lng Coordinate Fix";
             const coords = session.gps ? `${session.gps.lat.toFixed(6)}, ${session.gps.lng.toFixed(6)}` : "Pending GPS";
             const accuracy = session.gps ? `±${session.gps.accuracy}m` : "N/A";
             const speed = session.gps ? `${Math.round((session.gps.speed || 0) * 3.6)} km/h` : "0 km/h";
             const battery = (document.getElementById(`battery-${targetId}`) || {}).innerText || "100%";
             const dateStr = new Date().toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'medium' });
-            const crashStr = session.crashTelemesion.crashTelemetry.g_force
-        }G Severe Impact(${ session.crashTelemetry.speed_kmh } km / h)` : "Normal / No Crash Impact Detected";
+            const crashStr = (session.crashTelemetry && session.crashTelemetry.crash_detected)
+                ? `${session.crashTelemetry.g_force}G Severe Impact (${session.crashTelemetry.speed_kmh} km/h)`
+                : "Normal / No Crash Impact Detected";
             const nearestThana = (session.dualDispatch && session.dualDispatch.nearest_station_name) || "Nearest Thana";
             const residentThana = (session.dualDispatch && session.dualDispatch.resident_station_name) || "Resident Thana";
 
@@ -3042,16 +3137,16 @@
                         </style>
                     </head>
                     <body>
-                        <button class="btn-print" onclick="window.print()">🖨️ PRINT / SAVE AS COURT DOSSIER PDF</button>
+                        <button class="btn-print" onclick="window.print()">🖨️ PRINT / SAVE SYSTEM-GENERATED REPORT PDF</button>
 
                         <div class="header">
                             <div>
                                 <div class="title">KAIMUR DISTRICT POLICE EMERGENCY CAD SYSTEM</div>
-                                <div class="sub">Dual-Thana CAD Forensic Incident Dossier</div>
+                                <div class="sub">System Generated Incident Evidence Support Sheet</div>
                             </div>
                             <div style="text-align: right;">
                                 <div style="font-size: 16px; font-weight: 800; color: #dc2626;">CASE ID: ${incidentNum}</div>
-                                <div style="font-size: 10px; color: #64748b;">COURT ADMISSIBLE EVIDENCE REPORT</div>
+                                <div style="font-size: 10px; color: #64748b;">SYSTEM GENERATED &bull; BSA 2023 s.63 CERTIFICATE REQUIRED FOR ADMISSIBILITY</div>
                             </div>
                         </div>
 
@@ -3078,9 +3173,10 @@
                             </div>
                         </div>
 
-                        <div class="section-title">Digital Evidence Integrity & Cryptographic Hash</div>
+                        <div class="section-title">Digital Evidence Integrity &amp; SHA-256 Hash</div>
                         <div class="hash-box">
-                            SHA-256 DIGITAL CHAIN-OF-CUSTODY CHECKSUM:<br />
+                            SYSTEM GENERATED &bull; EVIDENCE SUPPORT (HASH FOR INTEGRITY; ADMISSIBILITY NEEDS BSA 2023 S.63 CERTIFICATE)<br />
+                            SHA-256 INTEGRITY DIGEST:<br />
                             ${hashVal}
                         </div>
 
@@ -3447,30 +3543,50 @@
                         if (msg.targets_data && msg.targets_data.length > 0) {
                             msg.targets_data.forEach(meta => {
                                 if (!meta.sos_active) return;
-                                ensureTargetSession(meta.targetId, meta);
+                                const sObj = ensureTargetSession(meta.targetId, meta);
+                                if (meta.incident_id) sObj.incidentId = meta.incident_id;
                                 if (meta.dual_dispatch) updateTargetDualRouting(meta .targetId, meta.dual_dispatch);
                                 if (meta.citizen_profile) updateTargetCitizenProfile(meta.targetId, meta.citizen_profile);
                                 markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.crash_telemetry, Boolean(meta.is_drill));
+                                if (meta.acknowledged_at) applyIncidentAcknowledgedUI(meta.targetId, meta.acknowledged_by, meta.acknowledged_station_id);
+                                else if (meta.escalated_at) applyIncidentEscalatedUI(meta.targetId);
                             });
                         }
                         updateCounts();
                     } else if (msg.type === "target_joined" || msg.type === "target_standby") {
                         const meta = msg.meta || msg;
                         if (!meta.sos_active && !msg.is_sos) return;
-                        ensureTargetSession(msg.targetId, meta);
+                        const sObj = ensureTargetSession(msg.targetId, meta);
+                        if (meta.incident_id) {
+                            sObj.incidentId = meta.incident_id;
+                            const lbl = document.getElementById(`inc-label-${msg.targetId}`);
+                            if (lbl) lbl.innerText = meta.incident_id;
+                        }
                         if (meta.dual_dispatch) updateTargetDualRouting(msg.targetId, meta.dual_dispatch);
                         if (meta.citizen_profile) updateTargetCitizenProfile(msg.targetId, meta.citizen_profile);
                         if (meta.sos_active || msg.is_sos) {
                             markTargetSosActive(msg.targetId, meta.gps, meta.battery, meta.crash_telemetry, Boolean(meta.is_drill || msg.is_drill));
                         }
+                        if (meta.acknowledged_at) applyIncidentAcknowledgedUI(msg.targetId, meta.acknowledged_by, meta.acknowledged_station_id);
+                        else if (meta.escalated_at) applyIncidentEscalatedUI(msg.targetId);
                         updateCounts();
                     } else if (msg.type === "target_left") {
                         removeTargetSession(msg.targetId);
                     } else if (msg.type === "sos_alert" || msg.type === "sos_trigger" || msg.type === "sos_activated" || msg.type === "emergency") {
-                        ensureTargetSession(msg.targetId, msg);
+                        const sessObj = ensureTargetSession(msg.targetId, msg);
+                        if (msg.incident_id) {
+                            sessObj.incidentId = msg.incident_id;
+                            const lbl = document.getElementById(`inc-label-${msg.targetId}`);
+                            if (lbl) lbl.innerText = msg.incident_id;
+                        }
                         if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
                         if (msg.citizen_profile) updateTargetCitizenProfile(msg.targetId, msg.citizen_profile);
                         markTargetSosActive(msg.targetId, msg.gps, msg.battery, msg.crash_telemetry, Boolean(msg.is_drill || msg.mode === 'drill'));
+                    } else if (msg.type === "incident_escalated") {
+                        applyIncidentEscalatedUI(msg.targetId, msg.banner_message);
+                        playEmergencySiren();
+                    } else if (msg.type === "incident_acknowledged") {
+                        applyIncidentAcknowledgedUI(msg.targetId, msg.acknowledged_by, msg.acknowledged_station_id);
                     } else if (msg.type === "sos_cancelled" || msg.type === "sos_stop" || msg.type === "stop_sos") {
                         markTargetSosCancelled(msg.targetId);
                     } else if (msg.type === "gps_update" && msg.targetId) {

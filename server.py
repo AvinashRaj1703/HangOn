@@ -35,6 +35,7 @@ app.add_middleware(
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SERVER_SECRET = sajag_db.get_server_secret(require_strong=True)
 sajag_db.init_db()
+sajag_db.sync_stations_to_db(DISTRICT_STATIONS)
 
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
@@ -48,6 +49,29 @@ SOS_RATE_LIMIT_COUNT = 3
 SOS_RATE_LIMIT_WINDOW_SECONDS = 10 * 60
 WS_MAX_MSG_BYTES = 65536
 WS_MAX_MSGS_PER_SEC = 25
+
+
+def get_ack_timeout_seconds() -> float:
+    try:
+        return max(1.0, float(os.environ.get("ACK_TIMEOUT_SECONDS", "30")))
+    except Exception:
+        return 30.0
+
+
+def is_evidence_recording_enabled() -> bool:
+    return os.environ.get("EVIDENCE_RECORDING_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+
+
+def get_evidence_retention_days() -> int:
+    try:
+        return max(1, int(os.environ.get("EVIDENCE_RETENTION_DAYS", "30")))
+    except Exception:
+        return 30
+
+
+def get_evidence_dir() -> str:
+    custom = (os.environ.get("EVIDENCE_DIR") or "").strip()
+    return os.path.abspath(custom) if custom else os.path.join(BASE_DIR, "evidence_store")
 
 
 def is_debug_mode() -> bool:
@@ -729,6 +753,221 @@ async def calculate_nearest_station(request: Request):
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
+def _extract_police_from_request(request: Request) -> Optional[dict]:
+    token = _extract_bearer_token(request)
+    return verify_police_token(token) if token else None
+
+
+def _is_officer_authorized_for_incident(officer: dict, inc: dict) -> bool:
+    stn = officer.get("station_id")
+    if stn == "STN-DISTRICT-HQ":
+        return True
+    return stn in (inc.get("nearest_station_id"), inc.get("resident_station_id"))
+
+
+def _build_escalation_contacts(inc: dict) -> list:
+    contacts = []
+    for key, role in (("resident_station_id", "resident_station"), ("nearest_station_id", "nearest_station")):
+        sid = inc.get(key)
+        stn = resolve_station(sid) if sid else None
+        if stn:
+            duty_num = stn.get("duty_mobile") or stn.get("mobile") or stn.get("phone")
+            contacts.append({
+                "role": role,
+                "station_id": stn["id"],
+                "station_name": stn["name"],
+                "duty_phone": duty_num,
+                "landline": stn.get("phone"),
+            })
+    return contacts
+
+
+async def _broadcast_escalation_to_all_dashboards(inc: dict, contacts: list) -> None:
+    banner_msg = (
+        f"ESCALATION ALERT: Incident {inc['incident_id']} unacknowledged for {int(get_ack_timeout_seconds())}s! "
+        f"Alerted resident station & duty phone list."
+    )
+    payload = json.dumps({
+        "type": "incident_escalated",
+        "incident_id": inc["incident_id"],
+        "targetId": inc["target_id"],
+        "nearest_station_id": inc.get("nearest_station_id"),
+        "resident_station_id": inc.get("resident_station_id"),
+        "contacts_alerted": contacts,
+        "banner_message": banner_msg,
+        "escalated_at": inc.get("escalated_at"),
+    })
+    for ctrl in list(controller_sockets.keys()):
+        try:
+            await ctrl.send_text(payload)
+        except Exception:
+            controller_sockets.pop(ctrl, None)
+
+
+async def process_overdue_escalations_once() -> list:
+    overdue = sajag_db.list_overdue_unacknowledged_incidents()
+    escalated_list = []
+    for inc in overdue:
+        contacts = _build_escalation_contacts(inc)
+        updated = sajag_db.mark_incident_escalated(inc["incident_id"], contacts)
+        if not updated:
+            continue
+        t_entry = active_targets.get(inc["target_id"])
+        if t_entry:
+            t_entry["meta"]["escalated_at"] = updated["escalated_at"]
+            t_entry["meta"]["escalated_contacts"] = contacts
+            t_entry["meta"]["status"] = "escalated"
+        await _broadcast_escalation_to_all_dashboards(updated, contacts)
+        escalated_list.append(updated)
+    return escalated_list
+
+
+@app.get("/api/police/incidents")
+async def list_police_incidents(request: Request, include_closed: bool = True, limit: int = 50):
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+    rows = sajag_db.list_incidents(station_id=officer["station_id"], include_closed=include_closed, limit=limit)
+    return {"success": True, "incidents": rows, "ack_timeout_seconds": get_ack_timeout_seconds()}
+
+
+@app.post("/api/police/incidents/{incident_id}/acknowledge")
+async def acknowledge_police_incident(incident_id: str, request: Request):
+    ip = get_client_ip(request)
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+    inc = sajag_db.get_incident(incident_id)
+    if not inc:
+        return JSONResponse(status_code=404, content={"success": False, "error": "Incident not found"})
+    if not _is_officer_authorized_for_incident(officer, inc):
+        return JSONResponse(status_code=403, content={"success": False, "error": "Forbidden for this station"})
+    updated = sajag_db.acknowledge_incident(incident_id, officer["officer_id"], officer["station_id"], ip=ip)
+    t_entry = active_targets.get(inc["target_id"])
+    if t_entry:
+        t_entry["meta"]["acknowledged_at"] = updated["acknowledged_at"]
+        t_entry["meta"]["acknowledged_by"] = updated["acknowledged_by"]
+        t_entry["meta"]["acknowledged_station_id"] = updated["acknowledged_station_id"]
+        t_entry["meta"]["status"] = updated["status"]
+    ack_payload = json.dumps({
+        "type": "incident_acknowledged",
+        "incident_id": updated["incident_id"],
+        "targetId": updated["target_id"],
+        "acknowledged_by": updated["acknowledged_by"],
+        "acknowledged_station_id": updated["acknowledged_station_id"],
+        "acknowledged_at": updated["acknowledged_at"],
+    })
+    for ctrl in list(controller_sockets.keys()):
+        try:
+            await ctrl.send_text(ack_payload)
+        except Exception:
+            controller_sockets.pop(ctrl, None)
+    return {"success": True, "incident": updated}
+
+
+@app.post("/api/police/incidents/{incident_id}/evidence")
+async def store_incident_evidence_endpoint(incident_id: str, request: Request):
+    ip = get_client_ip(request)
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+    if not is_evidence_recording_enabled():
+        return JSONResponse(
+            status_code=403,
+            content={
+                "success": False,
+                "error": "Evidence recording is OFF by default (EVIDENCE_RECORDING_ENABLED=false pending SP decision).",
+            },
+        )
+    inc = sajag_db.get_incident(incident_id)
+    if not inc:
+        return JSONResponse(status_code=404, content={"success": False, "error": "Incident not found"})
+    if not _is_officer_authorized_for_incident(officer, inc):
+        return JSONResponse(status_code=403, content={"success": False, "error": "Forbidden for this station"})
+
+    body = await request.json()
+    raw_b64 = (body.get("data_base64") or "").strip()
+    media_type = (body.get("media_type") or "application/octet-stream").strip()
+    ext = re.sub(r"[^a-zA-Z0-9]", "", (body.get("ext") or "bin"))[:8] or "bin"
+    if not raw_b64:
+        return JSONResponse(status_code=400, content={"success": False, "error": "data_base64 is required"})
+    import base64
+    raw_bytes = base64.b64decode(raw_b64.encode("ascii"))
+    sha_hex = hashlib.sha256(raw_bytes).hexdigest()
+    inc_dir = os.path.join(get_evidence_dir(), incident_id)
+    os.makedirs(inc_dir, exist_ok=True)
+    fname = f"ev_{int(time.time())}_{sha_hex[:10]}.{ext}"
+    fpath = os.path.join(inc_dir, fname)
+    with open(fpath, "wb") as f:
+        f.write(raw_bytes)
+    ev_rec = sajag_db.store_evidence_file(
+        incident_id=incident_id,
+        file_path=fpath,
+        media_type=media_type,
+        sha256_hex=sha_hex,
+        size_bytes=len(raw_bytes),
+        retention_days=get_evidence_retention_days(),
+    )
+    sajag_db.log_audit("EVIDENCE_STORED", actor=officer["officer_id"], ip=ip, detail=f"incident={incident_id}, sha256={sha_hex}")
+    return {"success": True, "evidence": ev_rec, "notice": sajag_db.BSA_2023_NOTICE}
+
+
+@app.get("/api/police/incidents/{incident_id}/export")
+async def export_incident_endpoint(incident_id: str, request: Request, format: str = "json"):
+    ip = get_client_ip(request)
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+    inc = sajag_db.get_incident(incident_id)
+    if not inc:
+        return JSONResponse(status_code=404, content={"success": False, "error": "Incident not found"})
+    if not _is_officer_authorized_for_incident(officer, inc):
+        return JSONResponse(status_code=403, content={"success": False, "error": "Forbidden for this station"})
+
+    fmt = (format or "json").strip().lower()
+    bundle = sajag_db.build_incident_export_bundle(incident_id)
+    sajag_db.record_incident_event(
+        incident_id=incident_id,
+        event_type="export",
+        actor=officer["officer_id"],
+        station_id=officer["station_id"],
+        detail={"format": fmt, "export_sha256": bundle["export_sha256"]},
+    )
+    sajag_db.log_audit(
+        "INCIDENT_EXPORTED",
+        actor=officer["officer_id"],
+        ip=ip,
+        detail=f"incident={incident_id}, format={fmt}, sha256={bundle['export_sha256']}",
+    )
+    # Refresh bundle after recording export event? Wait: keep canonical SHA consistent with returned payload!
+    if fmt == "pdf":
+        pdf_bytes = sajag_db.render_incident_export_pdf(bundle)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="Sajag_{incident_id}_System_Generated.pdf"',
+                "X-Sajag-Export-Sha256": bundle["export_sha256"],
+            },
+        )
+    return JSONResponse(
+        content=bundle,
+        headers={
+            "Content-Disposition": f'attachment; filename="Sajag_{incident_id}_System_Generated.json"',
+            "X-Sajag-Export-Sha256": bundle["export_sha256"],
+        },
+    )
+
+
+@app.get("/api/police/audit/verify")
+async def verify_audit_chain_endpoint(request: Request):
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+    valid, count, broken_id = sajag_db.verify_audit_chain()
+    return {"success": True, "valid": valid, "count": count, "broken_id": broken_id}
+
+
 @app.get("/api/health")
 async def health_check():
     return {
@@ -873,6 +1112,17 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                     msg["type"] = "sos_cancelled"
                     msg["sos_active"] = False
                     msg["is_drill"] = False
+                    if meta.get("incident_id"):
+                        closed_inc_id = meta["incident_id"]
+                        sajag_db.close_incident(closed_inc_id, actor=citizen_id, reason="sos_stop")
+                        sajag_db.log_audit(
+                            "SOS_STOPPED",
+                            actor=citizen_id,
+                            ip=ip,
+                            detail=f"incident={closed_inc_id}, target={target_id}",
+                        )
+                        meta["incident_id"] = None
+                        meta["status"] = "closed"
                 elif wants_sos:
                     was_sos = bool(meta.get("sos_active"))
                     if not was_sos:
@@ -922,6 +1172,42 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
 
                 nearest_stn, dist_km = find_nearest_police_station(lat, lng, fallback_stn=resident_stn)
                 in_pilot_area = is_within_kaimur_district(lat, lng)
+
+                # Persist active SOS incident & GPS/crash timeline events to SQLite (SQLAlchemy)
+                if meta.get("sos_active"):
+                    if not meta.get("incident_id"):
+                        inc_row = sajag_db.create_incident(
+                            target_id=target_id,
+                            citizen_id=citizen_id,
+                            citizen_name=db_citizen["name"],
+                            citizen_phone=db_citizen.get("phone") or "",
+                            nearest_station_id=nearest_stn["id"],
+                            resident_station_id=resident_stn["id"],
+                            is_drill=bool(meta.get("is_drill")),
+                            ack_timeout_seconds=get_ack_timeout_seconds(),
+                            lat=lat,
+                            lng=lng,
+                            accuracy=meta.get("gps", {}).get("accuracy") if meta.get("gps") else None,
+                            crash_telemetry=meta.get("crash_telemetry"),
+                        )
+                        meta["incident_id"] = inc_row["incident_id"]
+                        meta["ack_deadline_at"] = inc_row["ack_deadline_at"]
+                        meta["status"] = inc_row["status"]
+                    elif lat is not None and lng is not None:
+                        sajag_db.update_incident_routing_and_gps(
+                            incident_id=meta["incident_id"],
+                            nearest_station_id=nearest_stn["id"],
+                            resident_station_id=resident_stn["id"],
+                            lat=lat,
+                            lng=lng,
+                            accuracy=meta.get("gps", {}).get("accuracy") if meta.get("gps") else None,
+                            crash_telemetry=meta.get("crash_telemetry"),
+                            record_gps_event=(msg_type in ("gps_update", "sos_alert", "sos_trigger")),
+                            actor=citizen_id,
+                        )
+                msg["incident_id"] = meta.get("incident_id")
+                msg["ack_deadline_at"] = meta.get("ack_deadline_at")
+                msg["status"] = meta.get("status")
 
                 notified_list = [nearest_stn["name"]]
                 if resident_stn["id"] != nearest_stn["id"]:
@@ -1036,10 +1322,94 @@ async def _controller_revocation_watcher():
                     pass
 
 
+def restore_open_incidents_from_db() -> int:
+    """Restores unclosed incidents from SQLite into active_targets on server restart."""
+    open_rows = sajag_db.list_incidents(station_id="STN-DISTRICT-HQ", include_closed=False, limit=200)
+    restored = 0
+    for inc in open_rows:
+        t_id = inc["target_id"]
+        if t_id in active_targets:
+            continue
+        nearest_stn = resolve_station(inc.get("nearest_station_id")) or DISTRICT_STATIONS[0]
+        resident_stn = resolve_station(inc.get("resident_station_id")) or nearest_stn
+        gps = None
+        if inc.get("last_lat") is not None and inc.get("last_lng") is not None:
+            gps = {"lat": inc["last_lat"], "lng": inc["last_lng"], "accuracy": inc.get("last_accuracy") or 20}
+        active_targets[t_id] = {
+            "ws": None,
+            "native_ws": None,
+            "meta": {
+                "targetId": t_id,
+                "incident_id": inc["incident_id"],
+                "citizen_id": inc.get("citizen_id"),
+                "sos_active": True,
+                "is_drill": bool(inc.get("is_drill")),
+                "status": inc.get("status"),
+                "ack_deadline_at": inc.get("ack_deadline_at"),
+                "acknowledged_at": inc.get("acknowledged_at"),
+                "acknowledged_by": inc.get("acknowledged_by"),
+                "acknowledged_station_id": inc.get("acknowledged_station_id"),
+                "escalated_at": inc.get("escalated_at"),
+                "escalated_contacts": inc.get("escalated_contacts") or [],
+                "gps": gps,
+                "battery": None,
+                "camera": "user",
+                "crash_telemetry": inc.get("crash_telemetry"),
+                "citizen_profile": {
+                    "citizen_id": inc.get("citizen_id"),
+                    "name": inc.get("citizen_name") or "Citizen",
+                    "phone": inc.get("citizen_phone") or "",
+                    "home_police_station": resident_stn["name"],
+                },
+                "dual_dispatch": {
+                    "nearest_station_id": nearest_stn["id"],
+                    "nearest_station_name": nearest_stn["name"],
+                    "nearest_station_short": nearest_stn["short_name"],
+                    "nearest_distance_km": 0.0,
+                    "nearest_phone": nearest_stn.get("phone"),
+                    "nearest_mobile": nearest_stn.get("mobile") or nearest_stn.get("duty_mobile", ""),
+                    "nearest_incharge": nearest_stn.get("incharge"),
+                    "resident_station_id": resident_stn["id"],
+                    "resident_station_name": resident_stn["name"],
+                    "resident_station_short": resident_stn["short_name"],
+                    "resident_phone": resident_stn.get("phone"),
+                    "in_pilot_area": True,
+                    "out_of_area_warning": None,
+                    "notified_stations": [nearest_stn["name"]] if nearest_stn["id"] == resident_stn["id"] else [nearest_stn["name"], resident_stn["name"]],
+                },
+            },
+        }
+        restored += 1
+    return restored
+
+
+async def _incident_escalation_and_purge_watcher():
+    purge_ticks = 0
+    while True:
+        await asyncio.sleep(2)
+        try:
+            await process_overdue_escalations_once()
+        except Exception as exc:
+            print(f"[!] Escalation watcher error: {exc}")
+        purge_ticks += 1
+        if purge_ticks >= 1800:  # Every ~1 hour
+            purge_ticks = 0
+            try:
+                sajag_db.purge_expired_evidence()
+            except Exception as exc:
+                print(f"[!] Evidence purge error: {exc}")
+
+
 @app.on_event("startup")
 async def _start_background_tasks():
     sajag_db.init_db()
+    sajag_db.sync_stations_to_db(DISTRICT_STATIONS)
+    sajag_db.purge_expired_evidence()
+    restored = restore_open_incidents_from_db()
+    if restored:
+        print(f"[+] Restored {restored} persisted open incident(s) from SQLite")
     asyncio.create_task(_controller_revocation_watcher())
+    asyncio.create_task(_incident_escalation_and_purge_watcher())
 
 
 @app.websocket("/ws/controller")
@@ -1110,12 +1480,58 @@ async def controller_endpoint(websocket: WebSocket):
                 continue
 
             target_id = msg.get("targetId")
+            msg_type = msg.get("type")
+
+            if msg_type == "incident_ack":
+                inc_id = msg.get("incident_id") or (active_targets.get(target_id, {}).get("meta", {}).get("incident_id") if target_id else None)
+                if inc_id:
+                    inc = sajag_db.get_incident(inc_id)
+                    if inc and _is_officer_authorized_for_incident(controller_info, inc):
+                        updated = sajag_db.acknowledge_incident(inc_id, auth_data["officer_id"], station["id"], ip=ip)
+                        t_entry = active_targets.get(inc["target_id"])
+                        if t_entry and updated:
+                            t_entry["meta"]["acknowledged_at"] = updated["acknowledged_at"]
+                            t_entry["meta"]["acknowledged_by"] = updated["acknowledged_by"]
+                            t_entry["meta"]["acknowledged_station_id"] = updated["acknowledged_station_id"]
+                            t_entry["meta"]["status"] = updated["status"]
+                        ack_payload = json.dumps({
+                            "type": "incident_acknowledged",
+                            "incident_id": updated["incident_id"],
+                            "targetId": updated["target_id"],
+                            "acknowledged_by": updated["acknowledged_by"],
+                            "acknowledged_station_id": updated["acknowledged_station_id"],
+                            "acknowledged_at": updated["acknowledged_at"],
+                        })
+                        for ctrl in list(controller_sockets.keys()):
+                            try:
+                                await ctrl.send_text(ack_payload)
+                            except Exception:
+                                controller_sockets.pop(ctrl, None)
+                continue
+
             # Forward signaling / dispatch commands ONLY if this Thana is authorized for that target
             if target_id and target_id in active_targets:
                 target_entry = active_targets[target_id]
                 if not is_controller_authorized_for_target(controller_info, target_entry["meta"]):
                     print(f"[!] Privacy Block: {station['id']} tried accessing unauthorized target {target_id}")
                     continue
+
+                if msg_type == "request_offer":
+                    inc_id = target_entry.get("meta", {}).get("incident_id")
+                    if inc_id:
+                        sajag_db.record_incident_event(
+                            incident_id=inc_id,
+                            event_type="stream_open",
+                            actor=auth_data["officer_id"],
+                            station_id=station["id"],
+                            detail={"target_id": target_id, "controller_id": controller_id},
+                        )
+                    sajag_db.log_audit(
+                        "STREAM_OPENED",
+                        actor=auth_data["officer_id"],
+                        ip=ip,
+                        detail=f"incident={inc_id or '-'}, target={target_id}, station={station['id']}",
+                    )
 
                 msg["controllerId"] = controller_id
                 msg["station_id"] = station["id"]
