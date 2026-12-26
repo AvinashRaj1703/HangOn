@@ -1874,17 +1874,40 @@
         }
         initTargetWsCandidates();
 
-        const rtcConfig = {
-            iceServers: [
-                { urls: "stun:stun.l.google.com:19302" },
-                { urls: "stun:stun1.l.google.com:19302" },
-                { urls: "stun:stun2.l.google.com:19302" },
-                { urls: "stun:stun3.l.google.com:19302" },
-                { urls: "stun:stun4.l.google.com:19302" },
-                { urls: "stun:stun.cloudflare.com:3478" }
-            ],
-            iceCandidatePoolSize: 10
+        let rtcConfig = {
+            iceServers: [],
+            iceCandidatePoolSize: 4
         };
+        let iceConfigFetchedAt = 0;
+
+        async function ensureIceConfigLoaded(force = false) {
+            const jwt = getCitizenJwt();
+            if (!jwt) return rtcConfig;
+            if (!force && rtcConfig.iceServers && rtcConfig.iceServers.length > 0 && (Date.now() - iceConfigFetchedAt) < 1800000) {
+                return rtcConfig;
+            }
+            try {
+                const resp = await fetch(`${getConfiguredServerOrigin()}/api/webrtc/ice-config`, {
+                    headers: {
+                        'Authorization': `Bearer ${jwt}`,
+                        'X-Device-Id': getOrCreateDeviceId()
+                    }
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (Array.isArray(data.iceServers)) {
+                        rtcConfig = {
+                            iceServers: data.iceServers,
+                            iceCandidatePoolSize: data.iceCandidatePoolSize || 4
+                        };
+                        iceConfigFetchedAt = Date.now();
+                    }
+                }
+            } catch (e) {
+                console.warn("[ICE] Could not fetch server ICE config:", e);
+            }
+            return rtcConfig;
+        }
 
         let ws;
         const peerConnections = new Map(); // controllerId -> RTCPeerConnection
@@ -2051,7 +2074,7 @@
                 if (videoLive && audioLive) return localStream;
 
                 const freshStream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: currentFacingMode },
+                    video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
                     audio: true
                 });
                 localStream = freshStream;
@@ -2085,7 +2108,7 @@
                     localStream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { } });
                 }
                 const newStream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: currentFacingMode },
+                    video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
                     audio: true
                 });
                 localStream = newStream;
@@ -2539,6 +2562,142 @@
             };
         }
 
+        let adaptiveStatsTimer = null;
+        let lastStatsBytesSent = 0;
+        let lastStatsTimestamp = 0;
+        let lastStatsPacketsLost = 0;
+        let lastStatsPacketsSent = 0;
+        let consecutivePoorTicks = 0;
+
+        async function applyAdaptiveVideoBitrate(pc, maxBitrateBps, maxFps = 15, scaleDown = 1.0) {
+            if (!pc) return;
+            for (const sender of pc.getSenders()) {
+                if (sender.track && sender.track.kind === 'video') {
+                    try {
+                        const params = sender.getParameters ? sender.getParameters() : {};
+                        if (!params.encodings || params.encodings.length === 0) {
+                            params.encodings = [{}];
+                        }
+                        params.encodings[0].maxBitrate = maxBitrateBps;
+                        params.encodings[0].maxFramerate = maxFps;
+                        if (scaleDown >= 1.0) {
+                            params.encodings[0].scaleResolutionDownBy = scaleDown;
+                        }
+                        await sender.setParameters(params);
+                    } catch (e) { }
+                }
+            }
+        }
+
+        function startAdaptiveBitrateMonitor() {
+            if (adaptiveStatsTimer) clearInterval(adaptiveStatsTimer);
+            lastStatsBytesSent = 0;
+            lastStatsTimestamp = Date.now();
+            lastStatsPacketsLost = 0;
+            lastStatsPacketsSent = 0;
+            consecutivePoorTicks = 0;
+
+            adaptiveStatsTimer = setInterval(async () => {
+                if (!isSosActive || peerConnections.size === 0) return;
+                const firstPc = peerConnections.values().next().value;
+                if (!firstPc || firstPc.connectionState === 'closed') return;
+
+                try {
+                    const stats = await firstPc.getStats();
+                    let bytesSent = 0;
+                    let packetsSent = 0;
+                    let packetsLost = 0;
+                    let rttMs = null;
+                    let usingTurn = false;
+
+                    stats.forEach(report => {
+                        if (report.type === 'outbound-rtp' && report.kind === 'video') {
+                            bytesSent += report.bytesSent || 0;
+                            packetsSent += report.packetsSent || 0;
+                        } else if (report.type === 'outbound-rtp' && report.kind === 'audio') {
+                            bytesSent += report.bytesSent || 0;
+                        } else if (report.type === 'remote-inbound-rtp') {
+                            packetsLost += report.packetsLost || 0;
+                            if (typeof report.roundTripTime === 'number') {
+                                rttMs = Math.round(report.roundTripTime * 1000);
+                            }
+                        } else if (report.type === 'candidate-pair' && report.state === 'succeeded' && report.nominated) {
+                            if (typeof report.currentRoundTripTime === 'number') {
+                                rttMs = Math.round(report.currentRoundTripTime * 1000);
+                            }
+                            const localCand = stats.get(report.localCandidateId);
+                            const remoteCand = stats.get(report.remoteCandidateId);
+                            if ((localCand && localCand.candidateType === 'relay') ||
+                                (remoteCand && remoteCand.candidateType === 'relay')) {
+                                usingTurn = true;
+                            }
+                        }
+                    });
+
+                    const now = Date.now();
+                    const dtSec = Math.max(1.0, (now - lastStatsTimestamp) / 1000.0);
+                    const deltaBytes = Math.max(0, bytesSent - lastStatsBytesSent);
+                    const bitrateKbps = Math.round((deltaBytes * 8) / (dtSec * 1000));
+
+                    const deltaPktsSent = Math.max(1, packetsSent - lastStatsPacketsSent);
+                    const deltaPktsLost = Math.max(0, packetsLost - lastStatsPacketsLost);
+                    const lossPct = Math.min(100, Math.round((deltaPktsLost / deltaPktsSent) * 1000) / 10);
+
+                    lastStatsBytesSent = bytesSent;
+                    lastStatsTimestamp = now;
+                    lastStatsPacketsSent = packetsSent;
+                    lastStatsPacketsLost = packetsLost;
+
+                    let quality = 'good';
+                    let mode = 'video_360p_15fps';
+                    const isPoorNet = (rttMs !== null && rttMs >= 600) || lossPct >= 10.0;
+                    const isFairNet = (rttMs !== null && rttMs >= 250) || lossPct >= 3.0;
+
+                    if (isPoorNet) {
+                        consecutivePoorTicks++;
+                        quality = 'poor';
+                    } else if (isFairNet) {
+                        consecutivePoorTicks = 0;
+                        quality = 'fair';
+                    } else {
+                        consecutivePoorTicks = 0;
+                        quality = 'good';
+                    }
+
+                    // Adapt all active PeerConnections
+                    for (const pc of peerConnections.values()) {
+                        const vTracks = localStream ? localStream.getVideoTracks() : [];
+                        if (quality === 'poor' && consecutivePoorTicks >= 2) {
+                            mode = 'audio_gps_only';
+                            vTracks.forEach(t => { t.enabled = false; });
+                            await applyAdaptiveVideoBitrate(pc, 64000, 5, 2.0);
+                        } else if (quality === 'fair') {
+                            mode = 'video_360p_reduced';
+                            vTracks.forEach(t => { t.enabled = true; });
+                            await applyAdaptiveVideoBitrate(pc, 350000, 10, 1.5);
+                        } else {
+                            mode = 'video_360p_15fps';
+                            vTracks.forEach(t => { t.enabled = true; });
+                            await applyAdaptiveVideoBitrate(pc, 700000, 15, 1.0);
+                        }
+                    }
+
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({
+                            type: 'webrtc_stats',
+                            bitrate_kbps: bitrateKbps,
+                            rtt_ms: rttMs,
+                            packet_loss_pct: lossPct,
+                            quality,
+                            mode,
+                            using_turn: usingTurn,
+                            bytes_sent: bytesSent
+                        }));
+                    }
+                } catch (e) { }
+            }, 4000);
+        }
+
         async function sendOffer(controllerId = "DEFAULT") {
             const ctrlKey = controllerId || "DEFAULT";
             const existingPc = peerConnections.get(ctrlKey);
@@ -2550,6 +2709,7 @@
                 } catch (e) { }
             }
 
+            await ensureIceConfigLoaded();
             await ensureLiveMediaStreamAndReplace();
 
             const newPc = new RTCPeerConnection(rtcConfig);
@@ -2562,7 +2722,9 @@
                         newPc.addTrack(track, localStream);
                     }
                 });
+                await applyAdaptiveVideoBitrate(newPc, 700000, 15, 1.0);
             }
+            startAdaptiveBitrateMonitor();
 
             newPc.onicecandidate = (event) => {
                 if (event.candidate && ws && ws.readyState === WebSocket.OPEN) {

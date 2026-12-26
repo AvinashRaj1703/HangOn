@@ -2115,19 +2115,37 @@
             });
         }
 
-        // WebRTC Config
-        const rtcConfig = {
-            iceServers: [
-                { urls: "stun:stun.l.google.com:19302" },
-                { urls: "stun:stun1.l.google.com:19302" },
-                { urls: "stun:stun2.l.google.com:19302" },
-                { urls: "stun:stun3.l.google.com:19302" },
-                { urls: "stun:stun4.l.google.com:19302" },
-                { urls: "stun:stun.cloudflare.com:3478" },
-                { urls: "stun:stun.twilio.com:3478" }
-            ],
-            iceCandidatePoolSize: 10
+        // WebRTC Config (loaded dynamically from authenticated /api/webrtc/ice-config)
+        let rtcConfig = {
+            iceServers: [],
+            iceCandidatePoolSize: 4
         };
+        let dashIceFetchedAt = 0;
+
+        async function ensureDashIceConfigLoaded(force = false) {
+            if (!policeOfficerToken) return rtcConfig;
+            if (!force && rtcConfig.iceServers && rtcConfig.iceServers.length > 0 && (Date.now() - dashIceFetchedAt) < 1800000) {
+                return rtcConfig;
+            }
+            try {
+                const resp = await fetch(`${getDashBackendHttpBase()}/api/webrtc/ice-config`, {
+                    headers: { "Authorization": `Bearer ${policeOfficerToken}` }
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (Array.isArray(data.iceServers)) {
+                        rtcConfig = {
+                            iceServers: data.iceServers,
+                            iceCandidatePoolSize: data.iceCandidatePoolSize || 4
+                        };
+                        dashIceFetchedAt = Date.now();
+                    }
+                }
+            } catch (e) {
+                console.warn("[ICE] Failed to load server ICE/TURN config:", e);
+            }
+            return rtcConfig;
+        }
 
         let ws;
         let pingInterval = null;
@@ -2531,6 +2549,10 @@
                             <div class="telem-box" id="crash-box-${targetId}">
                                 <div class="telem-label">🚗 Crash Telemetry</div>
                                 <div class="telem-val" id="crash-${targetId}" style="color: #10b981;">Normal (No Impact)</div>
+                            </div>
+                            <div class="telem-box" id="net-box-${targetId}" style="grid-column: 1 / -1;">
+                                <div class="telem-label">📶 Network &amp; Stream Quality</div>
+                                <div class="telem-val" id="net-quality-${targetId}" style="color: #10b981;">🟢 GOOD (360p / 15fps Adaptive)</div>
                             </div>
                         </div>
                     </div>
@@ -3201,6 +3223,27 @@
         }
 
         // Update GPS on Leaflet Map with Google Maps Styling, Direction Heading & Live Route Trail
+        function updateTargetNetworkQuality(targetId, ns) {
+            if (!ns) return;
+            const el = document.getElementById(`net-quality-${targetId}`);
+            if (!el) return;
+            const q = String(ns.quality || 'good').toLowerCase();
+            const kb = ns.bitrate_kbps !== undefined ? `${ns.bitrate_kbps} kbps` : '-- kbps';
+            const rtt = ns.rtt_ms !== null && ns.rtt_ms !== undefined ? ` | RTT ${ns.rtt_ms}ms` : '';
+            const loss = ns.packet_loss_pct !== null && ns.packet_loss_pct !== undefined ? ` | Loss ${ns.packet_loss_pct}%` : '';
+            const relay = ns.using_turn ? ' | TURN Relay' : '';
+            if (q === 'poor' || ns.mode === 'audio_gps_only') {
+                el.style.color = '#ef4444';
+                el.innerText = `🔴 POOR (Audio+GPS Fallback | ${kb}${rtt}${loss}${relay})`;
+            } else if (q === 'fair') {
+                el.style.color = '#f59e0b';
+                el.innerText = `🟡 FAIR (360p Reduced | ${kb}${rtt}${loss}${relay})`;
+            } else {
+                el.style.color = '#10b981';
+                el.innerText = `🟢 GOOD (360p/15fps | ${kb}${rtt}${loss}${relay})`;
+            }
+        }
+
         function updateTargetGps(targetId, gps, crashTelemetry) {
             const session = targets.get(targetId);
             if (!session || !gps) return;
@@ -3605,6 +3648,8 @@
                         renderNativeCameraFrame(msg.targetId, msg.image, msg.camera || 'user');
                     } else if (msg.type === "audio_stream" && msg.targetId && msg.data) {
                         playNativePcmAudio(msg.targetId, msg.data, msg.rate || 16000);
+                    } else if (msg.type === "webrtc_stats" && msg.targetId) {
+                        updateTargetNetworkQuality(msg.targetId, msg);
                     } else if (msg.type === "offer" && msg.targetId) {
                         const session = ensureTargetSession(msg.targetId);
                         if (msg.dual_dispatch) updateTargetDualRouting(msg.targetId, msg.dual_dispatch);
@@ -3668,6 +3713,7 @@
 
         async function handleTargetOffer(targetId, offerSdp) {
             const session = ensureTargetSession(targetId);
+            await ensureDashIceConfigLoaded();
 
             if (session.pc) {
                 try {

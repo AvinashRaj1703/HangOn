@@ -5,6 +5,7 @@ import json
 import math
 import hmac
 import hashlib
+import base64
 import secrets
 import smtplib
 import asyncio
@@ -57,6 +58,62 @@ SOS_RATE_LIMIT_COUNT = 3
 SOS_RATE_LIMIT_WINDOW_SECONDS = 10 * 60
 WS_MAX_MSG_BYTES = 65536
 WS_MAX_MSGS_PER_SEC = 25
+
+
+def get_turn_secret() -> str:
+    return (os.environ.get("TURN_SECRET") or "").strip()
+
+
+def get_turn_host() -> str:
+    custom = (os.environ.get("TURN_HOST") or "").strip()
+    if custom:
+        return custom
+    srv_url = (os.environ.get("SERVER_URL") or "").strip()
+    if srv_url:
+        try:
+            parsed = urllib.parse.urlparse(srv_url if "://" in srv_url else f"https://{srv_url}")
+            if parsed.hostname:
+                return parsed.hostname
+        except Exception:
+            pass
+    return "localhost"
+
+
+def get_turn_port() -> int:
+    try:
+        return int(os.environ.get("TURN_PORT", "3478"))
+    except Exception:
+        return 3478
+
+
+def get_turn_tls_port() -> int:
+    try:
+        return int(os.environ.get("TURN_TLS_PORT", "443"))
+    except Exception:
+        return 443
+
+
+def get_turn_ttl_seconds() -> int:
+    try:
+        return max(60, int(os.environ.get("TURN_CREDENTIAL_TTL_SECONDS", "3600")))
+    except Exception:
+        return 3600
+
+
+def generate_turn_rest_credentials(actor_id: str, secret: str, ttl_seconds: int = 3600) -> Tuple[str, str, int]:
+    expiry = int(time.time()) + int(ttl_seconds)
+    username = f"{expiry}:{actor_id}"
+    digest = hmac.new(secret.encode("utf-8"), username.encode("utf-8"), hashlib.sha1).digest()
+    credential = base64.b64encode(digest).decode("ascii")
+    return username, credential, int(ttl_seconds)
+
+
+STREAM_METRICS = {
+    "total_streams_started": 0,
+    "turn_credentials_issued": 0,
+    "ws_bytes_received": 0,
+    "ws_bytes_sent": 0,
+}
 
 
 def get_ack_timeout_seconds() -> float:
@@ -1016,6 +1073,125 @@ async def verify_audit_chain_endpoint(request: Request):
     return {"success": True, "valid": valid, "count": count, "broken_id": broken_id}
 
 
+@app.get("/api/webrtc/ice-config")
+async def get_webrtc_ice_config(request: Request):
+    token = _extract_bearer_token(request)
+    device_id = (request.headers.get("x-device-id") or "").strip() or None
+    actor_id = None
+    role = None
+
+    police = verify_police_token(token) if token else None
+    if police:
+        actor_id = police["officer_id"]
+        role = "police"
+    else:
+        citizen = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id) if token else None
+        if citizen:
+            actor_id = citizen["citizen_id"]
+            role = "citizen"
+
+    if not actor_id:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized: Valid token required for ICE config."})
+
+    turn_secret = get_turn_secret()
+    turn_host = get_turn_host()
+    turn_port = get_turn_port()
+    turn_tls_port = get_turn_tls_port()
+    ttl = get_turn_ttl_seconds()
+
+    ice_servers = []
+    if turn_secret:
+        username, credential, _ = generate_turn_rest_credentials(actor_id, turn_secret, ttl_seconds=ttl)
+        ice_servers.append({
+            "urls": [
+                f"turn:{turn_host}:{turn_port}?transport=udp",
+                f"turn:{turn_host}:{turn_port}?transport=tcp",
+            ],
+            "username": username,
+            "credential": credential,
+        })
+        # Restrictive-network fallback over TCP/443 and TLS/443
+        ice_servers.append({
+            "urls": [
+                f"turn:{turn_host}:{turn_tls_port}?transport=tcp",
+                f"turns:{turn_host}:{turn_tls_port}?transport=tcp",
+            ],
+            "username": username,
+            "credential": credential,
+        })
+        STREAM_METRICS["turn_credentials_issued"] += 1
+
+    stun_env = (os.environ.get("STUN_URL") or "").strip()
+    stun_urls = [u.strip() for u in stun_env.split(",") if u.strip()] if stun_env else [f"stun:{turn_host}:{turn_port}"]
+    ice_servers.append({"urls": stun_urls})
+
+    return {
+        "success": True,
+        "role": role,
+        "turn_enabled": bool(turn_secret),
+        "ttl_seconds": ttl,
+        "iceCandidatePoolSize": 4,
+        "iceServers": ice_servers,
+        "adaptive_profile": {
+            "width": 640,
+            "height": 360,
+            "fps": 15,
+            "max_bitrate_bps": 700000,
+            "fair_bitrate_bps": 350000,
+            "audio_gps_fallback": True,
+        },
+    }
+
+
+@app.get("/api/police/metrics")
+async def get_server_metrics(request: Request):
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+
+    per_target = {}
+    est_bw_kbps = 0.0
+    reported_bytes = 0
+    turn_active = 0
+    active_sos_count = 0
+
+    for t_id, t_entry in active_targets.items():
+        meta = t_entry.get("meta") or {}
+        if meta.get("sos_active"):
+            active_sos_count += 1
+        ns = meta.get("network_stats") or {}
+        bw = float(ns.get("bitrate_kbps") or 0.0)
+        est_bw_kbps += bw
+        reported_bytes += int(ns.get("bytes_sent") or 0)
+        if ns.get("using_turn"):
+            turn_active += 1
+        per_target[t_id] = {
+            "incident_id": meta.get("incident_id"),
+            "sos_active": bool(meta.get("sos_active")),
+            "quality": ns.get("quality", "unknown"),
+            "mode": ns.get("mode", "standby"),
+            "bitrate_kbps": round(bw, 1),
+            "rtt_ms": ns.get("rtt_ms"),
+            "packet_loss_pct": ns.get("packet_loss_pct"),
+            "using_turn": bool(ns.get("using_turn", False)),
+        }
+
+    return {
+        "success": True,
+        "concurrent_streams": active_sos_count,
+        "connected_targets": len(active_targets),
+        "connected_controllers": len(controller_sockets),
+        "total_streams_started": STREAM_METRICS["total_streams_started"],
+        "estimated_bandwidth_kbps": round(est_bw_kbps, 2),
+        "total_bytes_relayed": STREAM_METRICS["ws_bytes_received"] + STREAM_METRICS["ws_bytes_sent"] + reported_bytes,
+        "ws_bytes_received": STREAM_METRICS["ws_bytes_received"],
+        "ws_bytes_sent": STREAM_METRICS["ws_bytes_sent"],
+        "turn_credentials_issued": STREAM_METRICS["turn_credentials_issued"],
+        "turn_active_streams": turn_active,
+        "per_target": per_target,
+    }
+
+
 @app.get("/api/health")
 async def health_check():
     return {
@@ -1094,9 +1270,11 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
     try:
         while True:
             raw_data = await websocket.receive_text()
+            raw_size = len(raw_data.encode("utf-8"))
+            STREAM_METRICS["ws_bytes_received"] += raw_size
 
             # Enforce max message size (64 KB)
-            if len(raw_data.encode("utf-8")) > WS_MAX_MSG_BYTES:
+            if raw_size > WS_MAX_MSG_BYTES:
                 sajag_db.log_audit("CITIZEN_WS_OVERSIZE", actor=citizen_id, ip=ip, detail=f"bytes={len(raw_data.encode('utf-8'))}")
                 try:
                     await websocket.send_text(json.dumps({"type": "error", "error": "Message exceeds 64 KB size limit."}))
@@ -1191,6 +1369,7 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                             except Exception:
                                 pass
                             continue
+                        STREAM_METRICS["total_streams_started"] += 1
                         sajag_db.log_audit(
                             "SOS_DRILL_TRIGGERED" if wants_drill else "SOS_TRIGGERED",
                             actor=citizen_id,
@@ -1213,6 +1392,17 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                         meta["battery"] = msg["battery"]
                     elif msg_type == "camera_info" and "camera" in msg:
                         meta["camera"] = msg["camera"]
+                    elif msg_type == "webrtc_stats":
+                        meta["network_stats"] = {
+                            "bitrate_kbps": float(msg.get("bitrate_kbps") or 0.0),
+                            "rtt_ms": msg.get("rtt_ms"),
+                            "packet_loss_pct": msg.get("packet_loss_pct"),
+                            "quality": str(msg.get("quality") or "good"),
+                            "mode": str(msg.get("mode") or "video_360p"),
+                            "using_turn": bool(msg.get("using_turn", False)),
+                            "bytes_sent": int(msg.get("bytes_sent") or 0),
+                            "updated_at": time.time(),
+                        }
 
                 # Compute Dynamic Dual-Station Police Routing using DB resident_stn + live GPS
                 lat = meta.get("gps", {}).get("lat") if meta.get("gps") else None
@@ -1379,6 +1569,7 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                                 continue
 
                             await ctrl.send_text(payload)
+                            STREAM_METRICS["ws_bytes_sent"] += len(payload.encode("utf-8"))
                         except Exception:
                             controller_sockets.pop(ctrl, None)
                     else:
