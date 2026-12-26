@@ -126,6 +126,20 @@ Access the services:
 
 ---
 
+## 🗺️ Kaimur Pilot Station Directory & Pre-Go-Live Verification (`stations.json`)
+
+> [!IMPORTANT]
+> **SP Office Verification Required Before Go-Live:** All police station telephone numbers, duty mobile numbers, and GPS coordinates in `stations.json` are seeded pilot data (`verified_with_sp: false`) and **must be verified with the Kaimur District SP office before pilot launch**. Unverified numbers must never be presented to citizens or officers as official.
+
+* Police station configuration lives in `stations.json` (not hardcoded in Python) with fields: `id`, `name`, `short_name`, `lat`, `lng`, `phone`, `duty_mobile`, `active`, `verified_with_sp`, and optional `polygon` (`[[lat, lng], ...]`).
+* **Startup Validation:** On boot, `validate_stations_config()` warns about duplicate phone/duty numbers across stations (for example, Mohania & Durgawati sharing `9031826579`, or Kucchila & Nuaon sharing `06187-253308`) and unverified entries.
+* **Geofence & Routing Order:**
+  1. Outside Kaimur District bounds, the server rejects station routing and informs the citizen: `"pilot covers only Kaimur, call 112 now"`.
+  2. Missing GPS coordinates (`null`) never default to "inside".
+  3. Inside Kaimur, routing evaluates optional per-station `polygon` jurisdiction boundaries first (point-in-polygon), then falls back to nearest Haversine distance across active stations.
+
+---
+
 ## 🔒 Security & Privacy Architecture
 
 * **Zero Pre-SOS Transmission:** Camera, microphone, and location tracking remain strictly dormant in Armed Standby mode until explicitly triggered by the user or confirmed high-G impact.

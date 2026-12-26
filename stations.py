@@ -1,209 +1,228 @@
-# Kaimur District Official Police Stations Directory (Pilot Launch Project, Bihar)
-# Source: District Administration Kaimur (kaimur.nic.in / Bihar Police)
-DISTRICT_STATIONS = [
-    {
-        "id": "STN-BHABHUA",
-        "name": "Bhabhua Police Station (भभुआ थाना)",
-        "short_name": "Bhabhua",
-        "jurisdiction": "District Headquarters, Civil Lines, Collectorate, Bhabhua Urban",
-        "lat": 25.0417,
-        "lng": 83.6128,
-        "pcr_unit": "BHABHUA-PCR-1",
-        "phone": "06189-223227",
-        "mobile": "9031826571",
-        "incharge": "SHO Bhabhua"
-    },
-    {
-        "id": "STN-BHAGWANPUR",
-        "name": "Bhagwanpur Police Station (भगवानपुर थाना)",
-        "short_name": "Bhagwanpur",
-        "jurisdiction": "Mundeshwari Dham Temple Zone, Bhagwanpur Block, Foothills",
-        "lat": 24.9588,
-        "lng": 83.6059,
-        "pcr_unit": "BHAGWANPUR-PCR-2",
-        "phone": "06189-264247",
-        "mobile": "9031826585",
-        "incharge": "SHO Bhagwanpur"
-    },
-    {
-        "id": "STN-ADHAURA",
-        "name": "Adhaura Police Station (अधौरा थाना)",
-        "short_name": "Adhaura",
-        "jurisdiction": "Adhaura Plateau, Forest Reserve, Kaimur Wildlife Hills Corridor",
-        "lat": 24.6974,
-        "lng": 83.6096,
-        "pcr_unit": "ADHAURA-HILL-PATROL",
-        "phone": "06180-269228",
-        "mobile": "9031826595",
-        "incharge": "SHO Adhaura"
-    },
-    {
-        "id": "STN-SONHAN",
-        "name": "Sonhan Police Station (सोनहन थाना)",
-        "short_name": "Sonhan",
-        "jurisdiction": "Sonhan, Dumri, East Bhabhua Rural Zone",
-        "lat": 25.0400,
-        "lng": 83.6550,
-        "pcr_unit": "SONHAN-PCR-3",
-        "phone": "06189-266278",
-        "mobile": "9031826572",
-        "incharge": "SHO Sonhan"
-    },
-    {
-        "id": "STN-KARAMCHAT",
-        "name": "Karamchat Police Station (करमचट थाना)",
-        "short_name": "Karamchat",
-        "jurisdiction": "Karamchat Dam, Durgavati Reservoir catchment, Rampur South",
-        "lat": 24.8440,
-        "lng": 83.7141,
-        "pcr_unit": "KARAMCHAT-PCR-4",
-        "phone": "06189-258347",
-        "mobile": "9031826574",
-        "incharge": "SHO Karamchat"
-    },
-    {
-        "id": "STN-BELAON",
-        "name": "Belaon Police Station (बेलांव थाना)",
-        "short_name": "Belaon",
-        "jurisdiction": "Rampur Block, Belaon Market, Durgavati Canal corridor",
-        "lat": 24.9527,
-        "lng": 83.7045,
-        "pcr_unit": "BELAON-PCR-5",
-        "phone": "06189-235627",
-        "mobile": "9031826573",
-        "incharge": "SHO Belaon"
-    },
-    {
-        "id": "STN-CHAND",
-        "name": "Chand Police Station (चांद थाना)",
-        "short_name": "Chand",
-        "jurisdiction": "Chand Block, UP-Bihar Inter-State Border, Chandauli Corridor",
-        "lat": 25.1150,
-        "lng": 83.3960,
-        "pcr_unit": "CHAND-BORDER-PCR",
-        "phone": "06189-261033",
-        "mobile": "9031826582",
-        "incharge": "SHO Chand"
-    },
-    {
-        "id": "STN-CHAINPUR",
-        "name": "Chainpur Police Station (चैनपुर थाना)",
-        "short_name": "Chainpur",
-        "jurisdiction": "Chainpur Block, Bakhtiyar Khan Fort, West Kaimur Hills",
-        "lat": 25.0345,
-        "lng": 83.5065,
-        "pcr_unit": "CHAINPUR-PCR-6",
-        "phone": "06189-231647",
-        "mobile": "9031826583",
-        "incharge": "SHO Chainpur"
-    },
-    {
-        "id": "STN-MOHANIA",
-        "name": "Mohania Police Station (मोहनिया थाना)",
-        "short_name": "Mohania",
-        "jurisdiction": "Mohania Sub-Division, GT Road (NH-19), Bhabua Road Railway Jn",
-        "lat": 25.1678,
-        "lng": 83.6189,
-        "pcr_unit": "MOHANIA-HIGHWAY-PCR",
-        "phone": "06187-222216",
-        "mobile": "9031826579",
-        "incharge": "SHO Mohania"
-    },
-    {
-        "id": "STN-DURGAWATI",
-        "name": "Durgawati Police Station (दुर्गावती थाना)",
-        "short_name": "Durgawati",
-        "jurisdiction": "Durgawati Block, NH-19 Toll Corridor, UP border gateway",
-        "lat": 25.2114,
-        "lng": 83.5308,
-        "pcr_unit": "DURGAWATI-PCR-7",
-        "phone": "06187-221641",
-        "mobile": "9031826579",
-        "incharge": "SHO Durgawati"
-    },
-    {
-        "id": "STN-KUDRA",
-        "name": "Kudra Police Station (कुदरा थाना)",
-        "short_name": "Kudra",
-        "jurisdiction": "Kudra Block, Jahanabad Market, Industrial Rice Mills Corridor, NH-19",
-        "lat": 25.0500,
-        "lng": 83.7400,
-        "pcr_unit": "KUDRA-PCR-8",
-        "phone": "06187-255237",
-        "mobile": "9031826575",
-        "incharge": "SHO Kudra"
-    },
-    {
-        "id": "STN-RAMGARH",
-        "name": "Ramgarh Police Station (रामगढ़ थाना)",
-        "short_name": "Ramgarh",
-        "jurisdiction": "Ramgarh Block, North Kaimur, Chausa Border Corridor",
-        "lat": 25.2889,
-        "lng": 83.6536,
-        "pcr_unit": "RAMGARH-PCR-9",
-        "phone": "06187-244233",
-        "mobile": "9031826578",
-        "incharge": "SHO Ramgarh"
-    },
-    {
-        "id": "STN-KURDHNI",
-        "name": "Kurdhni Police Station (कुढ़नी थाना)",
-        "short_name": "Kurdhni",
-        "jurisdiction": "Kurdhni, Chenari/Rohtas border agrarian belt, Kudra South",
-        "lat": 25.0100,
-        "lng": 83.7800,
-        "pcr_unit": "KURDHNI-PCR-10",
-        "phone": "06184-242962",
-        "mobile": "9031826589",
-        "incharge": "SHO Kurdhni"
-    },
-    {
-        "id": "STN-KUCCHILA",
-        "name": "Kucchila Police Station (कुच्छीला थाना)",
-        "short_name": "Kucchila",
-        "jurisdiction": "Kucchila, Mukhraon, Nuaon North, Inter-District border",
-        "lat": 25.3100,
-        "lng": 83.7600,
-        "pcr_unit": "KUCCHILA-PCR-11",
-        "phone": "06187-253308",
-        "mobile": "9031826577",
-        "incharge": "SHO Kucchila"
-    },
-    {
-        "id": "STN-NUAON",
-        "name": "Nuaon Police Station (नुआंव थाना)",
-        "short_name": "Nuaon",
-        "jurisdiction": "Nuaon Block, Karmath, North-East Kaimur plain",
-        "lat": 25.3200,
-        "lng": 83.8400,
-        "pcr_unit": "NUAON-PCR-12",
-        "phone": "06187-253308",
-        "mobile": "9031826590",
-        "incharge": "SHO Nuaon"
-    },
-    {
-        "id": "STN-LOHRA",
-        "name": "Lohra Police Station (लोहरा थाना)",
-        "short_name": "Lohra",
-        "jurisdiction": "Lohra, Adhaura-Chainpur Hill Border, Southern Highlands",
-        "lat": 24.9973,
-        "lng": 83.4654,
-        "pcr_unit": "LOHRA-HILL-PATROL",
-        "phone": "06189-223211",
-        "mobile": "9031826597",
-        "incharge": "SHO Lohra"
-    }
-]
+import json
+import math
+import os
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-def resolve_station(station_ref: str = None) -> dict:
-    """Resolves a Kaimur Police Station strictly by ID, full name, or short name."""
+def get_stations_path() -> str:
+    custom = (os.environ.get("SAJAG_STATIONS_PATH") or "").strip()
+    return os.path.abspath(custom) if custom else os.path.join(BASE_DIR, "stations.json")
+
+
+def _normalize_station(raw: Dict[str, Any]) -> Dict[str, Any]:
+    stn = dict(raw)
+    stn["id"] = str(stn.get("id") or "").strip()
+    stn["name"] = str(stn.get("name") or "").strip()
+    stn["short_name"] = str(stn.get("short_name") or stn["name"] or stn["id"]).strip()
+    stn["lat"] = float(stn["lat"])
+    stn["lng"] = float(stn["lng"])
+    stn["phone"] = str(stn.get("phone") or "").strip()
+    duty = str(stn.get("duty_mobile") or stn.get("mobile") or "").strip()
+    stn["duty_mobile"] = duty
+    stn["mobile"] = duty
+    stn["active"] = bool(stn.get("active", True))
+    stn["verified_with_sp"] = bool(stn.get("verified_with_sp", False))
+    stn["polygon"] = stn.get("polygon") or []
+    return stn
+
+
+def load_stations(path: Optional[str] = None, update_global: bool = True) -> List[Dict[str, Any]]:
+    target_path = path or get_stations_path()
+    with open(target_path, "r", encoding="utf-8") as f:
+        raw_list = json.load(f)
+    if not isinstance(raw_list, list) or not raw_list:
+        raise ValueError(f"Stations config {target_path} must be a non-empty JSON list.")
+    stations = [_normalize_station(item) for item in raw_list]
+    if update_global:
+        DISTRICT_STATIONS[:] = stations
+    return stations
+
+
+DISTRICT_STATIONS: List[Dict[str, Any]] = []
+load_stations(update_global=True)
+
+
+def get_active_stations(stations: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    source = stations if stations is not None else DISTRICT_STATIONS
+    return [s for s in source if s.get("active", True)]
+
+
+def _normalize_phone_digits(raw: str) -> str:
+    digits = re.sub(r"\D", "", str(raw or ""))
+    if len(digits) > 10 and digits.startswith("91"):
+        digits = digits[-10:]
+    return digits
+
+
+def validate_stations_config(stations: Optional[List[Dict[str, Any]]] = None, log_warnings: bool = True) -> List[str]:
+    source = stations if stations is not None else DISTRICT_STATIONS
+    warnings: List[str] = []
+
+    seen_ids: Dict[str, str] = {}
+    phone_map: Dict[str, List[str]] = {}
+    mobile_map: Dict[str, List[str]] = {}
+    unverified_count = 0
+
+    for idx, stn in enumerate(source):
+        sid = str(stn.get("id") or f"ROW-{idx}").strip()
+        if sid in seen_ids:
+            warnings.append(f"Duplicate station id '{sid}'.")
+        seen_ids[sid] = stn.get("name", sid)
+
+        if stn.get("lat") is None or stn.get("lng") is None:
+            warnings.append(f"Station '{sid}' is missing lat/lng coordinates.")
+
+        p_digits = _normalize_phone_digits(stn.get("phone", ""))
+        if p_digits:
+            phone_map.setdefault(p_digits, []).append(sid)
+
+        m_digits = _normalize_phone_digits(stn.get("duty_mobile") or stn.get("mobile") or "")
+        if m_digits:
+            mobile_map.setdefault(m_digits, []).append(sid)
+
+        if not stn.get("verified_with_sp", False):
+            unverified_count += 1
+
+    for num, sids in phone_map.items():
+        if len(sids) > 1:
+            warnings.append(
+                f"Duplicate landline phone number '{num}' shared by stations: {', '.join(sids)}."
+            )
+    for num, sids in mobile_map.items():
+        if len(sids) > 1:
+            warnings.append(
+                f"Duplicate duty_mobile number '{num}' shared by stations: {', '.join(sids)}."
+            )
+
+    if unverified_count > 0:
+        warnings.append(
+            f"{unverified_count} station(s) have unverified numbers/coordinates (verified_with_sp=false). "
+            "Verify all numbers/coordinates with the District SP office before go-live; do not present them as official."
+        )
+
+    if log_warnings:
+        for w in warnings:
+            print(f"[STATION CONFIG WARNING] {w}")
+    return warnings
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    try:
+        radius_km = 6371.0
+        dlat = math.radians(lat2 - lat1)
+        dlon = math.radians(lon2 - lon1)
+        a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+        return round(radius_km * c, 2)
+    except Exception:
+        return 1.0
+
+
+def point_in_polygon(lat: float, lng: float, polygon: List[List[float]]) -> bool:
+    """Ray-casting point-in-polygon check where polygon is [[lat, lng], ...]."""
+    if not polygon or len(polygon) < 3:
+        return False
+    inside = False
+    n = len(polygon)
+    j = n - 1
+    for i in range(n):
+        yi, xi = float(polygon[i][0]), float(polygon[i][1])
+        yj, xj = float(polygon[j][0]), float(polygon[j][1])
+        intersects = ((yi > lat) != (yj > lat)) and (
+            lng < (xj - xi) * (lat - yi) / ((yj - yi) if (yj - yi) != 0 else 1e-12) + xi
+        )
+        if intersects:
+            inside = not inside
+        j = i
+    return inside
+
+
+def route_station_for_gps(
+    lat: Optional[float],
+    lng: Optional[float],
+    fallback_stn: Optional[Dict[str, Any]] = None,
+    stations: Optional[List[Dict[str, Any]]] = None,
+) -> Tuple[Optional[Dict[str, Any]], float, str]:
+    """
+    Routes GPS coordinates to the responsible active station:
+    1) Point-in-polygon match across active stations with defined jurisdiction polygons
+    2) Nearest distance (Haversine km) fallback across active stations
+    """
+    active = get_active_stations(stations)
+    if not active:
+        return fallback_stn, 0.0, "no_active_stations"
+
+    if lat is None or lng is None:
+        return fallback_stn, 0.0, "missing_gps"
+
+    poly_matches: List[Tuple[float, Dict[str, Any]]] = []
+    for stn in active:
+        poly = stn.get("polygon") or []
+        if poly and point_in_polygon(float(lat), float(lng), poly):
+            dist = haversine_km(float(lat), float(lng), stn["lat"], stn["lng"])
+            poly_matches.append((dist, stn))
+
+    if poly_matches:
+        poly_matches.sort(key=lambda item: item[0])
+        return poly_matches[0][1], poly_matches[0][0], "polygon"
+
+    nearest_stn = None
+    min_dist = float("inf")
+    for stn in active:
+        dist = haversine_km(float(lat), float(lng), stn["lat"], stn["lng"])
+        if dist < min_dist:
+            min_dist = dist
+            nearest_stn = stn
+
+    if nearest_stn is None:
+        return (fallback_stn or active[0]), 1.0, "fallback"
+    return nearest_stn, min_dist, "nearest_distance"
+
+
+def resolve_station(
+    station_ref: Optional[str] = None,
+    stations: Optional[List[Dict[str, Any]]] = None,
+    active_only: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Resolves a Kaimur Police Station by ID, full name, or short name."""
+    source = get_active_stations(stations) if active_only else (stations if stations is not None else DISTRICT_STATIONS)
     if station_ref:
         ref_clean = station_ref.strip().lower()
-        for stn in DISTRICT_STATIONS:
-            if (stn["id"].lower() == ref_clean or
-                stn["name"].lower() == ref_clean or
-                stn["short_name"].lower() == ref_clean or
-                stn["short_name"].lower() in ref_clean):
+        for stn in source:
+            if (
+                stn["id"].lower() == ref_clean
+                or stn["name"].lower() == ref_clean
+                or stn["short_name"].lower() == ref_clean
+                or stn["short_name"].lower() in ref_clean
+            ):
                 return stn
     return None
+
+
+def serialize_stations_for_client(stations: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Returns station directory with explicit verification status so unverified numbers are never marked official."""
+    source = get_active_stations(stations)
+    out = []
+    for stn in source:
+        verified = bool(stn.get("verified_with_sp", False))
+        item = {
+            "id": stn["id"],
+            "name": stn["name"],
+            "short_name": stn["short_name"],
+            "jurisdiction": stn.get("jurisdiction", ""),
+            "lat": stn["lat"],
+            "lng": stn["lng"],
+            "pcr_unit": stn.get("pcr_unit", ""),
+            "incharge": stn.get("incharge", ""),
+            "active": stn.get("active", True),
+            "verified_with_sp": verified,
+            "number_status": "VERIFIED" if verified else "UNVERIFIED - pending SP office verification",
+        }
+        if verified:
+            item["phone"] = stn.get("phone", "")
+            item["duty_mobile"] = stn.get("duty_mobile", "")
+        out.append(item)
+    return out

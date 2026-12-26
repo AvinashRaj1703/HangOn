@@ -1066,9 +1066,8 @@
                         <div class="oob-badge-text">Kaimur District Pilot Zone Boundary</div>
                     </div>
                 </div>
-                <p class="oob-message">
-                    You are currently outside the pilot covering area (Kaimur District). Direct Dual-Thana live dispatch
-                    operates within Kaimur District only.
+                <p class="oob-message" id="oobMessageText">
+                    pilot covers only Kaimur, call 112 now. Direct Dual-Thana live dispatch operates within Kaimur District only.
                 </p>
             </div>
 
@@ -1244,7 +1243,7 @@
         };
 
         function isWithinKaimurDistrict(lat, lng) {
-            if (!lat || !lng) return true; // Default true until GPS locks
+            if (lat === null || lat === undefined || lng === null || lng === undefined) return false; // Never default missing GPS to inside
             return (lat >= KAIMUR_DISTRICT_BOUNDS.minLat &&
                 lat <= KAIMUR_DISTRICT_BOUNDS.maxLat &&
                 lng >= KAIMUR_DISTRICT_BOUNDS.minLng &&
@@ -2422,6 +2421,23 @@
                         document.getElementById('emergencyCard').style.display = 'none';
                         document.getElementById('armedContainer').style.display = 'flex';
                         alert(msg.error || "SOS rate limit exceeded. Please wait before triggering another SOS.");
+                    } else if (msg.type === "out_of_pilot_area") {
+                        const warnText = msg.message || "pilot covers only Kaimur, call 112 now";
+                        const oobCard = document.getElementById('outOfBoundsAlertCard');
+                        const oobMsgEl = document.getElementById('oobMessageText');
+                        if (oobMsgEl) oobMsgEl.innerText = warnText;
+                        if (oobCard) oobCard.style.display = 'block';
+                        if (isSosActive) {
+                            isSosActive = false;
+                            isDrillSos = false;
+                            releaseScreenWakeLock();
+                            if (window.AndroidBridge && typeof window.AndroidBridge.stopNativeSosService === 'function') {
+                                try { window.AndroidBridge.stopNativeSosService(); } catch (e) { }
+                            }
+                            document.getElementById('emergencyCard').style.display = 'none';
+                            document.getElementById('armedContainer').style.display = 'flex';
+                        }
+                        alert("⚠️ " + warnText);
                     } else if (msg.type === "dual_dispatch_info" && msg.dual_dispatch) {
                         const dd = msg.dual_dispatch;
                         latestDualDispatch = dd;
@@ -2429,6 +2445,19 @@
                         const rEl = document.getElementById('dualResidentThanaText');
                         const anEl = document.getElementById('activeNearestThanaText');
                         const arEl = document.getElementById('activeResidentThanaText');
+
+                        if (dd.geofence_status === 'outside_kaimur') {
+                            const outsideHtml = `⚠️ <b>Outside Coverage:</b> ${dd.out_of_area_warning || 'pilot covers only Kaimur, call 112 now'}`;
+                            if (nEl) nEl.innerHTML = outsideHtml;
+                            if (rEl) rEl.innerHTML = `📞 Dial <b>112</b> for immediate emergency response.`;
+                            const smsBtn = document.getElementById('btnSmsFallback');
+                            if (smsBtn) smsBtn.href = `sms:112`;
+                            const oobCard = document.getElementById('outOfBoundsAlertCard');
+                            const oobMsgEl = document.getElementById('oobMessageText');
+                            if (oobMsgEl) oobMsgEl.innerText = dd.out_of_area_warning || 'pilot covers only Kaimur, call 112 now';
+                            if (oobCard) oobCard.style.display = 'block';
+                            return;
+                        }
 
                         const nearestHtml = `📍 <b>Nearest Police Station:</b> ${dd.nearest_station_short || dd.nearest_station_name} <span style="color:#0284c7;">(${dd.nearest_distance_km} km away)</span>`;
                         const residentHtml = `🏠 <b>Resident Police Station:</b> ${dd.resident_station_name} <span style="color:#059669;">(Registered Home Thana)</span>`;
@@ -2441,10 +2470,12 @@
                         const dispEl = document.getElementById('liveDispatchedVal');
                         if (dispEl) dispEl.innerText = `${dd.nearest_station_short} + ${dd.resident_station_short || 'Home Thana'}`;
 
-                        // Update SMS fallback link to nearest Thana mobile
+                        // Update SMS fallback link only when SP-verified; otherwise default safely to 112
                         const smsBtn = document.getElementById('btnSmsFallback');
-                        if (smsBtn && (dd.nearest_mobile || dd.nearest_phone)) {
-                            smsBtn.href = `sms:${dd.nearest_mobile || dd.nearest_phone}`;
+                        if (smsBtn) {
+                            smsBtn.href = (dd.nearest_numbers_verified && (dd.nearest_mobile || dd.nearest_phone))
+                                ? `sms:${dd.nearest_mobile || dd.nearest_phone}`
+                                : `sms:112`;
                         }
 
                         // Check server geofence warning

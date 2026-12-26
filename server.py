@@ -20,7 +20,14 @@ from fastapi.responses import FileResponse, JSONResponse
 import uvicorn
 
 import sajag_db
-from stations import DISTRICT_STATIONS, resolve_station
+from stations import (
+    DISTRICT_STATIONS,
+    haversine_km,
+    resolve_station,
+    route_station_for_gps,
+    serialize_stations_for_client,
+    validate_stations_config,
+)
 
 app = FastAPI(title="District Police Pilot - Emergency Response & Dual-Station CAD System")
 
@@ -35,6 +42,7 @@ app.add_middleware(
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SERVER_SECRET = sajag_db.get_server_secret(require_strong=True)
 sajag_db.init_db()
+validate_stations_config(DISTRICT_STATIONS)
 sajag_db.sync_stations_to_db(DISTRICT_STATIONS)
 
 LOGIN_MAX_FAILURES = 5
@@ -100,39 +108,37 @@ KAIMUR_DISTRICT_BOUNDS = {
     "state": "Bihar"
 }
 
-def is_within_kaimur_district(lat: float, lng: float) -> bool:
-    """Validates whether victim GPS coordinates fall within Kaimur District pilot launch territory."""
+def evaluate_geofence(lat: Optional[float], lng: Optional[float]) -> Tuple[bool, str]:
+    """
+    Evaluates Kaimur pilot coverage:
+    - Missing GPS returns (False, 'missing_gps') -- never defaults to 'inside'.
+    - Inside Kaimur bounding box returns (True, 'inside_kaimur').
+    - Outside bounds returns (False, 'outside_kaimur').
+    """
     if lat is None or lng is None:
-        return True # Default to True while GPS is acquiring lock
-    return (KAIMUR_DISTRICT_BOUNDS["min_lat"] <= lat <= KAIMUR_DISTRICT_BOUNDS["max_lat"] and
-            KAIMUR_DISTRICT_BOUNDS["min_lng"] <= lng <= KAIMUR_DISTRICT_BOUNDS["max_lng"])
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+        return False, "missing_gps"
     try:
-        R = 6371.0
-        dlat = math.radians(lat2 - lat1)
-        dlon = math.radians(lon2 - lon1)
-        a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
-        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-        return round(R * c, 2)
+        f_lat = float(lat)
+        f_lng = float(lng)
     except Exception:
-        return 1.0
+        return False, "missing_gps"
+    if (
+        KAIMUR_DISTRICT_BOUNDS["min_lat"] <= f_lat <= KAIMUR_DISTRICT_BOUNDS["max_lat"]
+        and KAIMUR_DISTRICT_BOUNDS["min_lng"] <= f_lng <= KAIMUR_DISTRICT_BOUNDS["max_lng"]
+    ):
+        return True, "inside_kaimur"
+    return False, "outside_kaimur"
+
+
+def is_within_kaimur_district(lat: Optional[float], lng: Optional[float]) -> bool:
+    """Validates whether victim GPS coordinates fall within Kaimur District pilot boundaries."""
+    inside, _ = evaluate_geofence(lat, lng)
+    return inside
 
 
 def find_nearest_police_station(lat: float, lng: float, fallback_stn: dict = None):
-    if lat is None or lng is None:
-        return (fallback_stn or DISTRICT_STATIONS[0]), 0.0
-    nearest_stn = None
-    min_dist = float("inf")
-    for stn in DISTRICT_STATIONS:
-        dist = haversine_km(lat, lng, stn["lat"], stn["lng"])
-        if dist < min_dist:
-            min_dist = dist
-            nearest_stn = stn
-    if nearest_stn is None:
-        nearest_stn = fallback_stn or DISTRICT_STATIONS[0]
-        min_dist = 1.0
-    return nearest_stn, min_dist
+    stn, dist, _method = route_station_for_gps(lat, lng, fallback_stn=fallback_stn)
+    return stn, dist
 
 
 def verify_police_token(token: str) -> Optional[dict]:
@@ -150,11 +156,13 @@ def is_controller_authorized_for_target(ctrl_info: dict, meta: dict) -> bool:
     if not ctrl_info or not meta:
         return False
     dual = meta.get("dual_dispatch")
-    if not dual:
+    if not dual or dual.get("geofence_status") == "outside_kaimur":
         return False
     ctrl_stn_id = ctrl_info.get("station_id")
     allowed = {dual.get("nearest_station_id"), dual.get("resident_station_id")}
     allowed.discard(None)
+    if not allowed:
+        return False
     return ctrl_stn_id in allowed
 
 # Active targets: {target_id: {"ws": websocket, "native_ws": websocket|None, "meta": dict}}
@@ -220,7 +228,7 @@ async def download_apk():
 # District Pilot API Endpoints
 @app.get("/api/police/stations")
 async def get_police_stations():
-    return DISTRICT_STATIONS
+    return serialize_stations_for_client(DISTRICT_STATIONS)
 
 @app.post("/api/police/register")
 async def police_official_register(request: Request):
@@ -741,14 +749,54 @@ async def calculate_nearest_station(request: Request):
         data = await request.json()
         lat = data.get("lat")
         lng = data.get("lng")
-        nearest_stn, dist_km = find_nearest_police_station(lat, lng)
-        in_pilot_area = is_within_kaimur_district(lat, lng)
+        in_pilot_area, geo_status = evaluate_geofence(lat, lng)
+        if geo_status == "outside_kaimur":
+            return {
+                "routed": False,
+                "nearest_station": None,
+                "distance_km": None,
+                "routing_method": None,
+                "in_pilot_area": False,
+                "geofence_status": "outside_kaimur",
+                "district": "Kaimur (Bhabhua), Bihar",
+                "out_of_area_msg": "pilot covers only Kaimur, call 112 now",
+            }
+        if geo_status == "missing_gps":
+            return {
+                "routed": False,
+                "nearest_station": None,
+                "distance_km": None,
+                "routing_method": None,
+                "in_pilot_area": False,
+                "geofence_status": "missing_gps",
+                "district": "Kaimur (Bhabhua), Bihar",
+                "out_of_area_msg": "GPS location unavailable; cannot verify Kaimur pilot coverage.",
+            }
+        nearest_stn, dist_km, routing_method = route_station_for_gps(lat, lng)
+        sanitized = None
+        if nearest_stn:
+            verified = bool(nearest_stn.get("verified_with_sp", False))
+            sanitized = {
+                "id": nearest_stn["id"],
+                "name": nearest_stn["name"],
+                "short_name": nearest_stn["short_name"],
+                "lat": nearest_stn["lat"],
+                "lng": nearest_stn["lng"],
+                "verified_with_sp": verified,
+                "number_status": "VERIFIED" if verified else "UNVERIFIED - pending SP office verification",
+            }
+            if verified:
+                sanitized["phone"] = nearest_stn.get("phone", "")
+                sanitized["duty_mobile"] = nearest_stn.get("duty_mobile", "")
         return {
-            "nearest_station": nearest_stn,
+            "routed": True,
+            "nearest_station": sanitized,
             "distance_km": dist_km,
-            "in_pilot_area": in_pilot_area,
+            "routing_method": routing_method,
+            "in_pilot_area": True,
+            "geofence_status": "inside_kaimur",
             "district": "Kaimur (Bhabhua), Bihar",
-            "out_of_area_msg": None if in_pilot_area else "You are out of the pilot coverage area (Kaimur District). Direct Dual-Thana live dispatch operates within Kaimur only."
+            "out_of_area_msg": None,
         }
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
@@ -1170,79 +1218,139 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                 lat = meta.get("gps", {}).get("lat") if meta.get("gps") else None
                 lng = meta.get("gps", {}).get("lng") if meta.get("gps") else None
 
-                nearest_stn, dist_km = find_nearest_police_station(lat, lng, fallback_stn=resident_stn)
-                in_pilot_area = is_within_kaimur_district(lat, lng)
+                in_pilot_area, geo_status = evaluate_geofence(lat, lng)
 
-                # Persist active SOS incident & GPS/crash timeline events to SQLite (SQLAlchemy)
-                if meta.get("sos_active"):
-                    if not meta.get("incident_id"):
-                        inc_row = sajag_db.create_incident(
-                            target_id=target_id,
-                            citizen_id=citizen_id,
-                            citizen_name=db_citizen["name"],
-                            citizen_phone=db_citizen.get("phone") or "",
-                            nearest_station_id=nearest_stn["id"],
-                            resident_station_id=resident_stn["id"],
-                            is_drill=bool(meta.get("is_drill")),
-                            ack_timeout_seconds=get_ack_timeout_seconds(),
-                            lat=lat,
-                            lng=lng,
-                            accuracy=meta.get("gps", {}).get("accuracy") if meta.get("gps") else None,
-                            crash_telemetry=meta.get("crash_telemetry"),
-                        )
-                        meta["incident_id"] = inc_row["incident_id"]
-                        meta["ack_deadline_at"] = inc_row["ack_deadline_at"]
-                        meta["status"] = inc_row["status"]
-                    elif lat is not None and lng is not None:
-                        sajag_db.update_incident_routing_and_gps(
-                            incident_id=meta["incident_id"],
-                            nearest_station_id=nearest_stn["id"],
-                            resident_station_id=resident_stn["id"],
-                            lat=lat,
-                            lng=lng,
-                            accuracy=meta.get("gps", {}).get("accuracy") if meta.get("gps") else None,
-                            crash_telemetry=meta.get("crash_telemetry"),
-                            record_gps_event=(msg_type in ("gps_update", "sos_alert", "sos_trigger")),
-                            actor=citizen_id,
-                        )
-                msg["incident_id"] = meta.get("incident_id")
-                msg["ack_deadline_at"] = meta.get("ack_deadline_at")
-                msg["status"] = meta.get("status")
-
-                notified_list = [nearest_stn["name"]]
-                if resident_stn["id"] != nearest_stn["id"]:
-                    notified_list.append(resident_stn["name"])
-
-                dual_routing = {
-                    "nearest_station_id": nearest_stn["id"],
-                    "nearest_station_name": nearest_stn["name"],
-                    "nearest_station_short": nearest_stn["short_name"],
-                    "nearest_distance_km": dist_km,
-                    "nearest_phone": nearest_stn["phone"],
-                    "nearest_mobile": nearest_stn.get("mobile", ""),
-                    "nearest_incharge": nearest_stn["incharge"],
-                    "resident_station_id": resident_stn["id"],
-                    "resident_station_name": resident_stn["name"],
-                    "resident_station_short": resident_stn["short_name"],
-                    "resident_phone": resident_stn["phone"],
-                    "in_pilot_area": in_pilot_area,
-                    "out_of_area_warning": None if in_pilot_area else "You are out of the pilot coverage area (Kaimur District). Direct Dual-Thana live dispatch operates within Kaimur only.",
-                    "notified_stations": notified_list
-                }
-                meta["dual_dispatch"] = dual_routing
-                msg["dual_dispatch"] = dual_routing
-                msg["citizen_profile"] = meta["citizen_profile"]
-                msg["is_drill"] = bool(meta.get("is_drill"))
-
-                # Inform victim app of dual police station dispatch routing
-                if dual_routing:
+                if geo_status == "outside_kaimur":
+                    # Outside Kaimur District: do NOT route to any station; tell citizen to call 112
+                    if meta.get("incident_id"):
+                        sajag_db.close_incident(meta["incident_id"], actor=citizen_id, reason="outside_kaimur")
+                        meta["incident_id"] = None
+                    meta["sos_active"] = False
+                    meta["is_drill"] = False
+                    dual_routing = {
+                        "nearest_station_id": None,
+                        "nearest_station_name": None,
+                        "nearest_station_short": None,
+                        "nearest_distance_km": None,
+                        "nearest_phone": None,
+                        "nearest_mobile": None,
+                        "nearest_incharge": None,
+                        "resident_station_id": None,
+                        "resident_station_name": None,
+                        "resident_station_short": None,
+                        "resident_phone": None,
+                        "routing_method": None,
+                        "in_pilot_area": False,
+                        "geofence_status": "outside_kaimur",
+                        "out_of_area_warning": "pilot covers only Kaimur, call 112 now",
+                        "notified_stations": [],
+                    }
+                    meta["dual_dispatch"] = dual_routing
+                    msg["dual_dispatch"] = dual_routing
+                    msg["sos_active"] = False
+                    msg["is_drill"] = False
+                    sajag_db.log_audit(
+                        "GEOFENCE_OUTSIDE_KAIMUR",
+                        actor=citizen_id,
+                        ip=ip,
+                        detail=f"target={target_id}, lat={lat}, lng={lng}",
+                    )
                     try:
                         await websocket.send_text(json.dumps({
+                            "type": "out_of_pilot_area",
+                            "message": "pilot covers only Kaimur, call 112 now",
+                            "in_pilot_area": False,
+                            "geofence_status": "outside_kaimur",
+                        }))
+                        await websocket.send_text(json.dumps({
                             "type": "dual_dispatch_info",
-                            "dual_dispatch": dual_routing
+                            "dual_dispatch": dual_routing,
                         }))
                     except Exception:
                         pass
+                else:
+                    nearest_stn, dist_km, routing_method = route_station_for_gps(lat, lng, fallback_stn=resident_stn)
+
+                    # Persist active SOS incident & GPS/crash timeline events to SQLite (SQLAlchemy)
+                    if meta.get("sos_active"):
+                        if not meta.get("incident_id"):
+                            inc_row = sajag_db.create_incident(
+                                target_id=target_id,
+                                citizen_id=citizen_id,
+                                citizen_name=db_citizen["name"],
+                                citizen_phone=db_citizen.get("phone") or "",
+                                nearest_station_id=nearest_stn["id"],
+                                resident_station_id=resident_stn["id"],
+                                is_drill=bool(meta.get("is_drill")),
+                                ack_timeout_seconds=get_ack_timeout_seconds(),
+                                lat=lat,
+                                lng=lng,
+                                accuracy=meta.get("gps", {}).get("accuracy") if meta.get("gps") else None,
+                                crash_telemetry=meta.get("crash_telemetry"),
+                            )
+                            meta["incident_id"] = inc_row["incident_id"]
+                            meta["ack_deadline_at"] = inc_row["ack_deadline_at"]
+                            meta["status"] = inc_row["status"]
+                        elif lat is not None and lng is not None:
+                            sajag_db.update_incident_routing_and_gps(
+                                incident_id=meta["incident_id"],
+                                nearest_station_id=nearest_stn["id"],
+                                resident_station_id=resident_stn["id"],
+                                lat=lat,
+                                lng=lng,
+                                accuracy=meta.get("gps", {}).get("accuracy") if meta.get("gps") else None,
+                                crash_telemetry=meta.get("crash_telemetry"),
+                                record_gps_event=(msg_type in ("gps_update", "sos_alert", "sos_trigger")),
+                                actor=citizen_id,
+                            )
+                    msg["incident_id"] = meta.get("incident_id")
+                    msg["ack_deadline_at"] = meta.get("ack_deadline_at")
+                    msg["status"] = meta.get("status")
+
+                    notified_list = [nearest_stn["name"]]
+                    if resident_stn["id"] != nearest_stn["id"]:
+                        notified_list.append(resident_stn["name"])
+
+                    n_verified = bool(nearest_stn.get("verified_with_sp", False))
+                    r_verified = bool(resident_stn.get("verified_with_sp", False))
+                    dual_routing = {
+                        "nearest_station_id": nearest_stn["id"],
+                        "nearest_station_name": nearest_stn["name"],
+                        "nearest_station_short": nearest_stn["short_name"],
+                        "nearest_distance_km": dist_km,
+                        "nearest_phone": nearest_stn["phone"] if n_verified else None,
+                        "nearest_mobile": (nearest_stn.get("duty_mobile") or nearest_stn.get("mobile")) if n_verified else None,
+                        "nearest_numbers_verified": n_verified,
+                        "nearest_incharge": nearest_stn.get("incharge", ""),
+                        "resident_station_id": resident_stn["id"],
+                        "resident_station_name": resident_stn["name"],
+                        "resident_station_short": resident_stn["short_name"],
+                        "resident_phone": resident_stn["phone"] if r_verified else None,
+                        "resident_numbers_verified": r_verified,
+                        "routing_method": routing_method,
+                        "in_pilot_area": in_pilot_area,
+                        "geofence_status": geo_status,
+                        "out_of_area_warning": (
+                            None
+                            if geo_status == "inside_kaimur"
+                            else "GPS location unavailable; cannot confirm Kaimur pilot boundary."
+                        ),
+                        "notified_stations": notified_list,
+                    }
+                    meta["dual_dispatch"] = dual_routing
+                    msg["dual_dispatch"] = dual_routing
+                    msg["citizen_profile"] = meta["citizen_profile"]
+                    msg["is_drill"] = bool(meta.get("is_drill"))
+
+                    # Inform victim app of dual police station dispatch routing
+                    if dual_routing:
+                        try:
+                            await websocket.send_text(json.dumps({
+                                "type": "dual_dispatch_info",
+                                "dual_dispatch": dual_routing
+                            }))
+                        except Exception:
+                            pass
 
                 msg["targetId"] = target_id
                 payload = json.dumps(msg)
@@ -1403,6 +1511,7 @@ async def _incident_escalation_and_purge_watcher():
 @app.on_event("startup")
 async def _start_background_tasks():
     sajag_db.init_db()
+    validate_stations_config(DISTRICT_STATIONS)
     sajag_db.sync_stations_to_db(DISTRICT_STATIONS)
     sajag_db.purge_expired_evidence()
     restored = restore_open_incidents_from_db()
