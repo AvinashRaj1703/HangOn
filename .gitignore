@@ -3,9 +3,15 @@ sajag.db
 sajag.db-wal
 sajag.db-shm
 evidence_store/
+recordings/
 *.apk
 *.aab
+*.jks
+*.keystore
+*.db
+google-services.json
 .venv/
+.pytest_cache/
 __pycache__/
 *.py[cod]
 .DS_Store
