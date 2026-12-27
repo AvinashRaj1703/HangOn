@@ -1089,6 +1089,78 @@ async def acknowledge_police_incident(incident_id: str, request: Request):
     return {"success": True, "incident": updated}
 
 
+@app.get("/api/desktop/version.json")
+async def desktop_version_manifest():
+    srv_url = get_server_url()
+    version = (os.environ.get("DESKTOP_LATEST_VERSION") or "1.0.0").strip()
+    sha256_hex = (os.environ.get("DESKTOP_INSTALLER_SHA256") or "").strip().lower()
+    download_url = (os.environ.get("DESKTOP_DOWNLOAD_URL") or "").strip()
+    if not download_url and srv_url:
+        download_url = f"{srv_url}/downloads/SajagPoliceCAD-Setup-{version}.exe"
+    return {
+        "version": version,
+        "sha256": sha256_hex,
+        "download_url": download_url,
+        "mandatory": os.environ.get("DESKTOP_UPDATE_MANDATORY", "false").strip().lower() in ("1", "true", "yes"),
+        "notes": os.environ.get("DESKTOP_UPDATE_NOTES", "Station CAD security & stability release"),
+        "session_max_hours": 8,
+        "idle_timeout_minutes": 15,
+    }
+
+
+@app.post("/api/police/incidents/{incident_id}/close")
+async def close_police_incident_endpoint(incident_id: str, request: Request):
+    ip = get_client_ip(request)
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+    inc = sajag_db.get_incident(incident_id)
+    if not inc:
+        return JSONResponse(status_code=404, content={"success": False, "error": "Incident not found"})
+    if not _is_officer_authorized_for_incident(officer, inc):
+        return JSONResponse(status_code=403, content={"success": False, "error": "Forbidden for this station"})
+
+    body = await request.json()
+    reason = (body.get("reason") or body.get("outcome") or "").strip()
+    if len(reason) < 3:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "error": "Mandatory reason/outcome is required (minimum 3 characters) to close an incident."},
+        )
+
+    closed = sajag_db.close_incident(incident_id, actor=officer["officer_id"], reason=reason)
+    sajag_db.log_audit(
+        "INCIDENT_CLOSED",
+        actor=officer["officer_id"],
+        ip=ip,
+        detail=f"incident={incident_id}, station={officer['station_id']}, outcome={reason}",
+    )
+
+    t_id = inc["target_id"]
+    t_entry = active_targets.get(t_id)
+    if t_entry:
+        t_entry["meta"]["sos_active"] = False
+        t_entry["meta"]["is_drill"] = False
+        t_entry["meta"]["status"] = "closed"
+        t_entry["meta"]["active_viewers"] = {}
+
+    close_payload = json.dumps({
+        "type": "incident_closed",
+        "incident_id": incident_id,
+        "targetId": t_id,
+        "reason": reason,
+        "closed_by": officer["officer_id"],
+        "closed_station_id": officer["station_id"],
+    })
+    for ctrl in list(controller_sockets.keys()):
+        try:
+            await ctrl.send_text(close_payload)
+        except Exception:
+            controller_sockets.pop(ctrl, None)
+
+    return {"success": True, "incident": closed, "reason": reason}
+
+
 @app.post("/api/police/incidents/{incident_id}/evidence")
 async def store_incident_evidence_endpoint(incident_id: str, request: Request):
     ip = get_client_ip(request)
@@ -1838,6 +1910,26 @@ async def _start_background_tasks():
     asyncio.create_task(_incident_escalation_and_purge_watcher())
 
 
+async def _broadcast_stream_viewers(target_id: str) -> None:
+    t_entry = active_targets.get(target_id)
+    if not t_entry:
+        return
+    meta = t_entry.get("meta") or {}
+    viewers_map = meta.get("active_viewers") or {}
+    payload = json.dumps({
+        "type": "stream_viewers",
+        "targetId": target_id,
+        "incident_id": meta.get("incident_id"),
+        "viewers": list(viewers_map.values()),
+    })
+    for ctrl, ctrl_info in list(controller_sockets.items()):
+        if is_controller_authorized_for_target(ctrl_info, meta):
+            try:
+                await ctrl.send_text(payload)
+            except Exception:
+                controller_sockets.pop(ctrl, None)
+
+
 @app.websocket("/ws/controller")
 async def controller_endpoint(websocket: WebSocket):
     ip = get_client_ip(websocket)
@@ -1858,10 +1950,12 @@ async def controller_endpoint(websocket: WebSocket):
     controller_info = {
         "controller_id": controller_id,
         "officer_id": auth_data["officer_id"],
+        "officer_name": auth_data.get("officer_name") or auth_data["officer_id"],
         "station_id": station["id"],
         "station_name": station["name"],
         "exp": auth_data.get("exp"),
         "seen_targets": set(),
+        "viewing_targets": set(),
         "connected_at": time.time()
     }
     controller_sockets[websocket] = controller_info
@@ -1944,6 +2038,17 @@ async def controller_endpoint(websocket: WebSocket):
 
                 if msg_type == "request_offer":
                     inc_id = target_entry.get("meta", {}).get("incident_id")
+                    viewers_map = target_entry.setdefault("meta", {}).setdefault("active_viewers", {})
+                    viewers_map[controller_id] = {
+                        "controller_id": controller_id,
+                        "officer_id": auth_data["officer_id"],
+                        "officer_name": controller_info.get("officer_name"),
+                        "station_id": station["id"],
+                        "station_name": station["short_name"],
+                        "opened_at": time.time(),
+                    }
+                    controller_info["viewing_targets"].add(target_id)
+                    await _broadcast_stream_viewers(target_id)
                     if inc_id:
                         sajag_db.record_incident_event(
                             incident_id=inc_id,
@@ -1977,6 +2082,15 @@ async def controller_endpoint(websocket: WebSocket):
         pass
     finally:
         controller_sockets.pop(websocket, None)
+        for t_id in list(controller_info.get("viewing_targets") or []):
+            t_entry = active_targets.get(t_id)
+            if t_entry:
+                viewers_map = t_entry.get("meta", {}).get("active_viewers")
+                if viewers_map and viewers_map.pop(controller_id, None) is not None:
+                    try:
+                        await _broadcast_stream_viewers(t_id)
+                    except Exception:
+                        pass
         print(f"[-] Police Thana Terminal Disconnected [{controller_id}]: Officer {auth_data.get('officer_id')}")
 
 if __name__ == "__main__":

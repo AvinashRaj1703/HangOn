@@ -1675,8 +1675,34 @@
 
     <!-- Main Live Workspace -->
     <main>
+        <div id="disconnectedBanner" style="display:none; background:#991b1b; color:#ffffff; border:2px solid #f87171; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.86rem; font-weight:800; box-shadow:0 6px 20px rgba(153,27,27,0.4);">
+            ⚠️ DISCONNECTED FROM SERVER — Call citizens directly using their phone numbers shown on active cards. <span id="reconnectCountdownText" style="font-weight:600; opacity:0.9;"></span>
+        </div>
         <div id="globalEscalationBanner" style="display:none; background:linear-gradient(135deg,#991b1b,#dc2626); color:#fff; border:2px solid #fca5a5; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.84rem; font-weight:700; box-shadow:0 6px 20px rgba(220,38,38,0.35);">
             🚨 <span id="globalEscalationText">ESCALATION ALERT: Unacknowledged SOS incident escalated to Resident Station &amp; duty phones.</span>
+        </div>
+
+        <!-- Mandatory Incident Close Outcome Modal -->
+        <div id="closeOutcomeModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+            <div style="background:#fff; color:#0f172a; border-radius:16px; max-width:440px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+                <h3 style="margin-bottom:6px; font-size:1.05rem;">🔒 Close Incident (Mandatory Outcome)</h3>
+                <p style="font-size:0.78rem; color:#475569; margin-bottom:12px;">Enter the resolution outcome or reason for closing incident <b id="closeModalIncLabel">--</b>. This is written to the immutable audit log.</p>
+                <label style="display:block; font-size:0.74rem; font-weight:700; margin-bottom:4px;">Outcome Category</label>
+                <select id="closeOutcomePreset" style="width:100%; padding:9px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+                    <option value="">-- Select or write details below --</option>
+                    <option value="PCR Dispatched - Victim Assisted">PCR Dispatched - Victim Assisted</option>
+                    <option value="Handled by Thana Patrol">Handled by Thana Patrol</option>
+                    <option value="Pilot Drill Completed">Pilot Drill Completed</option>
+                    <option value="Accidental / False Trigger Verified with Citizen">Accidental / False Trigger Verified with Citizen</option>
+                </select>
+                <label style="display:block; font-size:0.74rem; font-weight:700; margin-bottom:4px;">Detailed Closure Reason / Outcome *</label>
+                <textarea id="closeOutcomeNotes" rows="3" placeholder="Required: e.g. Officer contacted victim; patrol unit arrived at 14:22" style="width:100%; padding:9px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit;"></textarea>
+                <div id="closeOutcomeErr" style="display:none; color:#dc2626; font-size:0.76rem; font-weight:700; margin-top:6px;">Mandatory closure reason/outcome is required.</div>
+                <div style="display:flex; gap:10px; margin-top:14px;">
+                    <button type="button" onclick="confirmCloseIncident()" style="flex:1; background:#dc2626; color:#fff; border:none; border-radius:10px; padding:10px; font-weight:800; cursor:pointer;">Confirm Close Incident</button>
+                    <button type="button" onclick="cancelCloseIncidentModal()" style="background:#e2e8f0; color:#1e293b; border:none; border-radius:10px; padding:10px 14px; font-weight:700; cursor:pointer;">Cancel</button>
+                </div>
+            </div>
         </div>
         <div class="targets-grid" id="targetsGrid">
             <div class="empty-state" id="emptyState">
@@ -1749,7 +1775,10 @@
                 try {
                     await fetch('/__local/config', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || ''
+                        },
                         body: JSON.stringify({ serverUrl: val })
                     });
                 } catch (e) { }
@@ -1807,18 +1836,53 @@
             return true;
         }
 
-        function logoutOfficer() {
+        function logoutOfficer(reason = "") {
             localStorage.removeItem('police_officer_token');
             localStorage.removeItem('police_officer_info');
+            localStorage.removeItem('police_login_epoch');
             sessionStorage.removeItem('police_officer_token');
             sessionStorage.removeItem('police_officer_info');
+            sessionStorage.removeItem('police_login_epoch');
+            if (window.__SAJAG_DESKTOP_MODE__) {
+                fetch('/__local/session', {
+                    method: 'DELETE',
+                    headers: { 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || '' }
+                }).catch(() => {});
+            }
             if (ws) {
                 try { ws.close(); } catch (e) { }
             }
             targets.forEach((_, tid) => removeTargetSession(tid));
             const gateModal = document.getElementById('policeGateModal');
             if (gateModal) gateModal.style.display = 'flex';
+            if (reason) {
+                const errEl = document.getElementById('gateAuthError');
+                if (errEl) {
+                    errEl.innerText = reason;
+                    errEl.style.display = 'block';
+                }
+            }
         }
+
+        // Auto-logout enforcement (8 hours session max, 15 min idle timeout)
+        let lastOfficerActivityMs = Date.now();
+        ['mousemove', 'keydown', 'click', 'touchstart'].forEach(evName => {
+            window.addEventListener(evName, () => { lastOfficerActivityMs = Date.now(); }, { passive: true });
+        });
+        setInterval(() => {
+            const tok = sessionStorage.getItem('police_officer_token') || localStorage.getItem('police_officer_token');
+            if (!tok) return;
+            const maxSessMin = Number(window.__SAJAG_SESSION_MAX_MIN__ || 480);
+            const maxIdleMin = Number(window.__SAJAG_IDLE_MAX_MIN__ || 15);
+            const idleMin = (Date.now() - lastOfficerActivityMs) / 60000;
+            const loginEpoch = Number(sessionStorage.getItem('police_login_epoch') || localStorage.getItem('police_login_epoch') || '0');
+            const sessMin = loginEpoch > 0 ? ((Date.now() / 1000) - loginEpoch) / 60 : 0;
+            if (idleMin >= maxIdleMin) {
+                logoutOfficer(`Session locked after ${maxIdleMin} minutes of inactivity. Sign in again.`);
+            } else if (sessMin >= maxSessMin) {
+                logoutOfficer(`8-hour duty session expired. Please sign in again.`);
+            }
+        }, 15000);
 
         function switchGateTab(mode) {
             const loginForm = document.getElementById('gateLoginForm');
@@ -1930,10 +1994,27 @@
 
                 const data = await resp.json();
                 if (data.success && data.token) {
-                    localStorage.setItem('police_officer_token', data.token);
-                    localStorage.setItem('police_officer_info', JSON.stringify(data.officer));
+                    const loginEpoch = Math.floor(Date.now() / 1000);
                     sessionStorage.setItem('police_officer_token', data.token);
                     sessionStorage.setItem('police_officer_info', JSON.stringify(data.officer));
+                    sessionStorage.setItem('police_login_epoch', String(loginEpoch));
+                    if (window.__SAJAG_DESKTOP_MODE__) {
+                        // In Windows .exe mode store encrypted in DPAPI rather than plain localStorage
+                        localStorage.removeItem('police_officer_token');
+                        fetch('/__local/session', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || ''
+                            },
+                            body: JSON.stringify({ token: data.token, officer: data.officer, loginEpoch })
+                        }).catch(() => {});
+                    } else {
+                        localStorage.setItem('police_officer_token', data.token);
+                        localStorage.setItem('police_officer_info', JSON.stringify(data.officer));
+                        localStorage.setItem('police_login_epoch', String(loginEpoch));
+                    }
+                    lastOfficerActivityMs = Date.now();
                     if (errEl) errEl.style.display = 'none';
                     document.getElementById('policeGateModal').style.display = 'none';
                     checkPoliceOfficerAuth();
@@ -2390,6 +2471,10 @@
                             ⭐ MY THANA ALERT
                         </div>
                     </div>
+                    <div id="viewers-row-${targetId}" style="margin-top:6px; font-size:0.72rem; color:#334155; font-weight:700; background:rgba(226,232,240,0.65); padding:4px 8px; border-radius:6px; display:flex; justify-content:space-between; align-items:center;">
+                        <span id="viewers-text-${targetId}">👁️ Active Viewers: Only you</span>
+                        <span id="privacy-lock-state-${targetId}" style="color:#0369a1;">🔒 Privacy Lock</span>
+                    </div>
                 </div>
                 
                 <div class="target-dual-grid">
@@ -2542,6 +2627,7 @@
                         <button class="btn-action" id="fitBtn-${targetId}" onclick="toggleFovFit('${targetId}')">📐 View: Fill</button>
                         <button class="btn-action" id="zoomBtn-${targetId}" onclick="cycleZoomLevel('${targetId}')">🔍 Zoom: 1x</button>
                         <button class="btn-action" id="ackBtn-${targetId}" onclick="acknowledgeIncident('${targetId}')" style="background: linear-gradient(135deg, #059669, #047857); border-color: #10b981; color: #fff; font-weight: 700;">✅ Acknowledge</button>
+                        <button class="btn-action" id="closeIncBtn-${targetId}" onclick="openCloseIncidentModal('${targetId}')" style="background: #dc2626; border-color: #b91c1c; color: #fff; font-weight: 700;">🔒 Close Incident</button>
                         <button class="btn-action" onclick="exportIncidentServer('${targetId}', 'pdf')" style="background: #1e293b; border-color: #475569; color: #fff; font-weight: 700;">📥 Export PDF</button>
                         <button class="btn-action" onclick="exportIncidentServer('${targetId}', 'json')" style="background: #1e293b; border-color: #475569; color: #fff; font-weight: 700;">📥 Export JSON</button>
                         <button class="btn-action emergency" style="background: linear-gradient(135deg, #4f46e5, #4338ca); border-color: #6366f1; color: #fff; font-weight: 700;" onclick="generateForensicDossier('${targetId}')">📄 Incident Sheet</button>
@@ -2994,6 +3080,76 @@
             ctx.fillText(text, 320, 200);
         }
 
+        let pendingCloseTargetId = null;
+
+        function openCloseIncidentModal(targetId) {
+            const session = targets.get(targetId);
+            if (!session) return;
+            pendingCloseTargetId = targetId;
+            const lbl = document.getElementById('closeModalIncLabel');
+            if (lbl) lbl.innerText = session.incidentId || targetId;
+            document.getElementById('closeOutcomePreset').value = '';
+            document.getElementById('closeOutcomeNotes').value = '';
+            document.getElementById('closeOutcomeErr').style.display = 'none';
+            document.getElementById('closeOutcomeModal').style.display = 'flex';
+        }
+
+        function cancelCloseIncidentModal() {
+            pendingCloseTargetId = null;
+            document.getElementById('closeOutcomeModal').style.display = 'none';
+        }
+
+        async function confirmCloseIncident() {
+            if (!pendingCloseTargetId) return;
+            const session = targets.get(pendingCloseTargetId);
+            const incId = session && session.incidentId;
+            const preset = (document.getElementById('closeOutcomePreset').value || '').trim();
+            const notes = (document.getElementById('closeOutcomeNotes').value || '').trim();
+            const reason = [preset, notes].filter(Boolean).join(' — ');
+            const errEl = document.getElementById('closeOutcomeErr');
+            if (!reason || reason.length < 3) {
+                errEl.style.display = 'block';
+                return;
+            }
+            errEl.style.display = 'none';
+            const tok = sessionStorage.getItem('police_officer_token') || localStorage.getItem('police_officer_token') || '';
+            if (incId && tok) {
+                try {
+                    const resp = await fetch(`${getDashBackendHttpBase()}/api/police/incidents/${encodeURIComponent(incId)}/close`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${tok}`
+                        },
+                        body: JSON.stringify({ reason })
+                    });
+                    if (!resp.ok) {
+                        const errData = await resp.json().catch(() => ({}));
+                        errEl.innerText = errData.error || 'Could not close incident.';
+                        errEl.style.display = 'block';
+                        return;
+                    }
+                } catch (e) {
+                    errEl.innerText = 'Network error closing incident.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+            }
+            removeTargetSession(pendingCloseTargetId);
+            cancelCloseIncidentModal();
+        }
+
+        function updateStreamViewersUI(targetId, viewers) {
+            const el = document.getElementById(`viewers-text-${targetId}`);
+            if (!el) return;
+            if (!Array.isArray(viewers) || viewers.length === 0) {
+                el.innerText = '👁️ Active Viewers: Only you';
+                return;
+            }
+            const names = viewers.map(v => `${v.officer_name || v.officer_id} (${v.station_name || v.station_id})`);
+            el.innerText = `👁️ Viewing stream (${viewers.length}): ${names.join(', ')}`;
+        }
+
         // System-Generated Incident Dossier & Integrity Report
         async function acknowledgeIncident(targetId) {
             const session = targets.get(targetId);
@@ -3356,6 +3512,9 @@
 
             if (gps) updateTargetGps(targetId, gps, crashTelemetry);
 
+            const lockEl = document.getElementById(`privacy-lock-state-${targetId}`);
+            if (lockEl) lockEl.innerText = session.isDrill ? '🧪 Drill Stream Open' : '🔓 Emergency Stream Unlocked';
+
             // Request live WebRTC camera/audio stream immediately when SOS activates or Thana connects
             if (ws && ws.readyState === WebSocket.OPEN &&
                 (!session.pc || session.pc.connectionState === 'closed' || session.pc.connectionState === 'failed' || !session.activeStream)) {
@@ -3363,9 +3522,15 @@
                 ws.send(JSON.stringify({ targetId, type: "request_offer" }));
             }
 
-            // Play siren ONLY ON INITIAL REAL TRIGGER (skip on drills and avoid repeating beeps)
+            // Play siren ONLY ON INITIAL REAL TRIGGER + flash Windows taskbar
             if (!wasAlreadySos && !session.isDrill) {
                 playEmergencySiren();
+                if (window.__SAJAG_DESKTOP_MODE__) {
+                    fetch('/__local/notify-sos', {
+                        method: 'POST',
+                        headers: { 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || '' }
+                    }).catch(() => {});
+                }
             }
             updateCounts();
         }
@@ -3482,8 +3647,9 @@
         }
 
         let wsConnectionTimeout = null;
+        let wsReconnectAttempt = 0;
 
-        // WebSocket Connection with Multi-Endpoint Auto-Failover
+        // WebSocket Connection with Exponential Backoff & Disconnected Alert Banner
         function connectWebSocket() {
             if (!checkPoliceOfficerAuth()) {
                 console.warn("[CAD] Police authentication required before connecting controller socket.");
@@ -3531,7 +3697,7 @@
             // 4.5s failover timeout if the socket remains in CONNECTING state
             wsConnectionTimeout = setTimeout(() => {
                 if (ws && ws.readyState === WebSocket.CONNECTING) {
-                    console.warn(`[CAD] Connection timed out for ${ curre ntUrl }.Switching candidate...`);
+                    console.warn(`[CAD] Connection timed out for ${currentUrl}. Switching candidate...`);
                     try { ws.close(); } catch (e) {}
                     currentWsIndex++;
                     connectWebSocket();
@@ -3541,9 +3707,12 @@
             ws.onopen = () => {
                 if (wsConnectionTimeout) clearTimeout(wsConnectionTimeout);
                 openedSuccessfully = true;
+                wsReconnectAttempt = 0;
+                const discBan = document.getElementById('disconnectedBanner');
+                if (discBan) discBan.style.display = 'none';
                 if (serverDot) serverDot.classList.remove('offline');
                 if (serverStatusText) serverStatusText.innerText = "DISPATCH ONLINE";
-                console.log(`[CAD] Connected successfully to: ${ currentUrl } `);
+                console.log(`[CAD] Connected successfully to: ${currentUrl}`);
 
                 if (pingInterval) clearInterval(pingInterval);
                 pingInterval = setInterval(() => {
@@ -3606,6 +3775,10 @@
                         playEmergencySiren();
                     } else if (msg.type === "incident_acknowledged") {
                         applyIncidentAcknowledgedUI(msg.targetId, msg.acknowledged_by, msg.acknowledged_station_id);
+                    } else if (msg.type === "incident_closed") {
+                        removeTargetSession(msg.targetId);
+                    } else if (msg.type === "stream_viewers" && msg.targetId) {
+                        updateStreamViewersUI(msg.targetId, msg.viewers);
                     } else if (msg.type === "sos_cancelled" || msg.type === "sos_stop" || msg.type === "stop_sos") {
                         markTargetSosCancelled(msg.targetId);
                     } else if (msg.type === "gps_update" && msg.targetId) {
@@ -3677,7 +3850,13 @@
                 if (!openedSuccessfully) {
                     currentWsIndex++; // Try next backend endpoint candidate
                 }
-                setTimeout(connectWebSocket, 2000);
+                const delayMs = Math.min(30000, 1000 * Math.pow(2, wsReconnectAttempt));
+                wsReconnectAttempt++;
+                const discBan = document.getElementById('disconnectedBanner');
+                const cdEl = document.getElementById('reconnectCountdownText');
+                if (discBan) discBan.style.display = 'block';
+                if (cdEl) cdEl.innerText = `Retrying in ${Math.round(delayMs / 1000)}s...`;
+                setTimeout(connectWebSocket, delayMs);
             };
         }
 
@@ -3924,17 +4103,35 @@
 
         // Purge any stale legacy PWA Service Worker cache on load
         if ('serviceWorker' in navigator) {
-            navigat or.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+            navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
         }
         if (window.caches) {
             caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
         }
 
-        // Initialize District Pilot Police Dashboard
-        loadGatePoliceStations();
-        if (checkPoliceOfficerAuth()) {
-            connectWebSocket();
+        // Initialize District Pilot Police Dashboard (hydrate DPAPI session on desktop)
+        async function bootPoliceDashboard() {
+            if (window.__SAJAG_DESKTOP_MODE__) {
+                try {
+                    const resp = await fetch('/__local/session', {
+                        headers: { 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || '' }
+                    });
+                    if (resp.ok) {
+                        const dp = await resp.json();
+                        if (dp && dp.token && dp.officer) {
+                            sessionStorage.setItem('police_officer_token', dp.token);
+                            sessionStorage.setItem('police_officer_info', JSON.stringify(dp.officer));
+                            if (dp.loginEpoch) sessionStorage.setItem('police_login_epoch', String(dp.loginEpoch));
+                        }
+                    }
+                } catch (e) { }
+            }
+            loadGatePoliceStations();
+            if (checkPoliceOfficerAuth()) {
+                connectWebSocket();
+            }
         }
+        bootPoliceDashboard();
     </script>
 </body>
 
