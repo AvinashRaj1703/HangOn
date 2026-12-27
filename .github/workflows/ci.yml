@@ -28,7 +28,7 @@ jobs:
         env:
           SERVER_SECRET: "ci-strong-test-secret-at-least-32-chars-0123456789"
         run: |
-          pytest -v
+          python -m pytest -v
           python -m unittest discover -s tests -p "test_task*.py" -v
 
   build-desktop-exe:
