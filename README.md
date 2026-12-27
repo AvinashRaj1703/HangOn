@@ -88,10 +88,57 @@ docker compose up -d --build
 
 ---
 
+## 🛠️ Officer Enrollment & Admin CLI (`admin_tool.py`)
+
+```bash
+# 1. Generate a single-use 48-hour enrollment code for a specific station + PNO/Badge ID
+python admin_tool.py enroll --station STN-BHABHUA --officer PNO-1001
+
+# 2. List pending / approved / revoked officers & active enrollment codes
+python admin_tool.py list
+
+# 3. Approve or revoke an officer (revocation disconnects active WebSockets within ~15s)
+python admin_tool.py approve --officer PNO-1001
+python admin_tool.py revoke --officer PNO-1001
+
+# 4. Optional TOTP 2FA setup
+python admin_tool.py totp-enable --officer PNO-1001
+```
+
+---
+
+## 📦 Building Client Artifacts
+
+* **Android Citizen App (`Sajag SOS`)**:
+  * Play Store release bundle (no `SEND_SMS`, R8 minified):
+    ```bash
+    cd android && gradle bundlePlayRelease -PSAJAG_SERVER_URL=https://your-vps-domain
+    ```
+  * Internal Pilot sideload APK (includes optional `SEND_SMS` 2G fallback):
+    ```bash
+    cd android && gradle assembleSideloadRelease -PSAJAG_SERVER_URL=https://your-vps-domain
+    ```
+* **Windows Police CAD Workstation (`Sajag_Police_CAD.exe`)**:
+  ```bash
+  dotnet publish desktop/SajagPoliceCAD.csproj -c Release -r win-x64 -o dist/Sajag_Police_CAD_Windows
+  ```
+  Package cleanly with Inno Setup using [desktop/installer/SajagPoliceCAD.iss](./desktop/installer/SajagPoliceCAD.iss) and publish SHA-256 via `DESKTOP_INSTALLER_SHA256` for auto-update checks.
+
+---
+
+## ✅ Pre-Go-Live Checklist (Kaimur Pilot)
+
+1. Verify all station phone numbers, duty mobiles, coordinates, and optional polygons in [stations.json](./stations.json) with the Kaimur SP office and set `"verified_with_sp": true`.
+2. Generate strong random `SERVER_SECRET` and `TURN_SECRET` values in `.env`, set `DEBUG=false`, `SERVER_URL`, `SERVER_DOMAIN`, and live SMS/SMTP OTP credentials.
+3. Keep `EVIDENCE_RECORDING_ENABLED=false` unless explicitly authorized by SP office directive; confirm 30-day retention and backup alerts.
+4. Build Play AAB against current Play `TARGET_SDK` (`-PTARGET_SDK=35` when targeting API 35+) and sign Windows installer with an Authenticode certificate.
+
+---
+
 ## 🧪 Running Tests
 
 ```bash
-# Run pytest security & routing suite + full unittest task suite (Tasks 1-10)
+# Run pytest security & routing suite + full unittest task suite
 pytest -v
 python -m unittest discover -s tests -p "test_task*.py" -v
 ```
