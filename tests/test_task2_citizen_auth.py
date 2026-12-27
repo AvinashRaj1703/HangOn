@@ -71,24 +71,16 @@ class Task2CitizenAuthTests(unittest.TestCase):
 
         # Temporarily bypass cooldown inside this test when hitting daily cap
         orig_cooldown = srv.OTP_RESEND_COOLDOWN_SECONDS
-        orig_email_fn = srv._deliver_email_otp_sync
+        orig_sms_fn = srv._deliver_sms_otp_sync
         try:
-            # 0) Phone OTP channel is disabled cleanly (400)
-            phone_rej = asyncio.run(
-                srv.send_citizen_otp(
-                    MockRequest({"channel": "phone", "destination": "9876543210", "name": "Ravi"}, ip="10.20.1.0")
-                )
-            )
-            self.assertEqual(phone_rej.status_code, 400)
-
             # 1) DEBUG not enabled + delivery fails -> 503 and NO OTP printed to stdout
-            srv._deliver_email_otp_sync = lambda email, otp, name="": False
+            srv._deliver_sms_otp_sync = lambda phone, otp: False
             os.environ["DEBUG"] = "false"
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 resp = asyncio.run(
                     srv.send_citizen_otp(
-                        MockRequest({"channel": "email", "destination": "ravi.nodebug@example.com", "name": "Ravi"}, ip="10.20.1.1")
+                        MockRequest({"channel": "phone", "destination": "9876543210", "name": "Ravi"}, ip="10.20.1.1")
                     )
                 )
             self.assertEqual(resp.status_code, 503)
@@ -100,14 +92,14 @@ class Task2CitizenAuthTests(unittest.TestCase):
             for i in range(srv.OTP_DAILY_CAP_DEST):
                 res = asyncio.run(
                     srv.send_citizen_otp(
-                        MockRequest({"channel": "email", "destination": "ravi.cap@example.com", "name": "Ravi"}, ip="10.20.1.2")
+                        MockRequest({"channel": "phone", "destination": "9111111111", "name": "Ravi"}, ip="10.20.1.2")
                     )
                 )
                 self.assertTrue(isinstance(res, dict) and res.get("success") is True, f"Attempt {i} failed: {res}")
 
             capped = asyncio.run(
                 srv.send_citizen_otp(
-                    MockRequest({"channel": "email", "destination": "ravi.cap@example.com", "name": "Ravi"}, ip="10.20.1.3")
+                    MockRequest({"channel": "phone", "destination": "9111111111", "name": "Ravi"}, ip="10.20.1.3")
                 )
             )
             self.assertEqual(capped.status_code, 429)
@@ -115,42 +107,45 @@ class Task2CitizenAuthTests(unittest.TestCase):
             # 3) Per-IP daily cap = 20 across different destinations
             ip = "10.20.1.99"
             for i in range(srv.OTP_DAILY_CAP_IP):
-                dest = f"cit{1000 + i}@example.com"
+                dest = f"922222{1000 + i}"
                 res = asyncio.run(
-                    srv.send_citizen_otp(MockRequest({"channel": "email", "destination": dest}, ip=ip))
+                    srv.send_citizen_otp(MockRequest({"channel": "phone", "destination": dest}, ip=ip))
                 )
                 self.assertTrue(isinstance(res, dict) and res.get("success") is True)
 
             ip_capped = asyncio.run(
-                srv.send_citizen_otp(MockRequest({"channel": "email", "destination": "cit9999@example.com"}, ip=ip))
+                srv.send_citizen_otp(MockRequest({"channel": "phone", "destination": "9222229999"}, ip=ip))
             )
             self.assertEqual(ip_capped.status_code, 429)
         finally:
             srv.OTP_RESEND_COOLDOWN_SECONDS = orig_cooldown
-            srv._deliver_email_otp_sync = orig_email_fn
+            srv._deliver_sms_otp_sync = orig_sms_fn
             os.environ.pop("DEBUG", None)
 
-    def _register_citizen_via_otp(self, email="aman@example.com", device_id="DEV-UNIT-1", station="Bhabhua Police Station", ip="10.20.2.1"):
+    def _register_citizen_via_otp(self, channel="phone", destination="9876500001", email="", device_id="DEV-UNIT-1", station="Bhabhua Police Station", ip="10.20.2.1"):
         srv = self.server
         captured = {}
+        orig_sms = srv._deliver_sms_otp_sync
         orig_email = srv._deliver_email_otp_sync
         orig_cooldown = srv.OTP_RESEND_COOLDOWN_SECONDS
+        srv._deliver_sms_otp_sync = lambda p, code: captured.setdefault("otp", code) or True
         srv._deliver_email_otp_sync = lambda e, code, name="": captured.setdefault("otp", code) or True
         srv.OTP_RESEND_COOLDOWN_SECONDS = 0
         try:
             send_res = asyncio.run(
-                srv.send_citizen_otp(MockRequest({"channel": "email", "destination": email, "name": "Aman Kumar"}, ip=ip))
+                srv.send_citizen_otp(MockRequest({"channel": channel, "destination": destination, "name": "Aman Kumar"}, ip=ip))
             )
             self.assertTrue(isinstance(send_res, dict) and send_res.get("success"))
             verify_res = asyncio.run(
                 srv.verify_citizen_otp(
                     MockRequest(
                         {
-                            "channel": "email",
-                            "destination": email,
+                            "channel": channel,
+                            "destination": destination,
                             "otp": captured["otp"],
                             "name": "Aman Kumar",
-                            "email": email,
+                            "phone": destination if channel == "phone" else "",
+                            "email": email or (destination if channel == "email" else ""),
                             "home_police_station": station,
                             "device_id": device_id,
                         },
@@ -161,13 +156,14 @@ class Task2CitizenAuthTests(unittest.TestCase):
             self.assertTrue(isinstance(verify_res, dict) and verify_res.get("success"), f"Verify failed: {verify_res}")
             return verify_res
         finally:
+            srv._deliver_sms_otp_sync = orig_sms
             srv._deliver_email_otp_sync = orig_email
             srv.OTP_RESEND_COOLDOWN_SECONDS = orig_cooldown
 
     def test_citizen_jwt_device_binding_and_profile_update_rate_limit(self):
         srv = self.server
         db = self.sajag_db
-        reg = self._register_citizen_via_otp(email="dev.a@example.com", device_id="ANDROID-DEV-A", station="Mohania Police Station")
+        reg = self._register_citizen_via_otp(channel="phone", destination="9876500002", device_id="ANDROID-DEV-A", station="Mohania Police Station")
         token = reg["citizen_token"]
         cid = reg["citizen_id"]
         self.assertTrue(token)
@@ -217,7 +213,8 @@ class Task2CitizenAuthTests(unittest.TestCase):
     def test_target_ws_auth_station_antispoof_limits_and_drill(self):
         srv = self.server
         reg = self._register_citizen_via_otp(
-            email="dev.b@example.com",
+            channel="email",
+            destination="dev.b@example.com",
             device_id="ANDROID-DEV-B",
             station="Mohania Police Station",
             ip="10.20.3.1",

@@ -500,16 +500,25 @@ def normalize_otp_destination(channel: str, raw_dest: str) -> Tuple[Optional[str
             return None, "Please enter a valid Email ID."
         return val_lower, None
     if channel == "phone":
-        return None, "Phone/SMS OTP is disabled; Sajag uses Email ID verification without phone numbers."
-    return None, "Invalid OTP channel. Choose 'email'."
+        digits = re.sub(r"\D", "", val)
+        if len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]
+        elif len(digits) == 11 and digits.startswith("0"):
+            digits = digits[1:]
+        if len(digits) < 10 or len(digits) > 15:
+            return None, "Please enter a valid 10-digit mobile number."
+        return digits, None
+    return None, "Invalid OTP channel. Choose 'email' or 'phone'."
 
 
 def mask_otp_destination(channel: str, dest: str) -> str:
-    local, _, domain = (dest or "").partition("@")
-    if domain:
-        prefix = local[:2] if len(local) > 2 else local[:1]
-        return f"{prefix}***@{domain}"
-    return "***"
+    if channel == "email":
+        local, _, domain = (dest or "").partition("@")
+        if domain:
+            prefix = local[:2] if len(local) > 2 else local[:1]
+            return f"{prefix}***@{domain}"
+        return "***"
+    return f"******{dest[-4:]}" if len(dest or "") >= 4 else (dest or "***")
 
 
 def hash_otp_code(channel: str, dest: str, otp_code: str) -> str:
@@ -545,6 +554,50 @@ def _deliver_email_otp_sync(to_email: str, otp_code: str, citizen_name: str = ""
             server.login(smtp_user, smtp_pass)
             server.send_message(msg)
     return True
+
+
+def _deliver_sms_otp_sync(to_phone: str, otp_code: str) -> bool:
+    provider = os.environ.get("SMS_PROVIDER", "").strip().lower()
+    if provider == "disabled":
+        return False
+
+    fast2sms_key = os.environ.get("FAST2SMS_API_KEY", "").strip()
+    if fast2sms_key and provider in ("", "fast2sms"):
+        payload = json.dumps({
+            "route": "q",
+            "message": f"Your Sajag Emergency SOS verification OTP is {otp_code}. Valid for 5 minutes.",
+            "numbers": to_phone[-10:]
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://www.fast2sms.com/dev/bulkV2",
+            data=payload,
+            headers={"authorization": fast2sms_key, "Content-Type": "application/json"},
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return 200 <= resp.status < 300
+
+    tw_sid = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
+    tw_token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+    tw_from = os.environ.get("TWILIO_FROM", "").strip()
+    if tw_sid and tw_token and tw_from:
+        e164_phone = f"+91{to_phone}" if len(to_phone) == 10 else f"+{to_phone}"
+        form = urllib.parse.urlencode({
+            "To": e164_phone,
+            "From": tw_from,
+            "Body": f"Your Sajag Emergency SOS verification OTP is {otp_code}. Valid for 5 minutes."
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://api.twilio.com/2010-04-01/Accounts/{tw_sid}/Messages.json",
+            data=form,
+            method="POST"
+        )
+        creds = f"{tw_sid}:{tw_token}".encode("utf-8")
+        req.add_header("Authorization", "Basic " + base64.b64encode(creds).decode("ascii"))
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return 200 <= resp.status < 300
+
+    return False
 
 
 @app.post("/api/citizen/send-otp")
@@ -609,9 +662,14 @@ async def send_citizen_otp(request: Request):
         delivered = False
         delivery_mode = "debug_log"
         try:
-            delivered = await asyncio.to_thread(_deliver_email_otp_sync, normalized_dest, otp_code, citizen_name)
-            if delivered:
-                delivery_mode = "smtp"
+            if channel == "email":
+                delivered = await asyncio.to_thread(_deliver_email_otp_sync, normalized_dest, otp_code, citizen_name)
+                if delivered:
+                    delivery_mode = "smtp"
+            else:
+                delivered = await asyncio.to_thread(_deliver_sms_otp_sync, normalized_dest, otp_code)
+                if delivered:
+                    delivery_mode = "sms"
         except Exception as deliver_err:
             print(f"[!] External OTP delivery failed ({channel}): {deliver_err}")
             delivered = False
@@ -650,6 +708,7 @@ async def verify_citizen_otp(request: Request):
         raw_dest = data.get("destination") or ""
         otp_input = re.sub(r"\s+", "", str(data.get("otp") or ""))
         citizen_name = (data.get("name") or "").strip() or "Citizen"
+        citizen_phone = (data.get("phone") or "").strip()
         citizen_email = (data.get("email") or "").strip().lower()
         home_station_ref = (data.get("home_police_station") or "").strip()
         device_id = (data.get("device_id") or "").strip() or f"DEV-{secrets.token_hex(8).upper()}"
@@ -685,13 +744,15 @@ async def verify_citizen_otp(request: Request):
 
         sajag_db.delete_otp_record(channel, normalized_dest)
 
+        if channel == "phone" and not citizen_phone:
+            citizen_phone = normalized_dest
         if channel == "email" and not citizen_email:
             citizen_email = normalized_dest
 
         station = resolve_station(home_station_ref) or DISTRICT_STATIONS[0]
         citizen = sajag_db.upsert_citizen_profile(
             name=citizen_name,
-            phone="",
+            phone=citizen_phone,
             email=citizen_email,
             resident_station_id=station["id"],
             device_id=device_id,
@@ -712,6 +773,7 @@ async def verify_citizen_otp(request: Request):
             "citizen": {
                 "citizen_id": citizen["citizen_id"],
                 "name": citizen["name"],
+                "phone": citizen["phone"],
                 "email": citizen["email"],
                 "resident_station_id": station["id"],
                 "home_police_station": station["name"],
@@ -772,7 +834,7 @@ async def update_citizen_profile_endpoint(request: Request):
             citizen_id=cid,
             resident_station_id=new_station_id,
             name=data.get("name"),
-            phone="",
+            phone=data.get("phone"),
         )
         stn_obj = resolve_station(updated["resident_station_id"]) or DISTRICT_STATIONS[0]
         sajag_db.log_audit(
@@ -786,6 +848,7 @@ async def update_citizen_profile_endpoint(request: Request):
             "citizen": {
                 "citizen_id": updated["citizen_id"],
                 "name": updated["name"],
+                "phone": updated["phone"],
                 "email": updated["email"],
                 "resident_station_id": stn_obj["id"],
                 "home_police_station": stn_obj["name"],
@@ -1354,7 +1417,7 @@ async def ingest_low_network_beacon(request: Request):
             target_id=target_id,
             citizen_id=citizen_id,
             citizen_name=citizen["name"],
-            citizen_phone="",
+            citizen_phone=citizen.get("phone") or "",
             nearest_station_id=nearest_stn["id"],
             resident_station_id=resident_stn["id"],
             is_drill=is_drill,
@@ -1418,6 +1481,7 @@ async def ingest_low_network_beacon(request: Request):
     cit_profile = {
         "citizen_id": citizen_id,
         "name": citizen["name"],
+        "phone": citizen.get("phone") or "",
         "email": citizen["email"],
         "home_police_station": resident_stn["name"],
     }
@@ -1748,6 +1812,7 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
     server_profile = {
         "citizen_id": citizen_id,
         "name": citizen["name"],
+        "phone": citizen.get("phone") or "",
         "email": citizen["email"],
         "home_police_station": resident_stn["name"],
     }
@@ -1840,6 +1905,7 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                 meta["citizen_profile"] = {
                     "citizen_id": db_citizen["citizen_id"],
                     "name": db_citizen["name"],
+                    "phone": db_citizen.get("phone") or "",
                     "email": db_citizen["email"],
                     "home_police_station": resident_stn["name"],
                 }

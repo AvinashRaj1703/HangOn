@@ -175,29 +175,31 @@ def test_otp_limits_and_sos_rate_limits(env_ctx):
     db, _, srv = env_ctx
 
     orig_cd = srv.OTP_RESEND_COOLDOWN_SECONDS
+    orig_sms = srv._deliver_sms_otp_sync
     orig_email = srv._deliver_email_otp_sync
     srv.OTP_RESEND_COOLDOWN_SECONDS = 0
+    srv._deliver_sms_otp_sync = lambda p, c: True
     srv._deliver_email_otp_sync = lambda e, c, name="": True
     try:
-        # Phone OTP channel disabled
-        phone_rej = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.0")))
-        assert phone_rej.status_code == 400
-
-        # Per-destination daily cap (5)
+        # Both phone and email OTP verification channels work & enforce daily limits
         for _ in range(srv.OTP_DAILY_CAP_DEST):
-            ok_otp = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": "cap@example.com"}, ip="10.91.0.1")))
+            ok_otp = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.1")))
             assert ok_otp["success"] is True
-        capped_dest = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": "cap@example.com"}, ip="10.91.0.2")))
+        capped_dest = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.2")))
         assert capped_dest.status_code == 429
+
+        ok_email = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": "cit_pt@example.com"}, ip="10.91.0.3")))
+        assert ok_email["success"] is True
 
         # Per-IP daily cap (20)
         for idx in range(srv.OTP_DAILY_CAP_IP):
-            ok_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": f"ip{1000 + idx}@example.com"}, ip="10.91.0.99")))
+            ok_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": f"977770{1000 + idx}"}, ip="10.91.0.99")))
             assert ok_ip["success"] is True
-        capped_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": "ip9999@example.com"}, ip="10.91.0.99")))
+        capped_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9777799999"}, ip="10.91.0.99")))
         assert capped_ip.status_code == 429
     finally:
         srv.OTP_RESEND_COOLDOWN_SECONDS = orig_cd
+        srv._deliver_sms_otp_sync = orig_sms
         srv._deliver_email_otp_sync = orig_email
 
     # SOS rate limit: max 3 new SOS per 10 min per citizen
@@ -280,6 +282,24 @@ def test_low_network_sjg1_beacon_encode_ingest_and_police_decode(env_ctx):
         assert len(beacon_events) == 1
         assert beacon_events[0]["packet"] == signed_pkt
         assert beacon_events[0]["decoded"]["hmac_valid"] is True
+
+        # Continuous subsequent location beacons update the same incident & keep broadcasting without SOS limit
+        for step_idx in range(1, 5):
+            next_pkt = srv.encode_sajag_beacon(
+                {"tid": ingest_res["target_id"], "lat": 25.0417 + step_idx * 0.001, "lng": 83.6128 + step_idx * 0.001, "acc": 10, "ts": int(time.time()) + step_idx},
+                sign=False,
+            )
+            cont_res = asyncio.run(
+                srv.ingest_low_network_beacon(
+                    _MockRawReq(
+                        {"packets": [next_pkt], "target_id": ingest_res["target_id"]},
+                        headers={"authorization": f"Bearer {cit_tok}", "x-device-id": "DEV-BCN-1"},
+                    )
+                )
+            )
+            assert cont_res["success"] is True
+            assert cont_res["incident_id"] == ingest_res["incident_id"]
+        assert len([m for m in bhabhua_ws.sent if m.get("type") == "sos_beacon"]) == 5
 
         # Wrong-station officer cannot decode this citizen's beacon
         deny_dec = asyncio.run(

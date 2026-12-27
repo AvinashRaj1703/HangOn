@@ -107,8 +107,21 @@ public class SosForegroundService extends Service implements LocationListener {
     private Handler reconnectHandler;
     private Location lastKnownLocation = null;
     private long lastBeaconSentMs = 0;
-    private static final long BEACON_INTERVAL_MS = 8000;
+    private static final long BEACON_INTERVAL_MS = 3000;
     private static final String KEY_BEACON_QUEUE = "sajag_native_beacon_queue";
+    private final Runnable continuousBeaconRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isSosActive) return;
+            if (lastKnownLocation != null) {
+                queueLowNetBeacon(lastKnownLocation);
+                flushLowNetBeaconQueue();
+            }
+            if (reconnectHandler != null) {
+                reconnectHandler.postDelayed(this, BEACON_INTERVAL_MS);
+            }
+        }
+    };
 
     // Background Camera2 Fallback fields (used when screen locks or WebView camera is throttled by OEM)
     private HandlerThread cameraBgThread;
@@ -398,11 +411,18 @@ public class SosForegroundService extends Service implements LocationListener {
         connectWebSocket();
         startLocationTracking();
         startAudioStreaming();
+        if (reconnectHandler != null) {
+            reconnectHandler.removeCallbacks(continuousBeaconRunnable);
+            reconnectHandler.postDelayed(continuousBeaconRunnable, BEACON_INTERVAL_MS);
+        }
     }
 
     private void stopSosBroadcasting() {
         isSosActive = false;
         isWsOpen = false;
+        if (reconnectHandler != null) {
+            reconnectHandler.removeCallbacks(continuousBeaconRunnable);
+        }
         stopNativeCameraCapture();
         stopLocationTracking();
         stopAudioStreaming();
@@ -641,12 +661,10 @@ public class SosForegroundService extends Service implements LocationListener {
                 webSocket.send(payload.toString());
             }
             long nowMs = System.currentTimeMillis();
-            if (!isWsOpen || (nowMs - lastBeaconSentMs >= BEACON_INTERVAL_MS)) {
+            if (nowMs - lastBeaconSentMs >= 2000L || !isWsOpen) {
                 lastBeaconSentMs = nowMs;
                 queueLowNetBeacon(loc);
-                if (!isWsOpen) {
-                    flushLowNetBeaconQueue();
-                }
+                flushLowNetBeaconQueue();
             }
         } catch (Exception e) {
             Log.e(TAG, "Error packaging GPS update", e);

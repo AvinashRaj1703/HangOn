@@ -894,7 +894,7 @@
             <h2>Privacy Notice &amp; Consent<br/><span style="font-size:0.9rem;color:#0284c7;">गोपनीयता सूचना एवं सहमति</span></h2>
             <div style="text-align:left; font-size:0.78rem; color:#334155; background:rgba(241,245,249,0.85); border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-top:10px; line-height:1.5;">
                 <p style="margin-bottom:8px;"><b>1. What is collected / क्या जानकारी ली जाती है:</b><br/>
-                Name, verified Email ID, your chosen resident station, and <b>strictly after you trigger SOS</b> live GPS (plus ultra-low-network location beacons), audio, and camera stream.</p>
+                Name, verified phone/email, your chosen resident station, and <b>strictly after you trigger SOS</b> live GPS (with continuous low-network location beacons), audio, and camera stream.</p>
                 <p style="margin-bottom:8px;"><b>2. Who sees your data / कौन देख सकता है:</b><br/>
                 Only the <b>two authorized stations</b> (Nearest Station &amp; your Selected Resident Station).</p>
                 <p style="margin-bottom:8px;"><b>3. Retention / डेटा संग्रहण अवधि:</b><br/>
@@ -939,7 +939,7 @@
                 <div>
                     <label id="labelCitEmail"
                         style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">EMAIL
-                        ID (ईमेल आईडी) *</label>
+                        ID (ईमेल आईडी)</label>
                     <div class="inline-otp-field">
                         <input type="email" id="inputCitEmail" placeholder="e.g. rahul@example.com"
                             oninput="handleContactFieldEdited('email')">
@@ -947,8 +947,19 @@
                             onclick="requestInlineOtp('email')">Get OTP</button>
                     </div>
                 </div>
+                <div>
+                    <label id="labelCitPhone"
+                        style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">MOBILE
+                        NUMBER (मोबाइल नंबर)</label>
+                    <div class="inline-otp-field">
+                        <input type="tel" id="inputCitPhone" placeholder="e.g. 9876543210"
+                            oninput="handleContactFieldEdited('phone')">
+                        <button type="button" id="btnGetOtpPhone" class="btn-get-otp"
+                            onclick="requestInlineOtp('phone')">Get OTP</button>
+                    </div>
+                </div>
                 <div class="otp-tagline">
-                    Verify your Email ID via OTP (No phone number or SMS is collected)
+                    Choose any one OTP method for verification
                 </div>
                 <div class="inline-verify-box" id="inlineOtpBox">
                     <div id="otpSentSubtitle"
@@ -1289,7 +1300,7 @@
 
         let activeOtpPending = null; // { channel, destination }
         let verifiedOtpRecord = null; // { channel, destination, token, citizen_id, device_id }
-        const otpCooldownTimers = { email: null };
+        const otpCooldownTimers = { email: null, phone: null };
 
         function getOrCreateDeviceId() {
             if (window.AndroidBridge && typeof window.AndroidBridge.getOrCreateDeviceId === 'function') {
@@ -1336,21 +1347,33 @@
 
         function updateOtpButtonStates() {
             const btnEmail = document.getElementById('btnGetOtpEmail');
+            const btnPhone = document.getElementById('btnGetOtpPhone');
             const emailVal = (document.getElementById('inputCitEmail')?.value || '').trim().toLowerCase();
+            const phoneDigits = (document.getElementById('inputCitPhone')?.value || '').replace(/\D/g, '').slice(-10);
 
             const emailVerified = verifiedOtpRecord && verifiedOtpRecord.channel === 'email' &&
                 verifiedOtpRecord.destination === emailVal && emailVal !== '';
+            const phoneVerified = verifiedOtpRecord && verifiedOtpRecord.channel === 'phone' &&
+                verifiedOtpRecord.destination.slice(-10) === phoneDigits && phoneDigits.length >= 10;
 
             if (btnEmail && !otpCooldownTimers.email) {
                 btnEmail.classList.toggle('verified', Boolean(emailVerified));
                 btnEmail.innerText = emailVerified ? '✓ Verified' : 'Get OTP';
             }
+            if (btnPhone && !otpCooldownTimers.phone) {
+                btnPhone.classList.toggle('verified', Boolean(phoneVerified));
+                btnPhone.innerText = phoneVerified ? '✓ Verified' : 'Get OTP';
+            }
         }
 
         function handleContactFieldEdited(channel) {
-            if (verifiedOtpRecord && verifiedOtpRecord.channel === 'email') {
+            if (verifiedOtpRecord && verifiedOtpRecord.channel === channel) {
                 const emailVal = (document.getElementById('inputCitEmail')?.value || '').trim().toLowerCase();
-                if (verifiedOtpRecord.destination !== emailVal) {
+                const phoneDigits = (document.getElementById('inputCitPhone')?.value || '').replace(/\D/g, '').slice(-10);
+                const stillMatches = channel === 'email'
+                    ? verifiedOtpRecord.destination === emailVal
+                    : verifiedOtpRecord.destination.slice(-10) === phoneDigits;
+                if (!stillMatches) {
                     verifiedOtpRecord = null;
                 }
             }
@@ -1361,11 +1384,13 @@
             if (!profile) return;
             const n = document.getElementById('inputCitName');
             const em = document.getElementById('inputCitEmail');
+            const p = document.getElementById('inputCitPhone');
             const s = document.getElementById('selectResidentStation');
             if (n && profile.name) n.value = profile.name;
             if (em && profile.email) em.value = profile.email;
+            if (p && profile.phone) p.value = profile.phone;
             if (s && profile.home_police_station) s.value = profile.home_police_station;
-            if (profile.otp_verified && profile.verified_token && profile.otp_channel === 'email' && profile.otp_destination) {
+            if (profile.otp_verified && profile.verified_token && profile.otp_channel && profile.otp_destination) {
                 verifiedOtpRecord = {
                     channel: profile.otp_channel,
                     destination: profile.otp_destination,
@@ -1379,7 +1404,7 @@
 
         function hasValidVerifiedContact(profile) {
             if (!profile || !profile.name || !profile.home_police_station) return false;
-            return Boolean(profile.otp_verified && profile.verified_token && getCitizenJwt() && profile.email);
+            return Boolean(profile.otp_verified && profile.verified_token && getCitizenJwt() && (profile.email || profile.phone));
         }
 
         let citizenAppConfig = {
@@ -1407,6 +1432,8 @@
         let latestEncodedBeacon = '';
         let beaconFlushTimer = null;
         let lastBeaconQueuedAt = 0;
+        let sentBeaconCount = 0;
+        let beaconSendInFlight = false;
 
         function encodeSajagBeaconClient(gpsData, batteryLevel = null) {
             if (!gpsData || gpsData.lat === undefined || gpsData.lng === undefined) return '';
@@ -1451,7 +1478,7 @@
             const prevEl = document.getElementById('beaconPacketPreview');
             const q = loadBeaconQueue();
             if (stEl && statusText) {
-                stEl.innerText = `${statusText} (Queued: ${q.length})`;
+                stEl.innerText = `${statusText} (Sent: ${sentBeaconCount} • Queued: ${q.length})`;
             }
             if (prevEl && latestEncodedBeacon) {
                 prevEl.innerText = latestEncodedBeacon;
@@ -1460,13 +1487,13 @@
         }
 
         async function flushQueuedBeacons(forceNow = false) {
-            if (!isSosActive) return;
+            if (!isSosActive || beaconSendInFlight) return;
             const jwt = getCitizenJwt();
             const devId = getOrCreateDeviceId();
             if (!jwt) return;
 
             let queue = loadBeaconQueue();
-            if (queue.length === 0 && currentGpsData && (forceNow || (Date.now() - lastBeaconQueuedAt) >= 8000)) {
+            if (queue.length === 0 && currentGpsData && (forceNow || (Date.now() - lastBeaconQueuedAt) >= 2500)) {
                 const pkt = encodeSajagBeaconClient(currentGpsData, null);
                 if (pkt) {
                     latestEncodedBeacon = pkt;
@@ -1476,15 +1503,15 @@
                 }
             }
             if (queue.length === 0) {
-                updateBeaconCardUI('Beacon standby — GPS updates will auto-queue');
+                updateBeaconCardUI('📡 Auto-beacon active (awaiting GPS fix)');
                 return;
             }
 
             const batch = queue.slice(-50);
-            updateBeaconCardUI(`Sending ${batch.length} encoded beacon(s) directly to Sajag Dashboard...`);
+            beaconSendInFlight = true;
             try {
                 const ctrl = new AbortController();
-                const timer = setTimeout(() => ctrl.abort(), 6000);
+                const timer = setTimeout(() => ctrl.abort(), 5000);
                 const resp = await fetch(`${getConfiguredServerOrigin()}/api/sos/beacon`, {
                     method: 'POST',
                     headers: {
@@ -1500,20 +1527,23 @@
                     const data = await resp.json();
                     if (data.target_id && !myTargetId) myTargetId = data.target_id;
                     if (data.packet) latestEncodedBeacon = data.packet;
+                    sentBeaconCount += (data.accepted_count || batch.length);
                     saveBeaconQueue([]);
-                    updateBeaconCardUI(`✅ Delivered to Police Dashboard (${new Date().toLocaleTimeString()})`);
+                    updateBeaconCardUI(`✅ Continuous Auto-Beacon Live (${new Date().toLocaleTimeString()})`);
                 } else {
-                    updateBeaconCardUI(`⏳ Server returned ${resp.status} — keeping queued`);
+                    updateBeaconCardUI(`⏳ Retrying continuous beacon (${resp.status})`);
                 }
             } catch (e) {
-                updateBeaconCardUI('📡 Weak/Offline signal — location beacon queued safely');
+                updateBeaconCardUI('📡 Weak/Offline signal — auto-queuing location beacons');
+            } finally {
+                beaconSendInFlight = false;
             }
         }
 
         function queueLowNetworkBeacon(gpsData) {
             if (!isSosActive || !gpsData) return;
             const now = Date.now();
-            if ((now - lastBeaconQueuedAt) < 4000) return;
+            if ((now - lastBeaconQueuedAt) < 2000) return;
             lastBeaconQueuedAt = now;
             const pkt = encodeSajagBeaconClient(gpsData, null);
             if (!pkt) return;
@@ -1521,10 +1551,7 @@
             const q = loadBeaconQueue();
             q.push(pkt);
             saveBeaconQueue(q);
-            updateBeaconCardUI('📡 Packed SJG1 location beacon');
-            if (!ws || ws.readyState !== WebSocket.OPEN) {
-                flushQueuedBeacons(true);
-            }
+            flushQueuedBeacons(true);
         }
 
         function copyLatestBeaconPacket() {
@@ -1702,21 +1729,29 @@
         async function requestInlineOtp(channel) {
             const name = (document.getElementById('inputCitName').value || '').trim();
             const email = (document.getElementById('inputCitEmail').value || '').trim();
+            const phone = (document.getElementById('inputCitPhone')?.value || '').trim();
             const errEl = document.getElementById('profileErrorMsg');
             const otpErrEl = document.getElementById('otpErrorMsg');
             if (errEl) errEl.style.display = 'none';
             if (otpErrEl) otpErrEl.style.display = 'none';
 
-            const destination = email;
-            if (!email || !email.includes('@')) {
+            const destination = channel === 'email' ? email : phone;
+            if (channel === 'email' && (!email || !email.includes('@'))) {
                 if (errEl) {
                     errEl.innerText = 'Please enter a valid Email ID before tapping Get OTP.';
                     errEl.style.display = 'block';
                 }
                 return;
             }
+            if (channel === 'phone' && phone.replace(/\D/g, '').length < 10) {
+                if (errEl) {
+                    errEl.innerText = 'Please enter a valid 10-digit Mobile Number before tapping Get OTP.';
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
 
-            const btn = document.getElementById('btnGetOtpEmail');
+            const btn = document.getElementById(channel === 'email' ? 'btnGetOtpEmail' : 'btnGetOtpPhone');
             if (btn) {
                 btn.disabled = true;
                 btn.innerText = 'Sending...';
@@ -1726,12 +1761,12 @@
                 const resp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/send-otp`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ channel: 'email', destination, name })
+                    body: JSON.stringify({ channel, destination, name })
                 });
                 const data = await resp.json();
                 if (!resp.ok || !data.success) {
                     if (errEl) {
-                        errEl.innerText = data.error || 'Could not send OTP. Please check your Email ID.';
+                        errEl.innerText = data.error || 'Could not send OTP. Please check your input.';
                         errEl.style.display = 'block';
                     }
                     if (btn) {
@@ -1751,20 +1786,23 @@
                 const statusEl = document.getElementById('otpDeliveryStatus');
                 const otpInput = document.getElementById('inputOtpCode');
                 if (subEl) {
-                    subEl.innerHTML = `OTP sent to Email ID: <b>${data.masked_destination || destination}</b>`;
+                    const via = channel === 'email' ? 'Email ID' : 'Mobile Number';
+                    subEl.innerHTML = `OTP sent to ${via}: <b>${data.masked_destination || destination}</b>`;
                 }
                 if (statusEl) {
                     if (data.delivery_mode === 'smtp') {
                         statusEl.innerText = '📧 Check your email inbox (or spam folder) for the 6-digit code.';
+                    } else if (data.delivery_mode === 'sms') {
+                        statusEl.innerText = '📱 Check your SMS inbox for the 6-digit verification code.';
                     } else {
-                        statusEl.innerText = '🔐 OTP generated in server logs (configure SMTP credentials in .env for live inbox delivery).';
+                        statusEl.innerText = '🔐 OTP generated in server logs (add SMTP/SMS credentials in .env for live inbox delivery).';
                     }
                     statusEl.style.display = 'block';
                 }
                 if (otpInput) otpInput.value = '';
                 if (box) box.style.display = 'block';
 
-                startInlineOtpCooldown('email', 15);
+                startInlineOtpCooldown(channel, 15);
             } catch (e) {
                 if (errEl) {
                     errEl.innerText = 'Network error reaching Sajag server to send OTP.';
@@ -1800,6 +1838,7 @@
             try {
                 const devId = getOrCreateDeviceId();
                 const nameInput = (document.getElementById('inputCitName')?.value || '').trim();
+                const phoneInput = (document.getElementById('inputCitPhone')?.value || '').trim();
                 const emailInput = (document.getElementById('inputCitEmail')?.value || '').trim();
                 const stationInput = (document.getElementById('selectResidentStation')?.value || '').trim();
 
@@ -1807,10 +1846,11 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        channel: 'email',
+                        channel: activeOtpPending.channel,
                         destination: activeOtpPending.destination,
                         otp: otpCode,
                         name: nameInput,
+                        phone: phoneInput,
                         email: emailInput,
                         home_police_station: stationInput,
                         device_id: devId
@@ -1836,10 +1876,10 @@
                     citizen_id: data.citizen_id,
                     device_id: data.device_id || devId
                 };
-                if (otpCooldownTimers.email) {
-                    clearInterval(otpCooldownTimers.email);
-                    otpCooldownTimers.email = null;
-                    const getBtn = document.getElementById('btnGetOtpEmail');
+                if (otpCooldownTimers[data.channel]) {
+                    clearInterval(otpCooldownTimers[data.channel]);
+                    otpCooldownTimers[data.channel] = null;
+                    const getBtn = document.getElementById(data.channel === 'email' ? 'btnGetOtpEmail' : 'btnGetOtpPhone');
                     if (getBtn) getBtn.disabled = false;
                 }
                 updateOtpButtonStates();
@@ -1864,6 +1904,7 @@
         async function saveCitizenProfileAndProceed() {
             const name = (document.getElementById('inputCitName').value || '').trim();
             const email = (document.getElementById('inputCitEmail').value || '').trim();
+            const phone = (document.getElementById('inputCitPhone')?.value || '').trim();
             const station = document.getElementById('selectResidentStation').value;
             const errEl = document.getElementById('profileErrorMsg');
             if (errEl) errEl.style.display = 'none';
@@ -1877,11 +1918,13 @@
             }
 
             const emailVal = email.toLowerCase();
+            const phoneDigits = phone.replace(/\D/g, '').slice(-10);
             const hasVerifiedEmail = verifiedOtpRecord && verifiedOtpRecord.channel === 'email' && verifiedOtpRecord.destination === emailVal;
+            const hasVerifiedPhone = verifiedOtpRecord && verifiedOtpRecord.channel === 'phone' && verifiedOtpRecord.destination.slice(-10) === phoneDigits && phoneDigits.length >= 10;
 
-            if (!hasVerifiedEmail) {
+            if (!hasVerifiedEmail && !hasVerifiedPhone) {
                 if (errEl) {
-                    errEl.innerText = 'Please tap "Get OTP" on your Email ID and verify your OTP first.';
+                    errEl.innerText = 'Please tap "Get OTP" on either Email ID or Mobile Number and verify your OTP first.';
                     errEl.style.display = 'block';
                 }
                 return;
@@ -1908,6 +1951,7 @@
                     },
                     body: JSON.stringify({
                         name: name,
+                        phone: phone,
                         home_police_station: station
                     })
                 });
@@ -1933,6 +1977,7 @@
                 device_id: devId,
                 name: name,
                 email: emailVal,
+                phone: phone,
                 home_police_station: station,
                 otp_channel: verifiedOtpRecord.channel,
                 otp_destination: verifiedOtpRecord.destination,
@@ -2558,13 +2603,13 @@
                 if (isSosActive) ensureLiveMediaStreamAndReplace();
             }, 2500);
 
+            sentBeaconCount = 0;
             if (beaconFlushTimer) clearInterval(beaconFlushTimer);
             beaconFlushTimer = setInterval(() => {
-                if (isSosActive) flushQueuedBeacons(false);
-            }, 5000);
+                if (isSosActive) flushQueuedBeacons(true);
+            }, 3000);
             if (currentGpsData) {
                 queueLowNetworkBeacon(currentGpsData);
-                flushQueuedBeacons(true);
             }
 
             const baseWsUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length] || toWsUrl(getConfiguredServerOrigin(), "/ws/target");

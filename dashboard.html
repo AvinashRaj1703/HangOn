@@ -2132,7 +2132,10 @@
 
             if (citName && profile.name) citName.innerText = profile.name;
             if (citEmail) {
-                citEmail.innerText = profile.email ? `(📧 ${profile.email})` : '(Verified Citizen)';
+                const contactParts = [];
+                if (profile.phone) contactParts.push(`📱 ${profile.phone}`);
+                if (profile.email) contactParts.push(`📧 ${profile.email}`);
+                citEmail.innerText = contactParts.length > 0 ? `(${contactParts.join(' • ')})` : '(Verified Citizen)';
             }
             if (rThana && profile.home_police_station) rThana.innerText = profile.home_police_station;
         }
