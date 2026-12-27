@@ -5,6 +5,8 @@
 -keep class com.sos112.system.MainActivity$AndroidBridge { *; }
 -keep class com.sos112.system.SecureTokenStore { *; }
 -keep class com.sos112.system.SosForegroundService { *; }
+-keep class com.sos112.system.BleRelayManager { *; }
+-keep class com.sos112.system.BleRelayReceiver { *; }
 
 # OkHttp / Kotlin stdlib warnings suppression
 -dontwarn okhttp3.**

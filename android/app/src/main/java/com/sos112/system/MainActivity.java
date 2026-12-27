@@ -68,6 +68,11 @@ public class MainActivity extends AppCompatActivity {
         perms.add(Manifest.permission.RECORD_AUDIO);
         perms.add(Manifest.permission.ACCESS_FINE_LOCATION);
         perms.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            perms.add(Manifest.permission.BLUETOOTH_SCAN);
+            perms.add(Manifest.permission.BLUETOOTH_ADVERTISE);
+            perms.add(Manifest.permission.BLUETOOTH_CONNECT);
+        }
         return perms.toArray(new String[0]);
     }
 
@@ -180,13 +185,9 @@ public class MainActivity extends AppCompatActivity {
         if (isSosActive && !isScreenOff) {
             toggleNativeCameraFallback(false);
         }
-        // Sync if notification "Stop SOS" stopped the active session while app was closed
-        if (isSosActive && !SecureTokenStore.isSosActive(this)) {
-            isSosActive = false;
-            if (webView != null) {
-                webView.evaluateJavascript("if (typeof handleExternalSosStopped === 'function') { handleExternalSosStopped(); }", null);
-            }
-        }
+        // Ensure community BLE relay scan is active when permissions are already granted
+        BleRelayManager.startBackgroundScan(this);
+        new Thread(() -> BleRelayManager.flushRelayedPacketsSync(MainActivity.this)).start();
     }
 
     @Override
@@ -360,7 +361,7 @@ public class MainActivity extends AppCompatActivity {
 
         new AlertDialog.Builder(this)
                 .setTitle("Permissions Required for SOS / आपातकालीन अनुमतियाँ")
-                .setMessage("Sajag SOS needs Camera, Microphone, Location, and Notification permissions ONLY so you can stream live help to your chosen and nearest stations after pressing SOS. Nothing runs before SOS.\n\nकेवल SOS दबाने पर ही कैमरा, माइक्रोफ़ोन और लोकेशन साझा की जाएगी।")
+                .setMessage("Sajag SOS needs Camera, Microphone, Location, Nearby Bluetooth, and Notification permissions ONLY so you can stream live help and broadcast zero-network BLE SOS beacons during emergencies (and help relay nearby dead-zone SOS packets). Nothing runs before SOS.\n\nकेवल SOS दबाने पर ही कैमरा, माइक्रोफ़ोन, लोकेशन और ब्लूटूथ बीकन साझा किए जाएंगे।")
                 .setPositiveButton("Continue / आगे बढ़ें", (d, w) ->
                         ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), PERMISSION_REQ_CODE))
                 .setNegativeButton("Cancel / रद्द करें", null)
@@ -404,6 +405,7 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERMISSION_REQ_CODE) {
+            BleRelayManager.startBackgroundScan(this);
             ensureBackgroundLocationWithRationale();
         }
     }
@@ -540,6 +542,16 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public String getNativeFallbackStatus() {
             return getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("native_fallback_status", "normal");
+        }
+
+        @JavascriptInterface
+        public void setBleRelayEnabled(boolean enabled) {
+            BleRelayManager.setRelayEnabled(MainActivity.this, enabled);
+        }
+
+        @JavascriptInterface
+        public String getBleRelayStatsJson() {
+            return BleRelayManager.getStatsJson(MainActivity.this);
         }
 
         @JavascriptInterface

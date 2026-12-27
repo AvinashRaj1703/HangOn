@@ -3421,14 +3421,19 @@
             markTargetSosActive(targetId, gps, battery, null, Boolean(msg.is_drill || decoded.d), true);
 
             const netEl = document.getElementById(`net-quality-${targetId}`);
+            const isBleRelay = Boolean(msg.ble_relayed || (msg.gps && msg.gps.ble_relayed));
             if (netEl) {
-                netEl.style.color = '#f59e0b';
-                netEl.innerText = `📡 LOW-NET BEACON DECODED (SJG1 | ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} | ±${gps.accuracy}m)`;
+                netEl.style.color = isBleRelay ? '#8b5cf6' : '#f59e0b';
+                netEl.innerText = isBleRelay
+                    ? `📶 BLE COMMUNITY RELAY DECODED (SJG1 | ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} | ±${gps.accuracy}m)`
+                    : `📡 LOW-NET BEACON DECODED (SJG1 | ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} | ±${gps.accuracy}m)`;
             }
             const beaconEl = document.getElementById(`cit-beacon-${targetId}`);
             if (beaconEl) {
                 const tStr = new Date((decoded.ts || Math.floor(Date.now() / 1000)) * 1000).toLocaleTimeString();
-                beaconEl.innerText = `📡 SJG1 Beacon Decoded @ ${tStr}`;
+                beaconEl.innerText = isBleRelay
+                    ? `📶 Relayed via Nearby Sajag BLE @ ${tStr}`
+                    : `📡 SJG1 Beacon Decoded @ ${tStr}`;
             }
         }
 

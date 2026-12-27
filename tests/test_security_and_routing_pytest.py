@@ -314,6 +314,32 @@ def test_low_network_sjg1_beacon_encode_ingest_and_police_decode(env_ctx):
         assert isinstance(ok_dec, dict) and ok_dec["success"] is True
         assert ok_dec["hmac_valid"] is True
         assert ok_dec["gps"]["lat"] == 25.0417
+
+        # BLE Community Relay: unauthenticated helper rejected (401)
+        unauth_relay = asyncio.run(srv.relay_ble_beacon_endpoint(_MockRawReq({"packets": [client_pkt]})))
+        assert unauth_relay.status_code == 401
+
+        # Authenticated passing Sajag helper relays dead-zone victim's BLE beacon without seeing victim PII
+        helper_cit = db.upsert_citizen_profile("Passerby Helper", "9876549055", "helper@ex.com", "STN-CHAND", "DEV-HELPER-1", "phone", "9876549055")
+        helper_tok = db.issue_citizen_jwt(helper_cit["citizen_id"], "DEV-HELPER-1", srv.SERVER_SECRET)
+        victim_ble_pkt = srv.encode_sajag_beacon(
+            {"cid": cit["citizen_id"], "lat": 25.0431, "lng": 83.6142, "acc": 18, "bat": 44, "ts": int(time.time()) + 10},
+            sign=False,
+        )
+        relay_res = asyncio.run(
+            srv.relay_ble_beacon_endpoint(
+                _MockRawReq(
+                    {"packets": [victim_ble_pkt]},
+                    headers={"authorization": f"Bearer {helper_tok}", "x-device-id": "DEV-HELPER-1"},
+                )
+            )
+        )
+        assert isinstance(relay_res, dict) and relay_res["success"] is True
+        assert relay_res["relayed_count"] == 1
+        assert "citizen" not in relay_res and "citizen_name" not in relay_res
+        ble_events = [m for m in bhabhua_ws.sent if m.get("type") == "sos_beacon" and m.get("ble_relayed") is True]
+        assert len(ble_events) == 1
+        assert ble_events[0]["gps"]["lat"] == 25.0431
     finally:
         srv.controller_sockets.pop(bhabhua_ws, None)
         if isinstance(locals().get("ingest_res"), dict):

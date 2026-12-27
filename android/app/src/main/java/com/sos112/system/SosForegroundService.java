@@ -116,7 +116,12 @@ public class SosForegroundService extends Service implements LocationListener {
             if (lastKnownLocation != null) {
                 queueLowNetBeacon(lastKnownLocation);
                 flushLowNetBeaconQueue();
+                String cid = extractCitizenId();
+                if (!cid.isEmpty()) {
+                    BleRelayManager.startSosAdvertising(SosForegroundService.this, cid, lastKnownLocation, readBatteryPct(), isDrillMode);
+                }
             }
+            BleRelayManager.flushRelayedPacketsSync(SosForegroundService.this);
             if (reconnectHandler != null) {
                 reconnectHandler.postDelayed(this, BEACON_INTERVAL_MS);
             }
@@ -426,6 +431,7 @@ public class SosForegroundService extends Service implements LocationListener {
         stopNativeCameraCapture();
         stopLocationTracking();
         stopAudioStreaming();
+        BleRelayManager.stopSosAdvertising(this);
         if (webSocket != null) {
             try {
                 webSocket.close(1000, "SOS Disarmed");
@@ -533,10 +539,37 @@ public class SosForegroundService extends Service implements LocationListener {
         return u.replaceAll("/+$", "");
     }
 
+    private String extractCitizenId() {
+        try {
+            String jsonStr = citizenProfileJson;
+            if (jsonStr == null || jsonStr.isEmpty()) {
+                jsonStr = SecureTokenStore.getCitizenProfileJson(this);
+            }
+            if (jsonStr != null && !jsonStr.isEmpty()) {
+                JSONObject obj = new JSONObject(jsonStr);
+                return obj.optString("citizen_id", "").trim();
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    private int readBatteryPct() {
+        try {
+            android.os.BatteryManager bm = (android.os.BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+            if (bm != null) {
+                int lvl = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                if (lvl >= 0 && lvl <= 100) return lvl;
+            }
+        } catch (Exception ignored) {}
+        return 255;
+    }
+
     private String encodeSajagBeacon(Location loc) {
         try {
             JSONObject obj = new JSONObject();
             obj.put("v", 1);
+            String cid = extractCitizenId();
+            if (!cid.isEmpty()) obj.put("cid", cid);
             obj.put("tid", targetId);
             obj.put("lat", Math.round(loc.getLatitude() * 1_000_000.0) / 1_000_000.0);
             obj.put("lng", Math.round(loc.getLongitude() * 1_000_000.0) / 1_000_000.0);
@@ -665,6 +698,10 @@ public class SosForegroundService extends Service implements LocationListener {
                 lastBeaconSentMs = nowMs;
                 queueLowNetBeacon(loc);
                 flushLowNetBeaconQueue();
+                String cid = extractCitizenId();
+                if (!cid.isEmpty()) {
+                    BleRelayManager.startSosAdvertising(this, cid, loc, readBatteryPct(), isDrillMode);
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Error packaging GPS update", e);

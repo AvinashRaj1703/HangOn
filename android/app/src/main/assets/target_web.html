@@ -1164,6 +1164,21 @@
                 </div>
             </div>
 
+            <!-- Zero-Network BLE Community Relay Card (Native Android App) -->
+            <div id="bleRelayCard" style="display:none; margin-top: 8px; width: 100%;">
+                <div
+                    style="background: rgba(139, 92, 246, 0.09); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 10px 14px; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <div>
+                        <div style="font-size: 0.72rem; color: #6d28d9; font-weight: 800; text-transform: uppercase;">📶 Zero-Network BLE Relay</div>
+                        <div id="bleRelayStatusText" style="font-size: 0.72rem; color: #334155; font-weight: 600;">Active: Auto-broadcasts SOS &amp; relays nearby dead-zone SOS packets</div>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:800; color:#5b21b6; cursor:pointer; flex-shrink:0;">
+                        <input type="checkbox" id="chkBleRelayToggle" checked onchange="toggleBleRelayMode(this.checked)" style="width:16px; height:16px;">
+                        <span>ON</span>
+                    </label>
+                </div>
+            </div>
+
             <!-- Background Battery Readiness Alert (shown in native app if battery is still restricted) -->
             <div id="batteryChecklistBanner"
                 style="display:none; width:100%; background:rgba(254,243,199,0.92); border:1.5px solid rgba(217,119,6,0.45); border-radius:14px; padding:10px 12px; text-align:left;">
@@ -2106,10 +2121,32 @@
             }
         }
 
+        function toggleBleRelayMode(enabled) {
+            if (window.AndroidBridge && typeof window.AndroidBridge.setBleRelayEnabled === 'function') {
+                try { window.AndroidBridge.setBleRelayEnabled(Boolean(enabled)); } catch (e) { }
+            }
+            refreshNativeReadinessBanner();
+        }
+
         function refreshNativeReadinessBanner() {
             const isNative = window.AndroidBridge && typeof window.AndroidBridge.getBackgroundReadinessJson === 'function';
             const permBtn = document.getElementById('btnBatterySetupPerm');
             if (permBtn && isNative) permBtn.style.display = 'block';
+            const bleCard = document.getElementById('bleRelayCard');
+            if (bleCard && window.AndroidBridge && typeof window.AndroidBridge.getBleRelayStatsJson === 'function') {
+                bleCard.style.display = 'block';
+                try {
+                    const ble = JSON.parse(window.AndroidBridge.getBleRelayStatsJson() || '{}');
+                    const chk = document.getElementById('chkBleRelayToggle');
+                    const txt = document.getElementById('bleRelayStatusText');
+                    if (chk) chk.checked = Boolean(ble.enabled);
+                    if (txt) {
+                        txt.innerText = ble.enabled
+                            ? `Active (Relayed: ${ble.relayedCount || 0} • Queued: ${ble.queuedCount || 0})`
+                            : 'Paused — Turn on to relay nearby dead-zone BLE SOS beacons';
+                    }
+                } catch (e) { }
+            }
             const bgNotice = document.getElementById('bgCameraNotice');
             if (bgNotice && window.AndroidBridge && typeof window.AndroidBridge.getNativeFallbackStatus === 'function') {
                 try {

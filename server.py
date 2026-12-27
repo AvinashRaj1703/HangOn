@@ -1335,52 +1335,36 @@ def decode_sajag_beacon(packet: str) -> Tuple[Optional[dict], Optional[str]]:
     return out, None
 
 
-@app.post("/api/sos/beacon")
-async def ingest_low_network_beacon(request: Request):
-    """Ingests ultra-compact SJG1 location beacons sent by a citizen phone on very weak/intermittent internet."""
-    ip = get_client_ip(request)
-    try:
-        raw_body = await request.body()
-        if len(raw_body) > WS_MAX_MSG_BYTES:
-            return JSONResponse(status_code=413, content={"success": False, "error": "Beacon payload too large."})
-        data = json.loads(raw_body.decode("utf-8"))
-    except Exception:
-        return JSONResponse(status_code=400, content={"success": False, "error": "Invalid JSON body."})
+def _find_active_target_for_citizen(citizen_id: str, preferred_target_id: str = "") -> Optional[str]:
+    if preferred_target_id and preferred_target_id in active_targets:
+        owner = active_targets[preferred_target_id].get("meta", {}).get("citizen_id")
+        if not owner or owner == citizen_id:
+            return preferred_target_id
+    for t_id, entry in active_targets.items():
+        if entry.get("meta", {}).get("citizen_id") == citizen_id and entry.get("meta", {}).get("sos_active"):
+            return t_id
+    return None
 
-    token = _extract_bearer_token(request, str(data.get("token") or ""))
-    device_id = (request.headers.get("x-device-id") or str(data.get("device_id") or "")).strip() or None
-    citizen = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id) if token else None
-    if not citizen:
-        sajag_db.log_audit("BEACON_DENIED", ip=ip, detail="invalid citizen JWT")
-        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized: Valid citizen token required."})
 
-    raw_packets = data.get("packets")
-    if raw_packets is None:
-        single = data.get("packet") or data.get("p")
-        raw_packets = [single] if single else []
-    if not isinstance(raw_packets, list) or not raw_packets:
-        return JSONResponse(status_code=400, content={"success": False, "error": "At least one SJG1 beacon packet is required."})
-    if len(raw_packets) > 50:
-        return JSONResponse(status_code=400, content={"success": False, "error": "Maximum 50 queued beacon packets per request."})
-
-    decoded_list = []
-    for pkt in raw_packets:
-        dec, err = decode_sajag_beacon(str(pkt or ""))
-        if dec:
-            decoded_list.append(dec)
-    if not decoded_list:
-        return JSONResponse(status_code=400, content={"success": False, "error": "No valid SJG1 beacon packets found."})
-
-    decoded_list.sort(key=lambda item: item["ts"])
+async def _dispatch_citizen_beacon_packets(
+    victim: dict,
+    decoded_list: list,
+    ip: str,
+    preferred_target_id: str = "",
+    force_drill: bool = False,
+    relayer_actor: Optional[str] = None,
+) -> Tuple[Optional[dict], Optional[JSONResponse]]:
+    decoded_list = sorted(decoded_list, key=lambda item: item["ts"])
     latest = decoded_list[-1]
-    citizen_id = citizen["citizen_id"]
-    resident_stn = resolve_station(citizen["resident_station_id"]) or DISTRICT_STATIONS[0]
+    citizen_id = victim["citizen_id"]
+    resident_stn = resolve_station(victim["resident_station_id"]) or DISTRICT_STATIONS[0]
 
-    target_id = latest["tid"] or (str(data.get("target_id") or "").strip()) or f"SOS-{uuid.uuid4().hex[:6].upper()}"
+    existing_tid = _find_active_target_for_citizen(citizen_id, preferred_target_id)
+    target_id = existing_tid or preferred_target_id or f"SOS-BLE-{citizen_id[-6:]}" if relayer_actor else (preferred_target_id or f"SOS-{uuid.uuid4().hex[:6].upper()}")
     if target_id in active_targets:
         owner = active_targets[target_id].get("meta", {}).get("citizen_id")
         if owner and owner != citizen_id:
-            return JSONResponse(status_code=403, content={"success": False, "error": "Forbidden: Target ID belongs to another citizen."})
+            return None, JSONResponse(status_code=403, content={"success": False, "error": "Forbidden: Target ID belongs to another citizen."})
 
     lat = latest["lat"]
     lng = latest["lng"]
@@ -1392,12 +1376,19 @@ async def ingest_low_network_beacon(request: Request):
             "routed": False,
             "geofence_status": "outside_kaimur",
             "out_of_area_msg": "pilot covers only Kaimur, call 112 now",
-        }
+        }, None
 
     nearest_stn, dist_km, routing_method = route_station_for_gps(lat, lng, fallback_stn=resident_stn)
-    is_drill = bool(latest["d"] or data.get("is_drill"))
+    is_drill = bool(latest["d"] or force_drill)
     existing_entry = active_targets.get(target_id)
     existing_inc_id = existing_entry["meta"].get("incident_id") if existing_entry else None
+
+    if not existing_inc_id:
+        open_rows = sajag_db.list_incidents(station_id="STN-DISTRICT-HQ", include_closed=False, limit=100)
+        for row in open_rows:
+            if row.get("citizen_id") == citizen_id:
+                existing_inc_id = row["incident_id"]
+                break
 
     if not existing_inc_id:
         allowed_sos, retry_sos = sajag_db.check_and_record_rate_limit(
@@ -1408,7 +1399,7 @@ async def ingest_low_network_beacon(request: Request):
         )
         if not allowed_sos:
             sajag_db.log_audit("SOS_RATE_LIMITED", actor=citizen_id, ip=ip, detail=f"beacon retry_after={retry_sos}")
-            return JSONResponse(
+            return None, JSONResponse(
                 status_code=429,
                 headers={"Retry-After": str(retry_sos)},
                 content={"success": False, "error": f"SOS rate limit exceeded (max {SOS_RATE_LIMIT_COUNT} per 10 minutes)."},
@@ -1416,8 +1407,8 @@ async def ingest_low_network_beacon(request: Request):
         inc_row = sajag_db.create_incident(
             target_id=target_id,
             citizen_id=citizen_id,
-            citizen_name=citizen["name"],
-            citizen_phone=citizen.get("phone") or "",
+            citizen_name=victim["name"],
+            citizen_phone=victim.get("phone") or "",
             nearest_station_id=nearest_stn["id"],
             resident_station_id=resident_stn["id"],
             is_drill=is_drill,
@@ -1430,15 +1421,16 @@ async def ingest_low_network_beacon(request: Request):
         ack_deadline = inc_row["ack_deadline_at"]
         inc_status = inc_row["status"]
         sajag_db.log_audit(
-            "BEACON_SOS_TRIGGERED",
+            "BEACON_BLE_RELAY_TRIGGERED" if relayer_actor else "BEACON_SOS_TRIGGERED",
             actor=citizen_id,
             ip=ip,
-            detail=f"incident={inc_id}, target={target_id}, station={nearest_stn['id']}",
+            detail=f"incident={inc_id}, target={target_id}, station={nearest_stn['id']}" + (f", relayer={relayer_actor}" if relayer_actor else ""),
         )
     else:
         inc_id = existing_inc_id
-        ack_deadline = existing_entry["meta"].get("ack_deadline_at")
-        inc_status = existing_entry["meta"].get("status") or "active"
+        inc_db = sajag_db.get_incident(inc_id) or {}
+        ack_deadline = (existing_entry["meta"].get("ack_deadline_at") if existing_entry else None) or inc_db.get("ack_deadline_at")
+        inc_status = (existing_entry["meta"].get("status") if existing_entry else None) or inc_db.get("status") or "active"
 
     signed_packets = []
     for item in decoded_list:
@@ -1455,16 +1447,24 @@ async def ingest_low_network_beacon(request: Request):
             lng=item["lng"],
             accuracy=item["acc"],
             record_gps_event=True,
-            actor=citizen_id,
+            actor=relayer_actor or citizen_id,
         )
         sajag_db.record_incident_event(
             inc_id,
-            "sos_beacon",
-            actor=citizen_id,
+            "sos_beacon_ble_relay" if relayer_actor else "sos_beacon",
+            actor=relayer_actor or citizen_id,
             station_id=nearest_stn["id"],
-            detail={"packet": signed_pkt, "acc": item["acc"], "ts": item["ts"]},
+            detail={"packet": signed_pkt, "acc": item["acc"], "ts": item["ts"], "ble_relayed": bool(relayer_actor)},
             lat=item["lat"],
             lng=item["lng"],
+        )
+
+    if relayer_actor:
+        sajag_db.log_audit(
+            "BEACON_BLE_RELAYED",
+            actor=relayer_actor,
+            ip=ip,
+            detail=f"victim={citizen_id}, incident={inc_id}, count={len(signed_packets)}",
         )
 
     latest_signed_packet = signed_packets[-1]
@@ -1477,12 +1477,13 @@ async def ingest_low_network_beacon(request: Request):
         "heading": latest["hdg"],
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(latest["ts"])),
         "beacon_mode": True,
+        "ble_relayed": bool(relayer_actor),
     }
     cit_profile = {
         "citizen_id": citizen_id,
-        "name": citizen["name"],
-        "phone": citizen.get("phone") or "",
-        "email": citizen["email"],
+        "name": victim["name"],
+        "phone": victim.get("phone") or "",
+        "email": victim["email"],
         "home_police_station": resident_stn["name"],
     }
     notified_list = [nearest_stn["name"]]
@@ -1522,13 +1523,14 @@ async def ingest_low_network_beacon(request: Request):
         "last_beacon_packet": latest_signed_packet,
     })
 
-    # Broadcast the encoded beacon to authorized Nearest & Resident Station dashboards
     beacon_msg = json.dumps({
         "type": "sos_beacon",
         "targetId": target_id,
         "incident_id": inc_id,
         "is_sos": True,
         "is_drill": is_drill,
+        "ble_relayed": bool(relayer_actor),
+        "relay_source": "BLE Community Relay" if relayer_actor else "Direct Low-Network",
         "packet": latest_signed_packet,
         "packets": signed_packets,
         "decoded": latest_decoded,
@@ -1561,6 +1563,129 @@ async def ingest_low_network_beacon(request: Request):
         "packet": latest_signed_packet,
         "decoded": latest_decoded,
         "dual_dispatch": dual_routing,
+    }, None
+
+
+@app.post("/api/sos/beacon")
+async def ingest_low_network_beacon(request: Request):
+    """Ingests ultra-compact SJG1 location beacons sent by a citizen phone on very weak/intermittent internet."""
+    ip = get_client_ip(request)
+    try:
+        raw_body = await request.body()
+        if len(raw_body) > WS_MAX_MSG_BYTES:
+            return JSONResponse(status_code=413, content={"success": False, "error": "Beacon payload too large."})
+        data = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return JSONResponse(status_code=400, content={"success": False, "error": "Invalid JSON body."})
+
+    token = _extract_bearer_token(request, str(data.get("token") or ""))
+    device_id = (request.headers.get("x-device-id") or str(data.get("device_id") or "")).strip() or None
+    citizen = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id) if token else None
+    if not citizen:
+        sajag_db.log_audit("BEACON_DENIED", ip=ip, detail="invalid citizen JWT")
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized: Valid citizen token required."})
+
+    raw_packets = data.get("packets")
+    if raw_packets is None:
+        single = data.get("packet") or data.get("p")
+        raw_packets = [single] if single else []
+    if not isinstance(raw_packets, list) or not raw_packets:
+        return JSONResponse(status_code=400, content={"success": False, "error": "At least one SJG1 beacon packet is required."})
+    if len(raw_packets) > 50:
+        return JSONResponse(status_code=400, content={"success": False, "error": "Maximum 50 queued beacon packets per request."})
+
+    decoded_list = []
+    for pkt in raw_packets:
+        dec, _ = decode_sajag_beacon(str(pkt or ""))
+        if dec:
+            decoded_list.append(dec)
+    if not decoded_list:
+        return JSONResponse(status_code=400, content={"success": False, "error": "No valid SJG1 beacon packets found."})
+
+    res, err_resp = await _dispatch_citizen_beacon_packets(
+        victim=citizen,
+        decoded_list=decoded_list,
+        ip=ip,
+        preferred_target_id=str(decoded_list[-1].get("tid") or data.get("target_id") or "").strip(),
+        force_drill=bool(data.get("is_drill")),
+        relayer_actor=None,
+    )
+    return err_resp if err_resp is not None else res
+
+
+@app.post("/api/sos/beacon/relay")
+async def relay_ble_beacon_endpoint(request: Request):
+    """
+    Allows another authenticated Sajag user or officer's phone to upload BLE-captured SJG1 beacons
+    on behalf of an unconscious/dead-zone victim without exposing victim PII back to the relayer.
+    """
+    ip = get_client_ip(request)
+    try:
+        raw_body = await request.body()
+        if len(raw_body) > WS_MAX_MSG_BYTES:
+            return JSONResponse(status_code=413, content={"success": False, "error": "Relay payload too large."})
+        data = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return JSONResponse(status_code=400, content={"success": False, "error": "Invalid JSON body."})
+
+    token = _extract_bearer_token(request, str(data.get("token") or ""))
+    device_id = (request.headers.get("x-device-id") or str(data.get("device_id") or "")).strip() or None
+    relayer_actor = None
+    citizen_relayer = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id) if token else None
+    if citizen_relayer:
+        relayer_actor = citizen_relayer["citizen_id"]
+    else:
+        police_relayer = verify_police_token(token) if token else None
+        if police_relayer:
+            relayer_actor = police_relayer["officer_id"]
+    if not relayer_actor:
+        sajag_db.log_audit("BEACON_RELAY_DENIED", ip=ip, detail="invalid relayer token")
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized: Valid Sajag user or officer token required to relay."})
+
+    ok_rl, retry_rl = sajag_db.check_and_record_rate_limit(f"ble_relay:{relayer_actor}", 30, 60, record_hit=True)
+    if not ok_rl:
+        return JSONResponse(status_code=429, headers={"Retry-After": str(retry_rl)}, content={"success": False, "error": "Relay rate limit exceeded."})
+
+    raw_packets = data.get("packets")
+    if raw_packets is None:
+        single = data.get("packet") or data.get("p")
+        raw_packets = [single] if single else []
+    if not isinstance(raw_packets, list) or not raw_packets:
+        return JSONResponse(status_code=400, content={"success": False, "error": "At least one SJG1 beacon packet is required."})
+    if len(raw_packets) > 50:
+        return JSONResponse(status_code=400, content={"success": False, "error": "Maximum 50 relayed beacon packets per request."})
+
+    grouped: dict[str, list] = {}
+    ignored = 0
+    for pkt in raw_packets:
+        dec, _ = decode_sajag_beacon(str(pkt or ""))
+        if not dec or not dec.get("cid"):
+            ignored += 1
+            continue
+        grouped.setdefault(dec["cid"].upper(), []).append(dec)
+
+    relayed_count = 0
+    for victim_cid, pkts in grouped.items():
+        victim = sajag_db.get_citizen(victim_cid)
+        if not victim:
+            ignored += len(pkts)
+            continue
+        res, err_resp = await _dispatch_citizen_beacon_packets(
+            victim=victim,
+            decoded_list=pkts,
+            ip=ip,
+            relayer_actor=relayer_actor,
+        )
+        if res and res.get("success"):
+            relayed_count += int(res.get("accepted_count") or len(pkts))
+        else:
+            ignored += len(pkts)
+
+    # Zero victim PII is returned to the helper phone
+    return {
+        "success": True,
+        "relayed_count": relayed_count,
+        "ignored_count": ignored,
     }
 
 
