@@ -68,9 +68,6 @@ public class MainActivity extends AppCompatActivity {
         perms.add(Manifest.permission.RECORD_AUDIO);
         perms.add(Manifest.permission.ACCESS_FINE_LOCATION);
         perms.add(Manifest.permission.ACCESS_COARSE_LOCATION);
-        if (BuildConfig.ALLOW_DIRECT_SMS) {
-            perms.add(Manifest.permission.SEND_SMS);
-        }
         return perms.toArray(new String[0]);
     }
 
@@ -319,15 +316,9 @@ public class MainActivity extends AppCompatActivity {
                 Uri uri = request != null ? request.getUrl() : null;
                 if (uri == null) return true;
                 String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
-                if ("smsto".equals(scheme) || "sms".equals(scheme) || "mailto".equals(scheme)) {
+                if ("mailto".equals(scheme)) {
                     try {
                         startActivity(new Intent(Intent.ACTION_SENDTO, uri));
-                    } catch (Exception ignored) {}
-                    return true;
-                }
-                if ("tel".equals(scheme)) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_DIAL, uri));
                     } catch (Exception ignored) {}
                     return true;
                 }
@@ -484,11 +475,6 @@ public class MainActivity extends AppCompatActivity {
                     serviceIntent.putExtra(SosForegroundService.EXTRA_IS_DRILL, isDrill);
                     serviceIntent.putExtra(SosForegroundService.EXTRA_STARTED_FROM_UI, isVisibleInForeground);
 
-                    String pilotSms = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("pilot_sms_number", "");
-                    if (!pilotSms.isEmpty()) {
-                        serviceIntent.putExtra(SosForegroundService.EXTRA_SMS_TARGET, pilotSms);
-                    }
-
                     String savedProfile = SecureTokenStore.getCitizenProfileJson(MainActivity.this);
                     if (!savedProfile.isEmpty()) {
                         serviceIntent.putExtra(SosForegroundService.EXTRA_CITIZEN_PROFILE, savedProfile);
@@ -552,36 +538,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void setPilotSmsNumber(String number) {
-            String clean = number != null ? number.trim() : "";
-            String digits = clean.replaceAll("\\D", "");
-            if ("112".equals(digits)) clean = "";
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString("pilot_sms_number", clean).apply();
-        }
-
-        @JavascriptInterface
         public String getNativeFallbackStatus() {
             return getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("native_fallback_status", "normal");
-        }
-
-        @JavascriptInterface
-        public void openSmsComposer(String phoneNumber, String bodyText) {
-            String clean = phoneNumber != null ? phoneNumber.trim() : "";
-            String digits = clean.replaceAll("\\D", "");
-            if (clean.isEmpty() || "112".equals(digits)) {
-                return;
-            }
-            runOnUiThread(() -> {
-                try {
-                    Intent smsIntent = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(clean)));
-                    if (bodyText != null && !bodyText.isEmpty()) {
-                        smsIntent.putExtra("sms_body", bodyText);
-                    }
-                    startActivity(smsIntent);
-                } catch (Exception e) {
-                    Log.w(TAG, "Could not launch SMS composer", e);
-                }
-            });
         }
 
         @JavascriptInterface

@@ -175,29 +175,33 @@ def test_otp_limits_and_sos_rate_limits(env_ctx):
     db, _, srv = env_ctx
 
     orig_cd = srv.OTP_RESEND_COOLDOWN_SECONDS
-    orig_sms = srv._deliver_sms_otp_sync
+    orig_email = srv._deliver_email_otp_sync
     srv.OTP_RESEND_COOLDOWN_SECONDS = 0
-    srv._deliver_sms_otp_sync = lambda p, c: True
+    srv._deliver_email_otp_sync = lambda e, c, name="": True
     try:
+        # Phone OTP channel disabled
+        phone_rej = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.0")))
+        assert phone_rej.status_code == 400
+
         # Per-destination daily cap (5)
         for _ in range(srv.OTP_DAILY_CAP_DEST):
-            ok_otp = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.1")))
+            ok_otp = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": "cap@example.com"}, ip="10.91.0.1")))
             assert ok_otp["success"] is True
-        capped_dest = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.2")))
+        capped_dest = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": "cap@example.com"}, ip="10.91.0.2")))
         assert capped_dest.status_code == 429
 
         # Per-IP daily cap (20)
         for idx in range(srv.OTP_DAILY_CAP_IP):
-            ok_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": f"977770{1000 + idx}"}, ip="10.91.0.99")))
+            ok_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": f"ip{1000 + idx}@example.com"}, ip="10.91.0.99")))
             assert ok_ip["success"] is True
-        capped_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9777799999"}, ip="10.91.0.99")))
+        capped_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "email", "destination": "ip9999@example.com"}, ip="10.91.0.99")))
         assert capped_ip.status_code == 429
     finally:
         srv.OTP_RESEND_COOLDOWN_SECONDS = orig_cd
-        srv._deliver_sms_otp_sync = orig_sms
+        srv._deliver_email_otp_sync = orig_email
 
     # SOS rate limit: max 3 new SOS per 10 min per citizen
-    cit = db.upsert_citizen_profile("Rate Test", "9876549099", "rate@ex.com", "STN-BHABHUA", "DEV-PT-RL", "phone", "9876549099")
+    cit = db.upsert_citizen_profile("Rate Test", "", "rate@ex.com", "STN-BHABHUA", "DEV-PT-RL", "email", "rate@ex.com")
     cit_tok = db.issue_citizen_jwt(cit["citizen_id"], "DEV-PT-RL", srv.SERVER_SECRET)
     ws_sos = _FakeWS(
         query_params={"token": cit_tok, "device_id": "DEV-PT-RL"},
@@ -213,3 +217,84 @@ def test_otp_limits_and_sos_rate_limits(env_ctx):
     )
     asyncio.run(srv.target_endpoint(ws_sos))
     assert any(m.get("type") == "sos_rate_limited" for m in ws_sos.sent)
+
+
+class _MockRawReq:
+    def __init__(self, body_dict=None, headers=None, ip="10.92.0.1"):
+        self._raw = json.dumps(body_dict or {}).encode("utf-8")
+        self.headers = headers or {}
+        self.client = type("Client", (), {"host": ip})()
+
+    async def body(self):
+        return self._raw
+
+    async def json(self):
+        return json.loads(self._raw.decode("utf-8"))
+
+
+def test_low_network_sjg1_beacon_encode_ingest_and_police_decode(env_ctx):
+    db, _, srv = env_ctx
+
+    cit = db.upsert_citizen_profile("Beacon User", "", "beacon@ex.com", "STN-MOHANIA", "DEV-BCN-1", "email", "beacon@ex.com")
+    cit_tok = db.issue_citizen_jwt(cit["citizen_id"], "DEV-BCN-1", srv.SERVER_SECRET)
+    bhabhua_jwt = _make_approved_officer(db, srv, "PNO-BCN-BHB", "STN-BHABHUA")
+    chand_jwt = _make_approved_officer(db, srv, "PNO-BCN-CHD", "STN-CHAND")
+
+    # Citizen device creates compact unsigned SJG1 packet (for offline queue)
+    client_pkt = srv.encode_sajag_beacon({"lat": 25.0417, "lng": 83.6128, "acc": 12, "bat": 78, "ts": int(time.time())}, sign=False)
+    assert client_pkt.startswith("SJG1.")
+    decoded_local, err = srv.decode_sajag_beacon(client_pkt)
+    assert err is None and decoded_local["lat"] == 25.0417 and decoded_local["hmac_valid"] is False
+
+    # Unauthenticated beacon rejected
+    unauth = asyncio.run(srv.ingest_low_network_beacon(_MockRawReq({"packet": client_pkt})))
+    assert unauth.status_code == 401
+
+    # Connected Bhabhua (nearest) dashboard receives live sos_beacon broadcast over WS
+    bhabhua_ws = _FakeWS()
+    srv.controller_sockets[bhabhua_ws] = {
+        "controller_id": "CTRL-BCN-BHB",
+        "station_id": "STN-BHABHUA",
+        "station_name": "Bhabhua Police Station",
+        "is_district_hq": False,
+        "officer_id": "PNO-BCN-BHB",
+        "seen_targets": set(),
+    }
+    try:
+        ingest_res = asyncio.run(
+            srv.ingest_low_network_beacon(
+                _MockRawReq(
+                    {"packets": [client_pkt]},
+                    headers={"authorization": f"Bearer {cit_tok}", "x-device-id": "DEV-BCN-1"},
+                )
+            )
+        )
+        assert isinstance(ingest_res, dict) and ingest_res["success"] is True
+        assert ingest_res["routed"] is True
+        assert ingest_res["dual_dispatch"]["nearest_station_id"] == "STN-BHABHUA"
+        assert ingest_res["dual_dispatch"]["resident_station_id"] == "STN-MOHANIA"
+        signed_pkt = ingest_res["packet"]
+        assert signed_pkt.count(".") == 2
+
+        beacon_events = [m for m in bhabhua_ws.sent if m.get("type") == "sos_beacon"]
+        assert len(beacon_events) == 1
+        assert beacon_events[0]["packet"] == signed_pkt
+        assert beacon_events[0]["decoded"]["hmac_valid"] is True
+
+        # Wrong-station officer cannot decode this citizen's beacon
+        deny_dec = asyncio.run(
+            srv.decode_beacon_for_police(_MockRawReq({"packet": signed_pkt}, headers={"authorization": f"Bearer {chand_jwt}"}))
+        )
+        assert deny_dec.status_code == 403
+
+        # Authorized nearest-station officer decodes & verifies HMAC -> gets map ping coords
+        ok_dec = asyncio.run(
+            srv.decode_beacon_for_police(_MockRawReq({"packet": signed_pkt}, headers={"authorization": f"Bearer {bhabhua_jwt}"}))
+        )
+        assert isinstance(ok_dec, dict) and ok_dec["success"] is True
+        assert ok_dec["hmac_valid"] is True
+        assert ok_dec["gps"]["lat"] == 25.0417
+    finally:
+        srv.controller_sockets.pop(bhabhua_ws, None)
+        if isinstance(locals().get("ingest_res"), dict):
+            srv.active_targets.pop(ingest_res["target_id"], None)

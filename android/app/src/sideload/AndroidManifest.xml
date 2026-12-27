@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only included in the internal sideload pilot APK flavor (not Play Store) -->
-    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Internal pilot flavor (no phone/SMS permissions used in Sajag) -->
 </manifest>

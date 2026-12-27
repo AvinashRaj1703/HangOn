@@ -34,12 +34,10 @@ android {
     productFlavors {
         play {
             dimension "distribution"
-            buildConfigField "boolean", "ALLOW_DIRECT_SMS", "false"
         }
         sideload {
             dimension "distribution"
             applicationIdSuffix ".pilot"
-            buildConfigField "boolean", "ALLOW_DIRECT_SMS", "true"
         }
     }
 

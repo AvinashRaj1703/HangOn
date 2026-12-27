@@ -34,19 +34,13 @@ class Task7PlayComplianceTests(unittest.TestCase):
         os.environ.pop("PILOT_CONTROL_SMS_NUMBER", None)
         cls.tmpdir.cleanup()
 
-    def test_app_config_blocks_112_and_never_hardcodes_9431822987(self):
+    def test_app_config_phone_free_and_low_network_beacon_enabled(self):
         srv = self.server
         cfg = asyncio.run(srv.get_citizen_app_config())
         self.assertEqual(cfg["app_name"], "Sajag SOS")
-        self.assertEqual(cfg["pilot_sms_number"], "")
-
-        os.environ["PILOT_CONTROL_SMS_NUMBER"] = "112"
-        cfg_112 = asyncio.run(srv.get_citizen_app_config())
-        self.assertEqual(cfg_112["pilot_sms_number"], "")
-
-        os.environ["PILOT_CONTROL_SMS_NUMBER"] = "+919000012345"
-        cfg_ok = asyncio.run(srv.get_citizen_app_config())
-        self.assertEqual(cfg_ok["pilot_sms_number"], "+919000012345")
+        self.assertTrue(cfg["low_network_beacon"])
+        self.assertEqual(cfg["beacon_protocol"], "SJG1")
+        self.assertNotIn("pilot_sms_number", cfg)
 
         priv_resp = asyncio.run(srv.privacy_policy_page())
         self.assertIn("Sajag SOS", priv_resp.body.decode("utf-8"))
@@ -97,7 +91,7 @@ class Task7PlayComplianceTests(unittest.TestCase):
 
         with open(os.path.join(repo_dir, "android/app/src/sideload/AndroidManifest.xml"), "r", encoding="utf-8") as f:
             sideload_manifest = f.read()
-        self.assertIn("SEND_SMS", sideload_manifest)
+        self.assertNotIn("SEND_SMS", sideload_manifest)
 
         with open(os.path.join(repo_dir, "android/app/src/main/res/values/strings.xml"), "r", encoding="utf-8") as f:
             strings_xml = f.read()

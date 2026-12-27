@@ -19,10 +19,9 @@ def _normalize_station(raw: Dict[str, Any]) -> Dict[str, Any]:
     stn["short_name"] = str(stn.get("short_name") or stn["name"] or stn["id"]).strip()
     stn["lat"] = float(stn["lat"])
     stn["lng"] = float(stn["lng"])
-    stn["phone"] = str(stn.get("phone") or "").strip()
-    duty = str(stn.get("duty_mobile") or stn.get("mobile") or "").strip()
-    stn["duty_mobile"] = duty
-    stn["mobile"] = duty
+    stn.pop("phone", None)
+    stn.pop("duty_mobile", None)
+    stn.pop("mobile", None)
     stn["active"] = bool(stn.get("active", True))
     stn["verified_with_sp"] = bool(stn.get("verified_with_sp", False))
     stn["polygon"] = stn.get("polygon") or []
@@ -50,20 +49,11 @@ def get_active_stations(stations: Optional[List[Dict[str, Any]]] = None) -> List
     return [s for s in source if s.get("active", True)]
 
 
-def _normalize_phone_digits(raw: str) -> str:
-    digits = re.sub(r"\D", "", str(raw or ""))
-    if len(digits) > 10 and digits.startswith("91"):
-        digits = digits[-10:]
-    return digits
-
-
 def validate_stations_config(stations: Optional[List[Dict[str, Any]]] = None, log_warnings: bool = True) -> List[str]:
     source = stations if stations is not None else DISTRICT_STATIONS
     warnings: List[str] = []
 
     seen_ids: Dict[str, str] = {}
-    phone_map: Dict[str, List[str]] = {}
-    mobile_map: Dict[str, List[str]] = {}
     unverified_count = 0
 
     for idx, stn in enumerate(source):
@@ -75,32 +65,13 @@ def validate_stations_config(stations: Optional[List[Dict[str, Any]]] = None, lo
         if stn.get("lat") is None or stn.get("lng") is None:
             warnings.append(f"Station '{sid}' is missing lat/lng coordinates.")
 
-        p_digits = _normalize_phone_digits(stn.get("phone", ""))
-        if p_digits:
-            phone_map.setdefault(p_digits, []).append(sid)
-
-        m_digits = _normalize_phone_digits(stn.get("duty_mobile") or stn.get("mobile") or "")
-        if m_digits:
-            mobile_map.setdefault(m_digits, []).append(sid)
-
         if not stn.get("verified_with_sp", False):
             unverified_count += 1
 
-    for num, sids in phone_map.items():
-        if len(sids) > 1:
-            warnings.append(
-                f"Duplicate landline phone number '{num}' shared by stations: {', '.join(sids)}."
-            )
-    for num, sids in mobile_map.items():
-        if len(sids) > 1:
-            warnings.append(
-                f"Duplicate duty_mobile number '{num}' shared by stations: {', '.join(sids)}."
-            )
-
     if unverified_count > 0:
         warnings.append(
-            f"{unverified_count} station(s) have unverified numbers/coordinates (verified_with_sp=false). "
-            "Verify all numbers/coordinates with the District SP office before go-live; do not present them as official."
+            f"{unverified_count} station(s) have unverified coordinates/boundaries (verified_with_sp=false). "
+            "Verify station coordinates before go-live; do not present them as official."
         )
 
     if log_warnings:
@@ -203,7 +174,7 @@ def resolve_station(
 
 
 def serialize_stations_for_client(stations: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
-    """Returns station directory with explicit verification status so unverified numbers are never marked official."""
+    """Returns station directory without phone numbers, marking coordinate verification status."""
     source = get_active_stations(stations)
     out = []
     for stn in source:
@@ -219,10 +190,7 @@ def serialize_stations_for_client(stations: Optional[List[Dict[str, Any]]] = Non
             "incharge": stn.get("incharge", ""),
             "active": stn.get("active", True),
             "verified_with_sp": verified,
-            "number_status": "VERIFIED" if verified else "UNVERIFIED - pending SP office verification",
+            "location_status": "VERIFIED" if verified else "UNVERIFIED - pending boundary/coordinate verification",
         }
-        if verified:
-            item["phone"] = stn.get("phone", "")
-            item["duty_mobile"] = stn.get("duty_mobile", "")
         out.append(item)
     return out

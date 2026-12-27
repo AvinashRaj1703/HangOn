@@ -1671,10 +1671,18 @@
     <!-- Main Live Workspace -->
     <main>
         <div id="disconnectedBanner" style="display:none; background:#991b1b; color:#ffffff; border:2px solid #f87171; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.86rem; font-weight:800; box-shadow:0 6px 20px rgba(153,27,27,0.4);">
-            ⚠️ DISCONNECTED FROM SERVER — Call citizens directly using their phone numbers shown on active cards. <span id="reconnectCountdownText" style="font-weight:600; opacity:0.9;"></span>
+            ⚠️ DISCONNECTED FROM SERVER — Reconnecting to Sajag Dispatch Hub; queued citizen location beacons will replay automatically once connection returns. <span id="reconnectCountdownText" style="font-weight:600; opacity:0.9;"></span>
         </div>
         <div id="globalEscalationBanner" style="display:none; background:linear-gradient(135deg,#991b1b,#dc2626); color:#fff; border:2px solid #fca5a5; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.84rem; font-weight:700; box-shadow:0 6px 20px rgba(220,38,38,0.35);">
-            🚨 <span id="globalEscalationText">ESCALATION ALERT: Unacknowledged SOS incident escalated to Resident Station &amp; duty phones.</span>
+            🚨 <span id="globalEscalationText">ESCALATION ALERT: Unacknowledged SOS incident escalated to Resident Station &amp; District HQ on Sajag Dashboard.</span>
+        </div>
+
+        <!-- Low-Network Encoded Location Beacon Decoder -->
+        <div id="beaconDecoderBar" style="background:rgba(15,23,42,0.88); border:1px solid rgba(56,189,248,0.35); border-radius:12px; padding:10px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <span style="font-size:0.78rem; font-weight:800; color:#38bdf8; white-space:nowrap;">📡 Decode Sajag Location Beacon (SJG1):</span>
+            <input type="text" id="inputDecodeBeacon" placeholder="Paste SJG1.<payload> beacon packet to decode & ping location on map..." style="flex:1; min-width:220px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:8px; padding:7px 10px; font-family:monospace; font-size:0.76rem;">
+            <button type="button" onclick="decodeAndPingBeaconInput()" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:7px 12px; font-size:0.76rem; font-weight:800; cursor:pointer; white-space:nowrap;">Decode &amp; Ping Map</button>
+            <span id="beaconDecodeResult" style="font-size:0.73rem; color:#94a3b8; font-weight:600;"></span>
         </div>
 
         <!-- Mandatory Incident Close Outcome Modal -->
@@ -2119,18 +2127,13 @@
             if (session) session.citizenProfile = profile;
 
             const citName = document.getElementById(`cit-name-${targetId}`);
-            const citPhone = document.getElementById(`cit-phone-${targetId}`);
-            const citEmg = document.getElementById(`cit-emg-${targetId}`);
+            const citEmail = document.getElementById(`cit-contact-${targetId}`);
             const rThana = document.getElementById(`resident-thana-${targetId}`);
 
             if (citName && profile.name) citName.innerText = profile.name;
-            if (citPhone) {
-                const contactParts = [];
-                if (profile.email) contactParts.push(`📧 ${profile.email}`);
-                if (profile.phone) contactParts.push(`📞 ${profile.phone}`);
-                if (contactParts.length > 0) citPhone.innerText = `(${contactParts.join(' • ')})`;
+            if (citEmail) {
+                citEmail.innerText = profile.email ? `(📧 ${profile.email})` : '(Verified Citizen)';
             }
-            if (citEmg && profile.emergency_contact) citEmg.innerText = profile.emergency_contact;
             if (rThana && profile.home_police_station) rThana.innerText = profile.home_police_station;
         }
 
@@ -2436,7 +2439,7 @@
                     <span class="target-status-badge" id="badge-${targetId}">🔒 STANDBY (PRIVACY SECURED)</span>
                 </div>
                 <div id="escalation-banner-${targetId}" style="display:${initialMeta.escalated_at ? 'block' : 'none'}; background:#dc2626; color:#ffffff; padding:8px 12px; font-size:0.78rem; font-weight:800; border-bottom:1px solid #fca5a5;">
-                    🚨 ESCALATED: Nearest Thana did not acknowledge within timeout — Resident Station &amp; duty phones alerted!
+                    🚨 ESCALATED: Nearest Thana did not acknowledge within timeout — Resident Station &amp; District HQ alerted on Dashboard!
                 </div>
 
                 <!-- Dual-Station Jurisdiction & Citizen Safety Banner -->
@@ -2445,10 +2448,10 @@
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span style="font-size: 1.1rem;">👤</span>
                             <span style="font-weight: 800; color: #0f172a; font-size: 0.88rem;" id="cit-name-${targetId}">Citizen (Waiting...)</span>
-                            <span style="color: #475569; font-size: 0.74rem; font-weight: 600;" id="cit-phone-${targetId}">(Contact: --)</span>
+                            <span style="color: #475569; font-size: 0.74rem; font-weight: 600;" id="cit-contact-${targetId}">(Verified Citizen)</span>
                         </div>
-                        <div style="font-size: 0.74rem; color: #b91c1c; font-weight: 700;">
-                            🚨 Emg Contact: <b id="cit-emg-${targetId}">--</b>
+                        <div style="font-size: 0.74rem; color: #0369a1; font-weight: 700;" id="cit-beacon-${targetId}">
+                            📡 Live Link / Beacon Ready
                         </div>
                     </div>
                     <div class="dual-stations-row">
@@ -3171,7 +3174,7 @@
         function applyIncidentEscalatedUI(targetId, bannerMessage) {
             const escEl = document.getElementById(`escalation-banner-${targetId}`);
             if (escEl) {
-                escEl.innerText = `🚨 ${bannerMessage || 'ESCALATED: Nearest Thana missed acknowledge timeout — Resident Station & duty phones alerted!'}`;
+                escEl.innerText = `🚨 ${bannerMessage || 'ESCALATED: Nearest Thana missed acknowledge timeout — Resident Station & District HQ alerted on Dashboard!'}`;
                 escEl.style.display = 'block';
             }
             const gBan = document.getElementById('globalEscalationBanner');
@@ -3357,23 +3360,150 @@
             }
         }
 
+        function decodeSajagBeaconPacket(packet) {
+            const raw = String(packet || '').trim();
+            if (!raw.startsWith('SJG1.')) return null;
+            const parts = raw.slice(5).split('.');
+            if (!parts[0]) return null;
+            try {
+                let b64 = parts[0].replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) b64 += '=';
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                const obj = JSON.parse(new TextDecoder().decode(bytes));
+                if (typeof obj.lat !== 'number' || typeof obj.lng !== 'number') return null;
+                return {
+                    v: obj.v || 1,
+                    cid: obj.cid || '',
+                    tid: obj.tid || '',
+                    lat: obj.lat,
+                    lng: obj.lng,
+                    acc: obj.acc || 15,
+                    bat: obj.bat !== undefined ? obj.bat : null,
+                    spd: obj.spd || 0,
+                    hdg: obj.hdg || 0,
+                    ts: obj.ts || Math.floor(Date.now() / 1000),
+                    d: Boolean(obj.d),
+                    signed: parts.length === 2
+                };
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function handleIncomingBeaconMessage(msg) {
+            const decoded = (msg.packet ? decodeSajagBeaconPacket(msg.packet) : null) || msg.decoded;
+            if (!decoded) return;
+            const targetId = msg.targetId || decoded.tid || ('BEACON-' + (decoded.cid || 'UNK'));
+            const session = ensureTargetSession(targetId, msg);
+            if (msg.incident_id) {
+                session.incidentId = msg.incident_id;
+                const lbl = document.getElementById(`inc-label-${targetId}`);
+                if (lbl) lbl.innerText = msg.incident_id;
+            }
+            if (msg.dual_dispatch) updateTargetDualRouting(targetId, msg.dual_dispatch);
+            if (msg.citizen_profile) updateTargetCitizenProfile(targetId, msg.citizen_profile);
+
+            const gps = msg.gps || {
+                lat: decoded.lat,
+                lng: decoded.lng,
+                accuracy: decoded.acc || 15,
+                speed: decoded.spd || 0,
+                heading: decoded.hdg || 0,
+                timestamp: new Date((decoded.ts || 0) * 1000).toISOString(),
+                beacon_mode: true
+            };
+            const battery = msg.battery || (decoded.bat !== null && decoded.bat !== undefined ? { level: decoded.bat, charging: false } : null);
+            markTargetSosActive(targetId, gps, battery, null, Boolean(msg.is_drill || decoded.d), true);
+
+            const netEl = document.getElementById(`net-quality-${targetId}`);
+            if (netEl) {
+                netEl.style.color = '#f59e0b';
+                netEl.innerText = `📡 LOW-NET BEACON DECODED (SJG1 | ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} | ±${gps.accuracy}m)`;
+            }
+            const beaconEl = document.getElementById(`cit-beacon-${targetId}`);
+            if (beaconEl) {
+                const tStr = new Date((decoded.ts || Math.floor(Date.now() / 1000)) * 1000).toLocaleTimeString();
+                beaconEl.innerText = `📡 SJG1 Beacon Decoded @ ${tStr}`;
+            }
+        }
+
+        async function decodeAndPingBeaconInput() {
+            const inp = document.getElementById('inputDecodeBeacon');
+            const resEl = document.getElementById('beaconDecodeResult');
+            const pkt = (inp ? inp.value : '').trim();
+            if (!pkt) {
+                if (resEl) { resEl.style.color = '#fca5a5'; resEl.innerText = 'Paste an SJG1.<payload> packet first.'; }
+                return;
+            }
+            const localDecoded = decodeSajagBeaconPacket(pkt);
+            if (!localDecoded) {
+                if (resEl) { resEl.style.color = '#fca5a5'; resEl.innerText = 'Invalid SJG1 packet.'; }
+                return;
+            }
+
+            if (!policeOfficerToken) {
+                handleIncomingBeaconMessage({ packet: pkt, decoded: localDecoded });
+                if (resEl) { resEl.style.color = '#38bdf8'; resEl.innerText = `Decoded locally: ${localDecoded.lat.toFixed(5)}, ${localDecoded.lng.toFixed(5)}`; }
+                return;
+            }
+
+            try {
+                const resp = await fetch(`${getDashBackendHttpBase()}/api/police/decode-beacon`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${policeOfficerToken}`
+                    },
+                    body: JSON.stringify({ packet: pkt })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    if (resEl) { resEl.style.color = '#fca5a5'; resEl.innerText = data.error || 'Decode failed.'; }
+                    return;
+                }
+                if (!data.routed) {
+                    if (resEl) { resEl.style.color = '#fbbf24'; resEl.innerText = data.out_of_area_msg || 'Outside Kaimur area.'; }
+                    return;
+                }
+                handleIncomingBeaconMessage({
+                    targetId: data.decoded.tid || ('BEACON-' + (data.decoded.cid || 'MANUAL')),
+                    packet: data.packet,
+                    decoded: data.decoded,
+                    gps: data.gps,
+                    dual_dispatch: data.dual_dispatch,
+                    citizen_profile: { name: data.citizen_name, email: data.citizen_email },
+                    is_drill: data.decoded.d
+                });
+                if (resEl) {
+                    const sigTxt = data.hmac_valid ? 'HMAC Verified' : 'Client Packet';
+                    resEl.style.color = '#34d399';
+                    resEl.innerText = `✅ Pinged (${sigTxt}): ${data.decoded.lat.toFixed(5)}, ${data.decoded.lng.toFixed(5)}`;
+                }
+            } catch (e) {
+                handleIncomingBeaconMessage({ packet: pkt, decoded: localDecoded });
+                if (resEl) { resEl.style.color = '#38bdf8'; resEl.innerText = `Decoded offline: ${localDecoded.lat.toFixed(5)}, ${localDecoded.lng.toFixed(5)}`; }
+            }
+        }
+
         function updateTargetGps(targetId, gps, crashTelemetry) {
             const session = targets.get(targetId);
             if (!session || !gps) return;
             session.gps = gps;
 
-            const coordsEl = document.getElementById(`coords - ${ targetId } `);
-            const accEl = document.getElementById(`acc - ${ targetId } `);
+            const coordsEl = document.getElementById(`coords-${targetId}`);
+            const accEl = document.getElementById(`acc-${targetId}`);
 
-            if (coordsEl) coordsEl.innerText = `${ gps.lat.toFixed(5) }, ${ gps.lng.toFixed(5) } `;
-            if (accEl) accEl.innerText = `±${ gps.accuracy } m | ${ gps.speed ? Math.round(gps.speed * 3.6) : 0 } km / h`;
+            if (coordsEl) coordsEl.innerText = `${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}`;
+            if (accEl) accEl.innerText = `±${gps.accuracy || 15}m | ${gps.speed ? Math.round(gps.speed * 3.6) : 0} km/h`;
 
             // Update Crash Telemetry
             if (crashTelemetry && crashTelemetry.crash_detected) {
                 session.crashTelemetry = crashTelemetry;
-                const crashEl = document.getElementById(`crash - ${ targetId } `);
+                const crashEl = document.getElementById(`crash-${targetId}`);
                 if (crashEl) {
-                    crashEl.innerHTML = `< b style = "color: #ef4444;" >💥 IMPACT: ${ crashTelemetry.g_force } G(${ crashTelemetry.speed_kmh } km / h)</b > `;
+                    crashEl.innerHTML = `<b style="color: #ef4444;">💥 IMPACT: ${crashTelemetry.g_force}G (${crashTelemetry.speed_kmh} km/h)</b>`;
                 }
                 session.badgeEl.className = 'target-status-badge sos';
                 session.badgeEl.innerText = '💥 KAIMUR CRASH SOS (HIGH IMPACT)';
@@ -3403,14 +3533,14 @@
                 }
 
                 // Google Maps style navigation puck with heading arrow
-                const headingTransform = gps.heading ? `transform: rotate(${ gps.heading }deg); ` : 'display: none;';
+                const headingTransform = gps.heading ? `transform: rotate(${gps.heading}deg);` : 'display: none;';
                 const puckHtml = `
-            < div class="gmap-puck-container" >
+                    <div class="gmap-puck-container">
                         <div class="gmap-puck-pulse"></div>
                         <div class="gmap-puck-heading" style="${headingTransform}"></div>
                         <div class="gmap-puck-dot"></div>
-                    </div >
-            `;
+                    </div>
+                `;
 
                 if (!session.markerInstance) {
                     const customIcon = L.divIcon({
@@ -3450,7 +3580,7 @@
         }
 
         // Mark Target as Emergency SOS Active (Unlocks video, audio & GPS!)
-        function markTargetSosActive(targetId, gps, battery, crashTelemetry, isDrill = false) {
+        function markTargetSosActive(targetId, gps, battery, crashTelemetry, isDrill = false, beaconOnly = false) {
             const session = ensureTargetSession(targetId);
             const wasAlreadySos = session.isSos;
             session.isSos = true;
@@ -3460,44 +3590,49 @@
             session.badgeEl.className = 'target-status-badge sos';
             if (session.isDrill) {
                 session.badgeEl.style.background = 'linear-gradient(135deg, #0284c7, #0369a1)';
-                session.badgeEl.innerText = '🧪 PILOT DRILL (NO SIREN)';
+                session.badgeEl.innerText = beaconOnly ? '📡 DRILL BEACON (MAP PING)' : '🧪 PILOT DRILL (NO SIREN)';
+            } else if (beaconOnly) {
+                session.badgeEl.style.background = 'linear-gradient(135deg, #d97706, #b45309)';
+                session.badgeEl.innerText = '📡 LOW-NET BEACON (LOCATION PING)';
             } else {
                 session.badgeEl.style.background = '';
                 session.badgeEl.innerText = crashTelemetry && crashTelemetry.crash_detected ? '💥 KAIMUR CRASH SOS (IMPACT)' : '🚨 KAIMUR SOS TRIGGERED (LIVE)';
             }
 
-            const headerStatusEl = document.getElementById(`header - status - ${ targetId } `);
+            const headerStatusEl = document.getElementById(`header-status-${targetId}`);
             if (headerStatusEl) {
                 if (session.isDrill) {
                     headerStatusEl.innerHTML = `<b style="color: #38bdf8;">🧪 PILOT DRILL ACTIVE</b>`;
+                } else if (beaconOnly) {
+                    headerStatusEl.innerHTML = `<b style="color: #f59e0b;">📡 LOW-NET LOCATION BEACON</b>`;
                 } else {
-                    headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `< b style = "color: #ef4444;" >💥 VEHICULAR CRASH SOS ACTIVE</b > ` : ` < b style = "color: #ef4444;" > EMERGENCY SOS ACTIVE</b > `;
+                    headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `<b style="color: #ef4444;">💥 VEHICULAR CRASH SOS ACTIVE</b>` : `<b style="color: #ef4444;">EMERGENCY SOS ACTIVE</b>`;
                 }
             }
 
-            const dotEl = document.getElementById(`dot - status - ${ targetId } `);
+            const dotEl = document.getElementById(`dot-status-${targetId}`);
             if (dotEl) dotEl.className = 'dot sos-beacon';
 
             // Remove Privacy Lock Overlays
-            const frontLock = document.getElementById(`lock - overlay - front - ${ targetId } `);
-            const rearLock = document.getElementById(`lock - overlay - rear - ${ targetId } `);
-            const mapLock = document.getElementById(`map - lock - ${ targetId } `);
+            const frontLock = document.getElementById(`lock-overlay-front-${targetId}`);
+            const rearLock = document.getElementById(`lock-overlay-rear-${targetId}`);
+            const mapLock = document.getElementById(`map-lock-${targetId}`);
             if (frontLock) frontLock.style.display = 'none';
             if (rearLock) rearLock.style.display = 'none';
             if (mapLock) mapLock.style.display = 'none';
 
             if (battery) {
-                const bEl = document.getElementById(`battery - ${ targetId } `);
-                if (bEl) bEl.innerText = `${ battery.level }% ${ battery.charging ? '⚡' : '' } `;
+                const bEl = document.getElementById(`battery-${targetId}`);
+                if (bEl) bEl.innerText = `${battery.level}% ${battery.charging ? '⚡' : ''}`;
             }
 
             if (gps) updateTargetGps(targetId, gps, crashTelemetry);
 
             const lockEl = document.getElementById(`privacy-lock-state-${targetId}`);
-            if (lockEl) lockEl.innerText = session.isDrill ? '🧪 Drill Stream Open' : '🔓 Emergency Stream Unlocked';
+            if (lockEl) lockEl.innerText = session.isDrill ? '🧪 Drill Stream Open' : (beaconOnly ? '📡 Beacon Ping Open' : '🔓 Emergency Stream Unlocked');
 
-            // Request live WebRTC camera/audio stream immediately when SOS activates or Thana connects
-            if (ws && ws.readyState === WebSocket.OPEN &&
+            // Request live WebRTC camera/audio stream immediately when SOS activates or Thana connects (skip if beacon-only offline)
+            if (!beaconOnly && ws && ws.readyState === WebSocket.OPEN &&
                 (!session.pc || session.pc.connectionState === 'closed' || session.pc.connectionState === 'failed' || !session.activeStream)) {
                 if (session.loaderEl) session.loaderEl.style.display = 'flex';
                 ws.send(JSON.stringify({ targetId, type: "request_offer" }));
@@ -3741,6 +3876,8 @@
                         updateCounts();
                     } else if (msg.type === "target_left") {
                         removeTargetSession(msg.targetId);
+                    } else if (msg.type === "sos_beacon") {
+                        handleIncomingBeaconMessage(msg);
                     } else if (msg.type === "sos_alert" || msg.type === "sos_trigger" || msg.type === "sos_activated" || msg.type === "emergency") {
                         const sessObj = ensureTargetSession(msg.targetId, msg);
                         if (msg.incident_id) {

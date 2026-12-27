@@ -60,19 +60,16 @@ class Task4RoutingGeofenceTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmpdir.cleanup()
 
-    def test_stations_json_validation_warns_duplicates_and_unverified(self):
+    def test_stations_json_validation_warns_unverified_and_has_no_phones(self):
         warnings = self.stations.validate_stations_config(log_warnings=False)
         joined = "\n".join(warnings)
-        self.assertIn("STN-MOHANIA", joined)
-        self.assertIn("STN-DURGAWATI", joined)
-        self.assertIn("STN-KUCCHILA", joined)
-        self.assertIn("STN-NUAON", joined)
         self.assertIn("verified_with_sp=false", joined)
+        self.assertNotIn("landline", joined)
+        self.assertNotIn("duty_mobile", joined)
 
         client_list = self.stations.serialize_stations_for_client()
         self.assertTrue(len(client_list) >= 16)
         for stn in client_list:
-            # All seeded stations have verified_with_sp=false -> unverified numbers must not be exposed as official
             self.assertFalse(stn["verified_with_sp"])
             self.assertNotIn("phone", stn)
             self.assertNotIn("duty_mobile", stn)
@@ -86,8 +83,6 @@ class Task4RoutingGeofenceTests(unittest.TestCase):
                 "short_name": "PolyStn",
                 "lat": 25.30,
                 "lng": 83.80,
-                "phone": "0001",
-                "duty_mobile": "9000000001",
                 "active": True,
                 "verified_with_sp": True,
                 "polygon": [
@@ -103,8 +98,6 @@ class Task4RoutingGeofenceTests(unittest.TestCase):
                 "short_name": "CloseStn",
                 "lat": 25.101,
                 "lng": 83.601,
-                "phone": "0002",
-                "duty_mobile": "9000000002",
                 "active": True,
                 "verified_with_sp": True,
                 "polygon": [],
@@ -115,8 +108,6 @@ class Task4RoutingGeofenceTests(unittest.TestCase):
                 "short_name": "InactiveStn",
                 "lat": 25.100,
                 "lng": 83.600,
-                "phone": "0003",
-                "duty_mobile": "9000000003",
                 "active": False,
                 "verified_with_sp": True,
                 "polygon": [],

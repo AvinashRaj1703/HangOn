@@ -448,8 +448,6 @@ async def police_official_auth(request: Request):
             "station_name": station["name"],
             "station_short": station["short_name"],
             "jurisdiction": station["jurisdiction"],
-            "phone": station["phone"],
-            "mobile": station["mobile"],
             "incharge": station.get("incharge", "")
         }
         return {
@@ -502,23 +500,16 @@ def normalize_otp_destination(channel: str, raw_dest: str) -> Tuple[Optional[str
             return None, "Please enter a valid Email ID."
         return val_lower, None
     if channel == "phone":
-        digits = re.sub(r"\D", "", val)
-        if len(digits) == 12 and digits.startswith("91"):
-            digits = digits[2:]
-        elif len(digits) == 11 and digits.startswith("0"):
-            digits = digits[1:]
-        if len(digits) < 10 or len(digits) > 15:
-            return None, "Please enter a valid 10-digit mobile number."
-        return digits, None
-    return None, "Invalid OTP channel. Choose 'email' or 'phone'."
+        return None, "Phone/SMS OTP is disabled; Sajag uses Email ID verification without phone numbers."
+    return None, "Invalid OTP channel. Choose 'email'."
 
 
 def mask_otp_destination(channel: str, dest: str) -> str:
-    if channel == "email":
-        local, _, domain = dest.partition("@")
+    local, _, domain = (dest or "").partition("@")
+    if domain:
         prefix = local[:2] if len(local) > 2 else local[:1]
         return f"{prefix}***@{domain}"
-    return f"******{dest[-4:]}" if len(dest) >= 4 else dest
+    return "***"
 
 
 def hash_otp_code(channel: str, dest: str, otp_code: str) -> str:
@@ -554,51 +545,6 @@ def _deliver_email_otp_sync(to_email: str, otp_code: str, citizen_name: str = ""
             server.login(smtp_user, smtp_pass)
             server.send_message(msg)
     return True
-
-
-def _deliver_sms_otp_sync(to_phone: str, otp_code: str) -> bool:
-    provider = os.environ.get("SMS_PROVIDER", "").strip().lower()
-    if provider == "disabled":
-        return False
-
-    fast2sms_key = os.environ.get("FAST2SMS_API_KEY", "").strip()
-    if fast2sms_key and provider in ("", "fast2sms"):
-        payload = json.dumps({
-            "route": "q",
-            "message": f"Your Sajag Emergency SOS verification OTP is {otp_code}. Valid for 5 minutes.",
-            "numbers": to_phone[-10:]
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "https://www.fast2sms.com/dev/bulkV2",
-            data=payload,
-            headers={"authorization": fast2sms_key, "Content-Type": "application/json"},
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return 200 <= resp.status < 300
-
-    tw_sid = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
-    tw_token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
-    tw_from = os.environ.get("TWILIO_FROM", "").strip()
-    if tw_sid and tw_token and tw_from:
-        e164_phone = f"+91{to_phone}" if len(to_phone) == 10 else f"+{to_phone}"
-        form = urllib.parse.urlencode({
-            "To": e164_phone,
-            "From": tw_from,
-            "Body": f"Your Sajag Emergency SOS verification OTP is {otp_code}. Valid for 5 minutes."
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            f"https://api.twilio.com/2010-04-01/Accounts/{tw_sid}/Messages.json",
-            data=form,
-            method="POST"
-        )
-        creds = f"{tw_sid}:{tw_token}".encode("utf-8")
-        import base64
-        req.add_header("Authorization", "Basic " + base64.b64encode(creds).decode("ascii"))
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return 200 <= resp.status < 300
-
-    return False
 
 
 @app.post("/api/citizen/send-otp")
@@ -663,14 +609,9 @@ async def send_citizen_otp(request: Request):
         delivered = False
         delivery_mode = "debug_log"
         try:
-            if channel == "email":
-                delivered = await asyncio.to_thread(_deliver_email_otp_sync, normalized_dest, otp_code, citizen_name)
-                if delivered:
-                    delivery_mode = "smtp"
-            else:
-                delivered = await asyncio.to_thread(_deliver_sms_otp_sync, normalized_dest, otp_code)
-                if delivered:
-                    delivery_mode = "sms"
+            delivered = await asyncio.to_thread(_deliver_email_otp_sync, normalized_dest, otp_code, citizen_name)
+            if delivered:
+                delivery_mode = "smtp"
         except Exception as deliver_err:
             print(f"[!] External OTP delivery failed ({channel}): {deliver_err}")
             delivered = False
@@ -709,7 +650,6 @@ async def verify_citizen_otp(request: Request):
         raw_dest = data.get("destination") or ""
         otp_input = re.sub(r"\s+", "", str(data.get("otp") or ""))
         citizen_name = (data.get("name") or "").strip() or "Citizen"
-        citizen_phone = (data.get("phone") or "").strip()
         citizen_email = (data.get("email") or "").strip().lower()
         home_station_ref = (data.get("home_police_station") or "").strip()
         device_id = (data.get("device_id") or "").strip() or f"DEV-{secrets.token_hex(8).upper()}"
@@ -745,15 +685,13 @@ async def verify_citizen_otp(request: Request):
 
         sajag_db.delete_otp_record(channel, normalized_dest)
 
-        if channel == "phone" and not citizen_phone:
-            citizen_phone = normalized_dest
         if channel == "email" and not citizen_email:
             citizen_email = normalized_dest
 
         station = resolve_station(home_station_ref) or DISTRICT_STATIONS[0]
         citizen = sajag_db.upsert_citizen_profile(
             name=citizen_name,
-            phone=citizen_phone,
+            phone="",
             email=citizen_email,
             resident_station_id=station["id"],
             device_id=device_id,
@@ -774,7 +712,6 @@ async def verify_citizen_otp(request: Request):
             "citizen": {
                 "citizen_id": citizen["citizen_id"],
                 "name": citizen["name"],
-                "phone": citizen["phone"],
                 "email": citizen["email"],
                 "resident_station_id": station["id"],
                 "home_police_station": station["name"],
@@ -835,7 +772,7 @@ async def update_citizen_profile_endpoint(request: Request):
             citizen_id=cid,
             resident_station_id=new_station_id,
             name=data.get("name"),
-            phone=data.get("phone"),
+            phone="",
         )
         stn_obj = resolve_station(updated["resident_station_id"]) or DISTRICT_STATIONS[0]
         sajag_db.log_audit(
@@ -849,7 +786,6 @@ async def update_citizen_profile_endpoint(request: Request):
             "citizen": {
                 "citizen_id": updated["citizen_id"],
                 "name": updated["name"],
-                "phone": updated["phone"],
                 "email": updated["email"],
                 "resident_station_id": stn_obj["id"],
                 "home_police_station": stn_obj["name"],
@@ -858,15 +794,6 @@ async def update_citizen_profile_endpoint(request: Request):
     except Exception as e:
         print(f"[ERROR] Server endpoint error: {e}")
         return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
-
-
-def get_pilot_sms_number() -> str:
-    raw = (os.environ.get("PILOT_CONTROL_SMS_NUMBER") or "").strip()
-    digits = re.sub(r"\D", "", raw)
-    # Safety guard: NEVER route automated or pre-filled SMS to national 112
-    if not raw or digits == "112":
-        return ""
-    return raw
 
 
 @app.get("/api/citizen/app-config")
@@ -879,7 +806,8 @@ async def get_citizen_app_config():
         "success": True,
         "app_name": "Sajag SOS",
         "district_name": get_district_name(),
-        "pilot_sms_number": get_pilot_sms_number(),
+        "low_network_beacon": True,
+        "beacon_protocol": "SJG1",
         "privacy_policy_url": privacy_url,
         "retention_days": get_evidence_retention_days(),
         "evidence_recording_enabled": is_evidence_recording_enabled(),
@@ -898,13 +826,13 @@ async def privacy_policy_page():
 </head>
 <body>
 <h1>Sajag SOS — Privacy Notice &amp; Data Policy ({district} Pilot)</h1>
-<p><strong>What is collected:</strong> Your name, verified phone/email contact, selected resident police station, device identifier, and—strictly while you activate an SOS—live GPS location, audio, and front/rear camera stream.</p>
-<p><strong>Who sees your data:</strong> Only the two authorized police stations handling your SOS (Nearest Station + Selected Resident Station). Nothing is shared publicly.</p>
+<p><strong>What is collected:</strong> Your name, verified Email ID, selected resident police station, device identifier, and—strictly while you activate an SOS—live GPS location (including low-network encoded location beacons), audio, and front/rear camera stream.</p>
+<p><strong>Who sees your data:</strong> Only the two authorized police stations handling your SOS inside Sajag Dashboard (Nearest Station + Selected Resident Station). No phone numbers or external SMS services are used.</p>
 <p><strong>Retention &amp; Deletion:</strong> Incident recording is OFF by default. When enabled by district authorities, media files auto-delete after {ret_days} days. You may delete your account and personal profile anytime inside the Sajag SOS app.</p>
 <hr/>
 <h2>सजग एसओएस — गोपनीयता नीति ({district} पायलट)</h2>
-<p><strong>क्या जानकारी ली जाती है:</strong> आपका नाम, सत्यापित फ़ोन/ईमेल, चुना हुआ गृह थाना, डिवाइस आईडी, और केवल SOS दबाने पर लाइव लोकेशन, ऑडियो तथा कैमरा स्ट्रीम।</p>
-<p><strong>कौन देख सकता है:</strong> केवल दो अधिकृत थाने (निकटतम थाना और आपका गृह थाना)।</p>
+<p><strong>क्या जानकारी ली जाती है:</strong> आपका नाम, सत्यापित ईमेल आईडी, चुना हुआ गृह थाना, डिवाइस आईडी, और केवल SOS दबाने पर लाइव लोकेशन (कम नेटवर्क में एन्कोडेड लोकेशन बीकन सहित), ऑडियो तथा कैमरा स्ट्रीम।</p>
+<p><strong>कौन देख सकता है:</strong> केवल दो अधिकृत थाने (निकटतम थाना और आपका गृह थाना) सीधे सजग डैशबोर्ड पर। इसमें किसी फ़ोन नंबर या एसएमएस का उपयोग नहीं होता।</p>
 <p><strong>डेटा सुरक्षा और हटाना:</strong> रिकॉर्डिंग डिफ़ॉल्ट रूप से बंद है (सक्षम होने पर {ret_days} दिनों में स्वतः हटती है)। आप ऐप के भीतर कभी भी अपना खाता व डेटा स्थायी रूप से हटा सकते हैं।</p>
 </body></html>"""
     return Response(content=html, media_type="text/html")
@@ -969,11 +897,8 @@ async def calculate_nearest_station(request: Request):
                 "lat": nearest_stn["lat"],
                 "lng": nearest_stn["lng"],
                 "verified_with_sp": verified,
-                "number_status": "VERIFIED" if verified else "UNVERIFIED - pending SP office verification",
+                "location_status": "VERIFIED" if verified else "UNVERIFIED - pending boundary/coordinate verification",
             }
-            if verified:
-                sanitized["phone"] = nearest_stn.get("phone", "")
-                sanitized["duty_mobile"] = nearest_stn.get("duty_mobile", "")
         return {
             "routed": True,
             "nearest_station": sanitized,
@@ -1006,13 +931,10 @@ def _build_escalation_contacts(inc: dict) -> list:
         sid = inc.get(key)
         stn = resolve_station(sid) if sid else None
         if stn:
-            duty_num = stn.get("duty_mobile") or stn.get("mobile") or stn.get("phone")
             contacts.append({
                 "role": role,
                 "station_id": stn["id"],
                 "station_name": stn["name"],
-                "duty_phone": duty_num,
-                "landline": stn.get("phone"),
             })
     return contacts
 
@@ -1020,7 +942,7 @@ def _build_escalation_contacts(inc: dict) -> list:
 async def _broadcast_escalation_to_all_dashboards(inc: dict, contacts: list) -> None:
     banner_msg = (
         f"ESCALATION ALERT: Incident {inc['incident_id']} unacknowledged for {int(get_ack_timeout_seconds())}s! "
-        f"Alerted resident station & duty phone list."
+        f"Alerted Resident Station & District HQ on Sajag Dashboard."
     )
     payload = json.dumps({
         "type": "incident_escalated",
@@ -1266,6 +1188,398 @@ async def export_incident_endpoint(incident_id: str, request: Request, format: s
     )
 
 
+BEACON_PREFIX = "SJG1."
+
+
+def _sign_beacon_payload_b64(payload_b64: str) -> str:
+    sig = hmac.new(
+        SERVER_SECRET.encode("utf-8"),
+        f"{BEACON_PREFIX}{payload_b64}".encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+    return base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")[:16]
+
+
+def encode_sajag_beacon(payload: dict, sign: bool = True) -> str:
+    compact = {
+        "v": 1,
+        "cid": str(payload.get("cid") or ""),
+        "tid": str(payload.get("tid") or ""),
+        "lat": round(float(payload["lat"]), 6),
+        "lng": round(float(payload["lng"]), 6),
+        "acc": int(round(float(payload.get("acc") or 15))),
+        "ts": int(float(payload.get("ts") or time.time())),
+        "d": 1 if payload.get("d") else 0,
+    }
+    if payload.get("bat") is not None:
+        compact["bat"] = int(round(float(payload["bat"])))
+    if payload.get("spd") is not None:
+        compact["spd"] = round(float(payload["spd"]), 1)
+    if payload.get("hdg") is not None:
+        compact["hdg"] = int(round(float(payload["hdg"])))
+
+    raw = json.dumps(compact, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    if sign:
+        return f"{BEACON_PREFIX}{b64}.{_sign_beacon_payload_b64(b64)}"
+    return f"{BEACON_PREFIX}{b64}"
+
+
+def decode_sajag_beacon(packet: str) -> Tuple[Optional[dict], Optional[str]]:
+    raw_pkt = (packet or "").strip()
+    if not raw_pkt.startswith(BEACON_PREFIX):
+        return None, "Invalid beacon format (expected SJG1.<payload>)."
+    rest = raw_pkt[len(BEACON_PREFIX):]
+    parts = rest.split(".")
+    if len(parts) not in (1, 2) or not parts[0]:
+        return None, "Malformed beacon segment."
+    b64_part = parts[0]
+    sig_part = parts[1] if len(parts) == 2 else ""
+
+    hmac_valid = False
+    if sig_part:
+        expected_sig = _sign_beacon_payload_b64(b64_part)
+        hmac_valid = hmac.compare_digest(sig_part, expected_sig)
+
+    padded = b64_part + ("=" * (-len(b64_part) % 4))
+    try:
+        decoded_bytes = base64.urlsafe_b64decode(padded.encode("ascii"))
+        obj = json.loads(decoded_bytes.decode("utf-8"))
+        if not isinstance(obj, dict):
+            return None, "Beacon payload must be a JSON object."
+        lat = float(obj["lat"])
+        lng = float(obj["lng"])
+        if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lng <= 180.0):
+            return None, "Beacon coordinates out of range."
+    except Exception:
+        return None, "Unable to decode SJG1 location beacon."
+
+    out = {
+        "v": int(obj.get("v") or 1),
+        "cid": str(obj.get("cid") or "").strip(),
+        "tid": str(obj.get("tid") or "").strip(),
+        "lat": round(lat, 6),
+        "lng": round(lng, 6),
+        "acc": int(round(float(obj.get("acc") or 15))),
+        "bat": int(round(float(obj["bat"]))) if obj.get("bat") is not None else None,
+        "spd": float(obj.get("spd") or 0.0),
+        "hdg": int(round(float(obj.get("hdg") or 0))),
+        "ts": int(float(obj.get("ts") or time.time())),
+        "d": bool(obj.get("d")),
+        "hmac_valid": hmac_valid,
+        "signed": bool(sig_part),
+    }
+    return out, None
+
+
+@app.post("/api/sos/beacon")
+async def ingest_low_network_beacon(request: Request):
+    """Ingests ultra-compact SJG1 location beacons sent by a citizen phone on very weak/intermittent internet."""
+    ip = get_client_ip(request)
+    try:
+        raw_body = await request.body()
+        if len(raw_body) > WS_MAX_MSG_BYTES:
+            return JSONResponse(status_code=413, content={"success": False, "error": "Beacon payload too large."})
+        data = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return JSONResponse(status_code=400, content={"success": False, "error": "Invalid JSON body."})
+
+    token = _extract_bearer_token(request, str(data.get("token") or ""))
+    device_id = (request.headers.get("x-device-id") or str(data.get("device_id") or "")).strip() or None
+    citizen = sajag_db.verify_citizen_jwt(token, SERVER_SECRET, expected_device_id=device_id) if token else None
+    if not citizen:
+        sajag_db.log_audit("BEACON_DENIED", ip=ip, detail="invalid citizen JWT")
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized: Valid citizen token required."})
+
+    raw_packets = data.get("packets")
+    if raw_packets is None:
+        single = data.get("packet") or data.get("p")
+        raw_packets = [single] if single else []
+    if not isinstance(raw_packets, list) or not raw_packets:
+        return JSONResponse(status_code=400, content={"success": False, "error": "At least one SJG1 beacon packet is required."})
+    if len(raw_packets) > 50:
+        return JSONResponse(status_code=400, content={"success": False, "error": "Maximum 50 queued beacon packets per request."})
+
+    decoded_list = []
+    for pkt in raw_packets:
+        dec, err = decode_sajag_beacon(str(pkt or ""))
+        if dec:
+            decoded_list.append(dec)
+    if not decoded_list:
+        return JSONResponse(status_code=400, content={"success": False, "error": "No valid SJG1 beacon packets found."})
+
+    decoded_list.sort(key=lambda item: item["ts"])
+    latest = decoded_list[-1]
+    citizen_id = citizen["citizen_id"]
+    resident_stn = resolve_station(citizen["resident_station_id"]) or DISTRICT_STATIONS[0]
+
+    target_id = latest["tid"] or (str(data.get("target_id") or "").strip()) or f"SOS-{uuid.uuid4().hex[:6].upper()}"
+    if target_id in active_targets:
+        owner = active_targets[target_id].get("meta", {}).get("citizen_id")
+        if owner and owner != citizen_id:
+            return JSONResponse(status_code=403, content={"success": False, "error": "Forbidden: Target ID belongs to another citizen."})
+
+    lat = latest["lat"]
+    lng = latest["lng"]
+    in_pilot_area, geo_status = evaluate_geofence(lat, lng)
+    if geo_status == "outside_kaimur":
+        sajag_db.log_audit("BEACON_OUTSIDE_KAIMUR", actor=citizen_id, ip=ip, detail=f"target={target_id}, lat={lat}, lng={lng}")
+        return {
+            "success": True,
+            "routed": False,
+            "geofence_status": "outside_kaimur",
+            "out_of_area_msg": "pilot covers only Kaimur, call 112 now",
+        }
+
+    nearest_stn, dist_km, routing_method = route_station_for_gps(lat, lng, fallback_stn=resident_stn)
+    is_drill = bool(latest["d"] or data.get("is_drill"))
+    existing_entry = active_targets.get(target_id)
+    existing_inc_id = existing_entry["meta"].get("incident_id") if existing_entry else None
+
+    if not existing_inc_id:
+        allowed_sos, retry_sos = sajag_db.check_and_record_rate_limit(
+            f"citizen_sos:{citizen_id}",
+            SOS_RATE_LIMIT_COUNT,
+            SOS_RATE_LIMIT_WINDOW_SECONDS,
+            record_hit=True,
+        )
+        if not allowed_sos:
+            sajag_db.log_audit("SOS_RATE_LIMITED", actor=citizen_id, ip=ip, detail=f"beacon retry_after={retry_sos}")
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(retry_sos)},
+                content={"success": False, "error": f"SOS rate limit exceeded (max {SOS_RATE_LIMIT_COUNT} per 10 minutes)."},
+            )
+        inc_row = sajag_db.create_incident(
+            target_id=target_id,
+            citizen_id=citizen_id,
+            citizen_name=citizen["name"],
+            citizen_phone="",
+            nearest_station_id=nearest_stn["id"],
+            resident_station_id=resident_stn["id"],
+            is_drill=is_drill,
+            ack_timeout_seconds=get_ack_timeout_seconds(),
+            lat=lat,
+            lng=lng,
+            accuracy=latest["acc"],
+        )
+        inc_id = inc_row["incident_id"]
+        ack_deadline = inc_row["ack_deadline_at"]
+        inc_status = inc_row["status"]
+        sajag_db.log_audit(
+            "BEACON_SOS_TRIGGERED",
+            actor=citizen_id,
+            ip=ip,
+            detail=f"incident={inc_id}, target={target_id}, station={nearest_stn['id']}",
+        )
+    else:
+        inc_id = existing_inc_id
+        ack_deadline = existing_entry["meta"].get("ack_deadline_at")
+        inc_status = existing_entry["meta"].get("status") or "active"
+
+    signed_packets = []
+    for item in decoded_list:
+        item_payload = dict(item)
+        item_payload["cid"] = citizen_id
+        item_payload["tid"] = target_id
+        signed_pkt = encode_sajag_beacon(item_payload, sign=True)
+        signed_packets.append(signed_pkt)
+        sajag_db.update_incident_routing_and_gps(
+            incident_id=inc_id,
+            nearest_station_id=nearest_stn["id"],
+            resident_station_id=resident_stn["id"],
+            lat=item["lat"],
+            lng=item["lng"],
+            accuracy=item["acc"],
+            record_gps_event=True,
+            actor=citizen_id,
+        )
+        sajag_db.record_incident_event(
+            inc_id,
+            "sos_beacon",
+            actor=citizen_id,
+            station_id=nearest_stn["id"],
+            detail={"packet": signed_pkt, "acc": item["acc"], "ts": item["ts"]},
+            lat=item["lat"],
+            lng=item["lng"],
+        )
+
+    latest_signed_packet = signed_packets[-1]
+    latest_decoded, _ = decode_sajag_beacon(latest_signed_packet)
+    gps_obj = {
+        "lat": lat,
+        "lng": lng,
+        "accuracy": latest["acc"],
+        "speed": latest["spd"],
+        "heading": latest["hdg"],
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(latest["ts"])),
+        "beacon_mode": True,
+    }
+    cit_profile = {
+        "citizen_id": citizen_id,
+        "name": citizen["name"],
+        "email": citizen["email"],
+        "home_police_station": resident_stn["name"],
+    }
+    notified_list = [nearest_stn["name"]]
+    if resident_stn["id"] != nearest_stn["id"]:
+        notified_list.append(resident_stn["name"])
+    dual_routing = {
+        "nearest_station_id": nearest_stn["id"],
+        "nearest_station_name": nearest_stn["name"],
+        "nearest_station_short": nearest_stn["short_name"],
+        "nearest_distance_km": dist_km,
+        "nearest_incharge": nearest_stn.get("incharge", ""),
+        "resident_station_id": resident_stn["id"],
+        "resident_station_name": resident_stn["name"],
+        "resident_station_short": resident_stn["short_name"],
+        "routing_method": routing_method,
+        "in_pilot_area": in_pilot_area,
+        "geofence_status": geo_status,
+        "out_of_area_warning": None,
+        "notified_stations": notified_list,
+    }
+
+    if target_id not in active_targets:
+        active_targets[target_id] = {"ws": None, "native_ws": None, "meta": {}}
+    meta = active_targets[target_id]["meta"]
+    meta.update({
+        "targetId": target_id,
+        "incident_id": inc_id,
+        "citizen_id": citizen_id,
+        "sos_active": True,
+        "is_drill": is_drill,
+        "status": inc_status,
+        "ack_deadline_at": ack_deadline,
+        "gps": gps_obj,
+        "battery": {"level": latest["bat"], "charging": False} if latest.get("bat") is not None else meta.get("battery"),
+        "citizen_profile": cit_profile,
+        "dual_dispatch": dual_routing,
+        "last_beacon_packet": latest_signed_packet,
+    })
+
+    # Broadcast the encoded beacon to authorized Nearest & Resident Station dashboards
+    beacon_msg = json.dumps({
+        "type": "sos_beacon",
+        "targetId": target_id,
+        "incident_id": inc_id,
+        "is_sos": True,
+        "is_drill": is_drill,
+        "packet": latest_signed_packet,
+        "packets": signed_packets,
+        "decoded": latest_decoded,
+        "gps": gps_obj,
+        "battery": meta.get("battery"),
+        "citizen_profile": cit_profile,
+        "dual_dispatch": dual_routing,
+    })
+    for ctrl, ctrl_info in list(controller_sockets.items()):
+        if is_controller_authorized_for_target(ctrl_info, meta):
+            seen_set = ctrl_info.setdefault("seen_targets", set())
+            try:
+                if target_id not in seen_set:
+                    await ctrl.send_text(json.dumps({
+                        "type": "target_joined",
+                        "targetId": target_id,
+                        "meta": meta,
+                    }))
+                    seen_set.add(target_id)
+                await ctrl.send_text(beacon_msg)
+            except Exception:
+                controller_sockets.pop(ctrl, None)
+
+    return {
+        "success": True,
+        "routed": True,
+        "target_id": target_id,
+        "incident_id": inc_id,
+        "accepted_count": len(signed_packets),
+        "packet": latest_signed_packet,
+        "decoded": latest_decoded,
+        "dual_dispatch": dual_routing,
+    }
+
+
+@app.post("/api/police/decode-beacon")
+async def decode_beacon_for_police(request: Request):
+    """Decodes and verifies an SJG1 low-network location beacon for display on the police dashboard map."""
+    ip = get_client_ip(request)
+    officer = _extract_police_from_request(request)
+    if not officer:
+        return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
+    try:
+        data = await request.json()
+    except Exception:
+        return JSONResponse(status_code=400, content={"success": False, "error": "Invalid JSON body."})
+
+    raw_packet = str(data.get("packet") or data.get("p") or "").strip()
+    decoded, err = decode_sajag_beacon(raw_packet)
+    if not decoded:
+        return JSONResponse(status_code=400, content={"success": False, "error": err or "Invalid SJG1 beacon packet."})
+
+    lat = decoded["lat"]
+    lng = decoded["lng"]
+    in_pilot_area, geo_status = evaluate_geofence(lat, lng)
+    citizen_obj = sajag_db.get_citizen(decoded["cid"]) if decoded.get("cid") else None
+    resident_stn = resolve_station(citizen_obj["resident_station_id"]) if citizen_obj else None
+
+    if geo_status == "outside_kaimur":
+        sajag_db.log_audit("BEACON_DECODED_OUTSIDE", actor=officer["officer_id"], ip=ip, detail=f"lat={lat}, lng={lng}")
+        return {
+            "success": True,
+            "routed": False,
+            "geofence_status": "outside_kaimur",
+            "out_of_area_msg": "pilot covers only Kaimur, call 112 now",
+            "decoded": decoded,
+            "hmac_valid": decoded["hmac_valid"],
+        }
+
+    nearest_stn, dist_km, routing_method = route_station_for_gps(lat, lng, fallback_stn=resident_stn)
+    if citizen_obj and resident_stn and nearest_stn:
+        if not _is_officer_authorized_for_incident(
+            officer,
+            {"nearest_station_id": nearest_stn["id"], "resident_station_id": resident_stn["id"]},
+        ):
+            return JSONResponse(status_code=403, content={"success": False, "error": "Forbidden for this station"})
+
+    sajag_db.log_audit(
+        "BEACON_DECODED",
+        actor=officer["officer_id"],
+        ip=ip,
+        detail=f"cid={decoded.get('cid') or '-'}, lat={lat}, lng={lng}, hmac={decoded['hmac_valid']}",
+    )
+    return {
+        "success": True,
+        "routed": True,
+        "geofence_status": geo_status,
+        "in_pilot_area": in_pilot_area,
+        "packet": raw_packet,
+        "decoded": decoded,
+        "hmac_valid": decoded["hmac_valid"],
+        "citizen_name": citizen_obj["name"] if citizen_obj else "Citizen Beacon",
+        "citizen_email": citizen_obj["email"] if citizen_obj else "",
+        "gps": {
+            "lat": lat,
+            "lng": lng,
+            "accuracy": decoded["acc"],
+            "speed": decoded["spd"],
+            "heading": decoded["hdg"],
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(decoded["ts"])),
+            "beacon_mode": True,
+        },
+        "dual_dispatch": {
+            "nearest_station_id": nearest_stn["id"] if nearest_stn else None,
+            "nearest_station_name": nearest_stn["name"] if nearest_stn else None,
+            "nearest_station_short": nearest_stn["short_name"] if nearest_stn else None,
+            "nearest_distance_km": dist_km,
+            "resident_station_id": resident_stn["id"] if resident_stn else None,
+            "resident_station_name": resident_stn["name"] if resident_stn else None,
+            "resident_station_short": resident_stn["short_name"] if resident_stn else None,
+            "routing_method": routing_method,
+        },
+    }
+
+
 @app.get("/api/police/audit/verify")
 async def verify_audit_chain_endpoint(request: Request):
     officer = _extract_police_from_request(request)
@@ -1434,7 +1748,6 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
     server_profile = {
         "citizen_id": citizen_id,
         "name": citizen["name"],
-        "phone": citizen["phone"],
         "email": citizen["email"],
         "home_police_station": resident_stn["name"],
     }
@@ -1527,7 +1840,6 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                 meta["citizen_profile"] = {
                     "citizen_id": db_citizen["citizen_id"],
                     "name": db_citizen["name"],
-                    "phone": db_citizen["phone"],
                     "email": db_citizen["email"],
                     "home_police_station": resident_stn["name"],
                 }
@@ -1631,13 +1943,10 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                         "nearest_station_name": None,
                         "nearest_station_short": None,
                         "nearest_distance_km": None,
-                        "nearest_phone": None,
-                        "nearest_mobile": None,
                         "nearest_incharge": None,
                         "resident_station_id": None,
                         "resident_station_name": None,
                         "resident_station_short": None,
-                        "resident_phone": None,
                         "routing_method": None,
                         "in_pilot_area": False,
                         "geofence_status": "outside_kaimur",
@@ -1677,7 +1986,7 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                                 target_id=target_id,
                                 citizen_id=citizen_id,
                                 citizen_name=db_citizen["name"],
-                                citizen_phone=db_citizen.get("phone") or "",
+                                citizen_phone="",
                                 nearest_station_id=nearest_stn["id"],
                                 resident_station_id=resident_stn["id"],
                                 is_drill=bool(meta.get("is_drill")),
@@ -1717,15 +2026,12 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                         "nearest_station_name": nearest_stn["name"],
                         "nearest_station_short": nearest_stn["short_name"],
                         "nearest_distance_km": dist_km,
-                        "nearest_phone": nearest_stn["phone"] if n_verified else None,
-                        "nearest_mobile": (nearest_stn.get("duty_mobile") or nearest_stn.get("mobile")) if n_verified else None,
-                        "nearest_numbers_verified": n_verified,
+                        "nearest_location_verified": n_verified,
                         "nearest_incharge": nearest_stn.get("incharge", ""),
                         "resident_station_id": resident_stn["id"],
                         "resident_station_name": resident_stn["name"],
                         "resident_station_short": resident_stn["short_name"],
-                        "resident_phone": resident_stn["phone"] if r_verified else None,
-                        "resident_numbers_verified": r_verified,
+                        "resident_location_verified": r_verified,
                         "routing_method": routing_method,
                         "in_pilot_area": in_pilot_area,
                         "geofence_status": geo_status,
@@ -1866,7 +2172,6 @@ def restore_open_incidents_from_db() -> int:
                 "citizen_profile": {
                     "citizen_id": inc.get("citizen_id"),
                     "name": inc.get("citizen_name") or "Citizen",
-                    "phone": inc.get("citizen_phone") or "",
                     "home_police_station": resident_stn["name"],
                 },
                 "dual_dispatch": {
@@ -1874,13 +2179,10 @@ def restore_open_incidents_from_db() -> int:
                     "nearest_station_name": nearest_stn["name"],
                     "nearest_station_short": nearest_stn["short_name"],
                     "nearest_distance_km": 0.0,
-                    "nearest_phone": nearest_stn.get("phone"),
-                    "nearest_mobile": nearest_stn.get("mobile") or nearest_stn.get("duty_mobile", ""),
                     "nearest_incharge": nearest_stn.get("incharge"),
                     "resident_station_id": resident_stn["id"],
                     "resident_station_name": resident_stn["name"],
                     "resident_station_short": resident_stn["short_name"],
-                    "resident_phone": resident_stn.get("phone"),
                     "in_pilot_area": True,
                     "out_of_area_warning": None,
                     "notified_stations": [nearest_stn["name"]] if nearest_stn["id"] == resident_stn["id"] else [nearest_stn["name"], resident_stn["name"]],

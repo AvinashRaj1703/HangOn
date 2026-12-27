@@ -36,7 +36,6 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.telephony.SmsManager;
 import android.util.Base64;
 import android.util.Log;
 
@@ -45,9 +44,11 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,8 +57,10 @@ import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
@@ -80,19 +83,18 @@ public class SosForegroundService extends Service implements LocationListener {
     public static final String EXTRA_DEVICE_ID = "EXTRA_DEVICE_ID";
     public static final String EXTRA_IS_DRILL = "EXTRA_IS_DRILL";
     public static final String EXTRA_STARTED_FROM_UI = "EXTRA_STARTED_FROM_UI";
-    public static final String EXTRA_SMS_TARGET = "EXTRA_SMS_TARGET";
 
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
     private LocationManager locationManager;
     private OkHttpClient httpClient;
     private WebSocket webSocket;
+    private volatile boolean isWsOpen = false;
     private String serverWsUrl = "";
     private String targetId = "SOS-APP-" + System.currentTimeMillis();
     private String citizenProfileJson = "";
     private String citizenToken = "";
     private String deviceId = "";
-    private String smsTargetNumber = "";
     private boolean isDrillMode = false;
     private boolean startedFromVisibleUi = true;
     private String fallbackStatus = "normal";
@@ -104,8 +106,9 @@ public class SosForegroundService extends Service implements LocationListener {
     private Thread audioThread;
     private Handler reconnectHandler;
     private Location lastKnownLocation = null;
-    private long lastSmsSentTimestamp = 0;
-    private static final long SMS_COOLDOWN_MS = 60000;
+    private long lastBeaconSentMs = 0;
+    private static final long BEACON_INTERVAL_MS = 8000;
+    private static final String KEY_BEACON_QUEUE = "sajag_native_beacon_queue";
 
     // Background Camera2 Fallback fields (used when screen locks or WebView camera is throttled by OEM)
     private HandlerThread cameraBgThread;
@@ -299,10 +302,6 @@ public class SosForegroundService extends Service implements LocationListener {
             }
 
             startedFromVisibleUi = intent.getBooleanExtra(EXTRA_STARTED_FROM_UI, true);
-            if (intent.hasExtra(EXTRA_SMS_TARGET)) {
-                String smsExtra = intent.getStringExtra(EXTRA_SMS_TARGET);
-                if (smsExtra != null) smsTargetNumber = smsExtra.trim();
-            }
 
             if (intent.hasExtra(EXTRA_SERVER_URL)) {
                 String extraUrl = intent.getStringExtra(EXTRA_SERVER_URL);
@@ -403,6 +402,7 @@ public class SosForegroundService extends Service implements LocationListener {
 
     private void stopSosBroadcasting() {
         isSosActive = false;
+        isWsOpen = false;
         stopNativeCameraCapture();
         stopLocationTracking();
         stopAudioStreaming();
@@ -444,6 +444,7 @@ public class SosForegroundService extends Service implements LocationListener {
             webSocket = httpClient.newWebSocket(request, new WebSocketListener() {
                 @Override
                 public void onOpen(WebSocket ws, Response response) {
+                    isWsOpen = true;
                     Log.d(TAG, "Native SOS WebSocket Connected to " + serverWsUrl);
                     try {
                         JSONObject sosMsg = new JSONObject();
@@ -456,6 +457,7 @@ public class SosForegroundService extends Service implements LocationListener {
                     } catch (Exception e) {
                         Log.e(TAG, "Handshake error", e);
                     }
+                    flushLowNetBeaconQueue();
                 }
 
                 @Override
@@ -465,16 +467,24 @@ public class SosForegroundService extends Service implements LocationListener {
 
                 @Override
                 public void onFailure(WebSocket ws, Throwable t, @Nullable Response response) {
-                    Log.w(TAG, "WebSocket failure, triggering autonomous 2G SMS and reconnecting in 3s...", t);
-                    triggerAutomatedFallbackSms();
+                    isWsOpen = false;
+                    Log.w(TAG, "WebSocket failure, dispatching low-network SJG1 beacon and reconnecting in 3s...", t);
+                    if (lastKnownLocation != null) {
+                        queueLowNetBeacon(lastKnownLocation);
+                    }
+                    flushLowNetBeaconQueue();
                     scheduleReconnect();
                 }
 
                 @Override
                 public void onClosed(WebSocket ws, int code, String reason) {
+                    isWsOpen = false;
                     Log.d(TAG, "WebSocket closed: " + reason);
                     if (isSosActive) {
-                        triggerAutomatedFallbackSms();
+                        if (lastKnownLocation != null) {
+                            queueLowNetBeacon(lastKnownLocation);
+                        }
+                        flushLowNetBeaconQueue();
                         scheduleReconnect();
                     }
                 }
@@ -492,52 +502,89 @@ public class SosForegroundService extends Service implements LocationListener {
         }, 3000);
     }
 
-    private void triggerAutomatedFallbackSms() {
-        if (!BuildConfig.ALLOW_DIRECT_SMS) {
-            // Play Store build NEVER uses background SmsManager; user confirms SMS manually via UI ACTION_SENDTO.
-            return;
-        }
-        if (!isSosActive || isDrillMode || lastKnownLocation == null) return;
-        String targetPhone = smsTargetNumber != null ? smsTargetNumber.trim() : "";
-        if (targetPhone.isEmpty()) {
-            targetPhone = getSharedPreferences("SajagSosPrefs", MODE_PRIVATE).getString("pilot_sms_number", "").trim();
-        }
-        String digits = targetPhone.replaceAll("\\D", "");
-        if (targetPhone.isEmpty() || "112".equals(digits)) {
-            Log.w(TAG, "No pilot control-room SMS number configured (or 112 blocked); skipping automated SMS.");
-            return;
-        }
+    private String resolveHttpBaseUrl() {
+        String saved = getSharedPreferences("SajagSosPrefs", MODE_PRIVATE).getString("server_http_base", "").trim();
+        if (!saved.isEmpty()) return saved.replaceAll("/+$", "");
+        String u = serverWsUrl != null ? serverWsUrl : "";
+        int wsIdx = u.indexOf("/ws/");
+        if (wsIdx > 0) u = u.substring(0, wsIdx);
+        if (u.startsWith("wss://")) u = "https://" + u.substring(6);
+        else if (u.startsWith("ws://")) u = "http://" + u.substring(5);
+        return u.replaceAll("/+$", "");
+    }
 
-        long now = System.currentTimeMillis();
-        if (now - lastSmsSentTimestamp < SMS_COOLDOWN_MS) return;
-
+    private String encodeSajagBeacon(Location loc) {
         try {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
-                SmsManager smsManager;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    smsManager = getSystemService(SmsManager.class);
-                } else {
-                    smsManager = SmsManager.getDefault();
-                }
-                if (smsManager == null) {
-                    smsManager = SmsManager.getDefault();
-                }
-
-                String mapsUrl = "https://maps.google.com/?q=" + String.format(Locale.US, "%.5f,%.5f", lastKnownLocation.getLatitude(), lastKnownLocation.getLongitude());
-                String smsBody = "SAJAG SOS ALERT: GPS: " + mapsUrl + " (ID: " + targetId + ")";
-
-                ArrayList<String> parts = smsManager.divideMessage(smsBody);
-                if (parts.size() > 1) {
-                    smsManager.sendMultipartTextMessage(targetPhone, null, parts, null, null);
-                } else {
-                    smsManager.sendTextMessage(targetPhone, null, smsBody, null, null);
-                }
-                lastSmsSentTimestamp = now;
-                Log.i(TAG, "Pilot sideload 2G SMS dispatched to configured control number.");
-            }
+            JSONObject obj = new JSONObject();
+            obj.put("v", 1);
+            obj.put("tid", targetId);
+            obj.put("lat", Math.round(loc.getLatitude() * 1_000_000.0) / 1_000_000.0);
+            obj.put("lng", Math.round(loc.getLongitude() * 1_000_000.0) / 1_000_000.0);
+            obj.put("acc", Math.round(loc.getAccuracy()));
+            obj.put("spd", Math.round(loc.getSpeed() * 10.0) / 10.0);
+            obj.put("hdg", Math.round(loc.getBearing()));
+            obj.put("ts", System.currentTimeMillis() / 1000L);
+            obj.put("d", isDrillMode ? 1 : 0);
+            byte[] bytes = obj.toString().getBytes(StandardCharsets.UTF_8);
+            String b64 = Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            return "SJG1." + b64;
         } catch (Exception e) {
-            Log.e(TAG, "Failed pilot sideload SMS dispatch", e);
+            return "";
         }
+    }
+
+    private synchronized void queueLowNetBeacon(Location loc) {
+        if (!isSosActive || loc == null) return;
+        String pkt = encodeSajagBeacon(loc);
+        if (pkt.isEmpty()) return;
+        try {
+            SharedPreferences sp = getSharedPreferences(PREFS_SOS, MODE_PRIVATE);
+            String raw = sp.getString(KEY_BEACON_QUEUE, "[]");
+            JSONArray arr = new JSONArray(raw);
+            arr.put(pkt);
+            JSONArray trimmed = new JSONArray();
+            int start = Math.max(0, arr.length() - 50);
+            for (int i = start; i < arr.length(); i++) {
+                trimmed.put(arr.getString(i));
+            }
+            sp.edit().putString(KEY_BEACON_QUEUE, trimmed.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private void flushLowNetBeaconQueue() {
+        if (!isSosActive || citizenToken == null || citizenToken.isEmpty()) return;
+        String httpBase = resolveHttpBaseUrl();
+        if (httpBase.isEmpty()) return;
+
+        new Thread(() -> {
+            try {
+                SharedPreferences sp = getSharedPreferences(PREFS_SOS, MODE_PRIVATE);
+                JSONArray arr = new JSONArray(sp.getString(KEY_BEACON_QUEUE, "[]"));
+                if (arr.length() == 0) return;
+
+                JSONObject bodyObj = new JSONObject();
+                bodyObj.put("packets", arr);
+                bodyObj.put("target_id", targetId);
+
+                OkHttpClient beaconClient = (httpClient != null ? httpClient : new OkHttpClient()).newBuilder()
+                        .callTimeout(6, TimeUnit.SECONDS)
+                        .build();
+                Request req = new Request.Builder()
+                        .url(httpBase + "/api/sos/beacon")
+                        .addHeader("Authorization", "Bearer " + citizenToken)
+                        .addHeader("X-Device-Id", deviceId != null ? deviceId : "")
+                        .post(RequestBody.create(bodyObj.toString(), MediaType.get("application/json; charset=utf-8")))
+                        .build();
+                try (Response resp = beaconClient.newCall(req).execute()) {
+                    if (resp.isSuccessful()) {
+                        sp.edit().putString(KEY_BEACON_QUEUE, "[]").apply();
+                        Log.i(TAG, "Low-network SJG1 location beacons delivered to dashboard (" + arr.length() + ").");
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Low-network beacon flush deferred: " + e.getMessage());
+            }
+        }).start();
     }
 
     private void initLocationManager() {
@@ -590,8 +637,16 @@ public class SosForegroundService extends Service implements LocationListener {
             payload.put("targetId", targetId);
             payload.put("gps", gpsObj);
 
-            if (webSocket != null) {
+            if (webSocket != null && isWsOpen) {
                 webSocket.send(payload.toString());
+            }
+            long nowMs = System.currentTimeMillis();
+            if (!isWsOpen || (nowMs - lastBeaconSentMs >= BEACON_INTERVAL_MS)) {
+                lastBeaconSentMs = nowMs;
+                queueLowNetBeacon(loc);
+                if (!isWsOpen) {
+                    flushLowNetBeaconQueue();
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Error packaging GPS update", e);
