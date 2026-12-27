@@ -24,10 +24,12 @@ jobs:
           ! grep -rn "unpkg\.com\|mt0\.google\.com\|hangon-k31m\.onrender\.com\|SP-DISTRICT-PILOT-2026" dashboard.html target_web.html server.py sajag_db.py
       - name: Security dependency audit (pip-audit)
         run: pip-audit -r requirements.txt
-      - name: Run full unit test suite (Tasks 1-9)
+      - name: Run full test suite (pytest & unittest Tasks 1-10)
         env:
           SERVER_SECRET: "ci-strong-test-secret-at-least-32-chars-0123456789"
-        run: python -m unittest discover -s tests -p "test_task*.py" -v
+        run: |
+          pytest -v
+          python -m unittest discover -s tests -p "test_task*.py" -v
 
   build-desktop-exe:
     runs-on: ubuntu-latest

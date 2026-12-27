@@ -1,0 +1,215 @@
+import asyncio
+import json
+import os
+import tempfile
+import time
+
+import jwt
+import pytest
+
+
+class _MockReq:
+    def __init__(self, body=None, headers=None, ip="10.90.0.1"):
+        self._body = body or {}
+        self.headers = headers or {}
+        self.client = type("Client", (), {"host": ip})()
+
+    async def json(self):
+        return self._body
+
+
+class _FakeWS:
+    def __init__(self, query_params=None, incoming=None, ip="10.90.0.5"):
+        self.query_params = query_params or {}
+        self.headers = {}
+        self.client = type("Client", (), {"host": ip})()
+        self.accepted = False
+        self.closed = False
+        self.close_code = None
+        self.sent = []
+        self._incoming = list(incoming or [])
+
+    async def accept(self):
+        self.accepted = True
+
+    async def close(self, code=1000, reason=""):
+        self.closed = True
+        self.close_code = code
+
+    async def send_text(self, text):
+        self.sent.append(json.loads(text))
+
+    async def receive_text(self):
+        if not self._incoming:
+            from fastapi import WebSocketDisconnect
+            raise WebSocketDisconnect(code=1000)
+        return self._incoming.pop(0)
+
+
+@pytest.fixture(scope="module")
+def env_ctx():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        os.environ["SAJAG_DB_PATH"] = os.path.join(tmpdir, "pytest_sajag.db")
+        os.environ["SERVER_SECRET"] = "pytest-strong-secret-key-at-least-32-chars-0123456789"
+        os.environ.pop("DEBUG", None)
+
+        import sajag_db
+        import stations
+        import server
+
+        yield sajag_db, stations, server
+
+
+def _make_approved_officer(sajag_db, server, officer_id, station_id):
+    code, _ = sajag_db.create_enrollment_code(officer_id, station_id)
+    ok, msg = sajag_db.register_officer_with_code(officer_id, f"Officer {officer_id}", station_id, code, "StrongPass#2026")
+    assert ok, msg
+    ok, msg = sajag_db.approve_officer(officer_id)
+    assert ok, msg
+    return sajag_db.issue_police_jwt(officer_id, station_id, server.SERVER_SECRET)
+
+
+def test_auth_forged_expired_revoked_and_wrong_station_denied(env_ctx):
+    db, _, srv = env_ctx
+
+    # 1. Forged token rejected
+    forged = jwt.encode(
+        {"sub": "PNO-PT-1", "role": "police", "station_id": "STN-BHABHUA", "exp": int(time.time()) + 3600},
+        "wrong-signing-key",
+        algorithm="HS256",
+    )
+    assert srv.verify_police_token(forged) is None
+    assert srv.verify_police_token("TOKEN-KAIMUR-FORGED") is None
+
+    # 2. Expired token rejected
+    bhb_jwt = _make_approved_officer(db, srv, "PNO-PT-1", "STN-BHABHUA")
+    expired = jwt.encode(
+        {"sub": "PNO-PT-1", "role": "police", "station_id": "STN-BHABHUA", "exp": int(time.time()) - 10},
+        srv.SERVER_SECRET,
+        algorithm="HS256",
+    )
+    assert srv.verify_police_token(expired) is None
+
+    ws_exp = _FakeWS(query_params={"token": expired})
+    asyncio.run(srv.controller_endpoint(ws_exp))
+    assert not ws_exp.accepted
+    assert ws_exp.close_code == 4003
+
+    # 3. Wrong-station access denied (403 on ACK/export/close)
+    wrong_jwt = _make_approved_officer(db, srv, "PNO-PT-WRONG", "STN-CHAND")
+    cit = db.upsert_citizen_profile("Asha", "9876549001", "asha@ex.com", "STN-MOHANIA", "DEV-PT-1", "phone", "9876549001")
+    inc = db.create_incident("SOS-PT1", cit["citizen_id"], "Asha", "9876549001", "STN-BHABHUA", "STN-MOHANIA")
+
+    deny_ack = asyncio.run(
+        srv.acknowledge_police_incident(inc["incident_id"], _MockReq(headers={"authorization": f"Bearer {wrong_jwt}"}))
+    )
+    assert deny_ack.status_code == 403
+
+    deny_exp = asyncio.run(
+        srv.export_incident_endpoint(inc["incident_id"], _MockReq(headers={"authorization": f"Bearer {wrong_jwt}"}), format="json")
+    )
+    assert deny_exp.status_code == 403
+
+    deny_cls = asyncio.run(
+        srv.close_police_incident_endpoint(
+            inc["incident_id"],
+            _MockReq({"reason": "unauthorized attempt"}, headers={"authorization": f"Bearer {wrong_jwt}"}),
+        )
+    )
+    assert deny_cls.status_code == 403
+
+    # 4. Revoked officer immediately rejected on REST & WS
+    assert srv.verify_police_token(bhb_jwt) is not None
+    ok, _ = db.revoke_officer("PNO-PT-1")
+    assert ok
+    assert srv.verify_police_token(bhb_jwt) is None
+    ws_rev = _FakeWS(query_params={"token": bhb_jwt})
+    asyncio.run(srv.controller_endpoint(ws_rev))
+    assert ws_rev.close_code == 4003
+
+
+def test_routing_nearest_polygon_missing_gps_and_out_of_district(env_ctx):
+    _, stns, srv = env_ctx
+
+    # Nearest by distance inside Kaimur (near Mohania)
+    res_mhn = asyncio.run(srv.calculate_nearest_station(_MockReq({"lat": 25.1678, "lng": 83.6189})))
+    assert res_mhn["routed"] is True
+    assert res_mhn["nearest_station"]["id"] == "STN-MOHANIA"
+
+    # Optional polygon jurisdiction overrides closer point center
+    poly_stations = [
+        {
+            "id": "STN-POLY-TEST",
+            "name": "Poly Station",
+            "short_name": "Poly",
+            "lat": 25.30,
+            "lng": 83.80,
+            "active": True,
+            "polygon": [[25.00, 83.55], [25.06, 83.55], [25.06, 83.65], [25.00, 83.65]],
+        },
+        {
+            "id": "STN-CENTER-TEST",
+            "name": "Center Station",
+            "short_name": "Center",
+            "lat": 25.041,
+            "lng": 83.612,
+            "active": True,
+            "polygon": [],
+        },
+    ]
+    picked, _, method = stns.route_station_for_gps(25.04, 83.61, stations=poly_stations)
+    assert method == "polygon"
+    assert picked["id"] == "STN-POLY-TEST"
+
+    # Out of district -> no station routed, returns exact 112 instruction
+    res_out = asyncio.run(srv.calculate_nearest_station(_MockReq({"lat": 28.6139, "lng": 77.2090})))
+    assert res_out["routed"] is False
+    assert res_out["nearest_station"] is None
+    assert res_out["out_of_area_msg"] == "pilot covers only Kaimur, call 112 now"
+
+    # Missing GPS -> never defaults to inside
+    assert srv.is_within_kaimur_district(None, None) is False
+
+
+def test_otp_limits_and_sos_rate_limits(env_ctx):
+    db, _, srv = env_ctx
+
+    orig_cd = srv.OTP_RESEND_COOLDOWN_SECONDS
+    orig_sms = srv._deliver_sms_otp_sync
+    srv.OTP_RESEND_COOLDOWN_SECONDS = 0
+    srv._deliver_sms_otp_sync = lambda p, c: True
+    try:
+        # Per-destination daily cap (5)
+        for _ in range(srv.OTP_DAILY_CAP_DEST):
+            ok_otp = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.1")))
+            assert ok_otp["success"] is True
+        capped_dest = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9888800001"}, ip="10.91.0.2")))
+        assert capped_dest.status_code == 429
+
+        # Per-IP daily cap (20)
+        for idx in range(srv.OTP_DAILY_CAP_IP):
+            ok_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": f"977770{1000 + idx}"}, ip="10.91.0.99")))
+            assert ok_ip["success"] is True
+        capped_ip = asyncio.run(srv.send_citizen_otp(_MockReq({"channel": "phone", "destination": "9777799999"}, ip="10.91.0.99")))
+        assert capped_ip.status_code == 429
+    finally:
+        srv.OTP_RESEND_COOLDOWN_SECONDS = orig_cd
+        srv._deliver_sms_otp_sync = orig_sms
+
+    # SOS rate limit: max 3 new SOS per 10 min per citizen
+    cit = db.upsert_citizen_profile("Rate Test", "9876549099", "rate@ex.com", "STN-BHABHUA", "DEV-PT-RL", "phone", "9876549099")
+    cit_tok = db.issue_citizen_jwt(cit["citizen_id"], "DEV-PT-RL", srv.SERVER_SECRET)
+    ws_sos = _FakeWS(
+        query_params={"token": cit_tok, "device_id": "DEV-PT-RL"},
+        incoming=[
+            json.dumps({"type": "sos_trigger", "is_sos": True, "gps": {"lat": 25.04, "lng": 83.61}}),
+            json.dumps({"type": "sos_stop"}),
+            json.dumps({"type": "sos_trigger", "is_sos": True, "gps": {"lat": 25.04, "lng": 83.61}}),
+            json.dumps({"type": "sos_stop"}),
+            json.dumps({"type": "sos_trigger", "is_sos": True, "gps": {"lat": 25.04, "lng": 83.61}}),
+            json.dumps({"type": "sos_stop"}),
+            json.dumps({"type": "sos_trigger", "is_sos": True, "gps": {"lat": 25.04, "lng": 83.61}}),
+        ],
+    )
+    asyncio.run(srv.target_endpoint(ws_sos))
+    assert any(m.get("type") == "sos_rate_limited" for m in ws_sos.sent)
