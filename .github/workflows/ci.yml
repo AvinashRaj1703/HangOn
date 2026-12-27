@@ -1,0 +1,54 @@
+name: Sajag CI (Lint, Audit, Tests & Build)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-lint-audit-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Syntax & static lint check
+        run: |
+          python -m py_compile server.py sajag_db.py stations.py admin_tool.py
+          ! grep -rn "unpkg\.com\|mt0\.google\.com\|hangon-k31m\.onrender\.com\|SP-DISTRICT-PILOT-2026" dashboard.html target_web.html server.py sajag_db.py
+      - name: Security dependency audit (pip-audit)
+        run: pip-audit -r requirements.txt
+      - name: Run full unit test suite (Tasks 1-9)
+        env:
+          SERVER_SECRET: "ci-strong-test-secret-at-least-32-chars-0123456789"
+        run: python -m unittest discover -s tests -p "test_task*.py" -v
+
+  build-desktop-exe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish self-contained Windows x64 executable
+        run: dotnet publish desktop/SajagPoliceCAD.csproj -c Release -r win-x64 -o dist/Sajag_Police_CAD_Windows
+
+  build-android-play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build Play & Sideload APKs / AAB
+        run: |
+          cd android
+          gradle bundlePlayRelease assemblePlayRelease assembleSideloadRelease --no-daemon

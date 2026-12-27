@@ -5,15 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sajag - Kaimur Police</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
 
-    <!-- Leaflet Map CSS & JS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Vendored self-hosted Leaflet Map CSS & JS (works even if CDNs are blocked) -->
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <script src="/vendor/leaflet/leaflet.js"></script>
 
     <style>
         :root {
@@ -2571,7 +2566,8 @@
                         <div class="map-toolbar" id="map-toolbar-${targetId}" onclick="event.stopPropagation()">
                             <button class="btn-map-ctrl" onclick="event.stopPropagation(); recenterMap('${targetId}')" title="Center on victim location">🎯 Center</button>
                             <button class="btn-map-ctrl" id="layerBtn-hybrid-${targetId}" onclick="event.stopPropagation(); setMapLayer('${targetId}', 'hybrid')" title="Satellite View">🛰️ Satellite</button>
-                            <button class="btn-map-ctrl" id="layerBtn-traffic-${targetId}" onclick="event.stopPropagation(); setMapLayer('${targetId}', 'traffic')" title="Traffic View">🚦 Traffic</button>
+                            <button class="btn-map-ctrl" id="layerBtn-traffic-${targetId}" onclick="event.stopPropagation(); setMapLayer('${targetId}', 'traffic')" title="OpenTopoMap Terrain">⛰️ Terrain (OSM)</button>
+                            <button class="btn-map-ctrl" onclick="event.stopPropagation(); openGoogleMaps('${targetId}')" title="Optional external Google Maps link">↗ Open in Google Maps</button>
                             <button class="btn-map-ctrl" id="fsBtn-${targetId}" onclick="event.stopPropagation(); fullscreenMap('${targetId}')" title="Fullscreen Map">⛶ Fullscreen</button>
                         </div>
 
@@ -2671,13 +2667,13 @@
                     maxZoom: 21
                 }).setView([28.6139, 77.2090], 15);
 
-                // Default: Google Maps High-Definition Roadmap with full street detailing & POIs
-                activeLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-                    maxZoom: 21,
-                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+                // Default: OpenStreetMap Standard Street Map (billing-free, open tiles)
+                activeLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap contributors'
                 }).addTo(mapInstance);
 
-                // Free click inspector on map to measure distance & inspect roads
+                // Free click inspector on map to measure distance & optional external Google Maps link
                 mapInstance.on('click', function (e) {
                     const session = targets.get(targetId);
                     let distanceText = "";
@@ -2685,15 +2681,17 @@
                         const d = mapInstance.distance([session.gps.lat, session.gps.lng], [e.latlng.lat, e.latlng.lng]);
                         distanceText = `<br><b style="color:#00f2fe;">${(d < 1000 ? Math.round(d) + 'm' : (d / 1000).toFixed(2) + 'km')} from Victim</b>`;
                     }
-                    const gmapDirect = `https://www.google.com/maps/dir/?api=1&destination=${e.latlng.lat},${e.latlng.lng}`;
+                    const osmDirect = `https://www.openstreetmap.org/?mlat=${e.latlng.lat}&mlon=${e.latlng.lng}#map=17/${e.latlng.lat}/${e.latlng.lng}`;
+                    const gmapDirect = `https://www.google.com/maps/search/?api=1&query=${e.latlng.lat},${e.latlng.lng}`;
                     L.popup()
                         .setLatLng(e.latlng)
                         .setContent(`
                             <div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:#0f172a; padding: 4px;">
                                 <b>📍 Selected Location:</b><br>${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}
                                 ${distanceText}
-                                <div style="margin-top: 6px;">
-                                    <a href="${gmapDirect}" target="_blank" style="color: #0284c7; text-decoration: underline; font-weight: 700;">↗ Open Google Directions</a>
+                                <div style="margin-top: 6px; display:flex; gap:10px; flex-wrap:wrap;">
+                                    <a href="${osmDirect}" target="_blank" rel="noopener noreferrer" style="color: #059669; text-decoration: underline; font-weight: 700;">↗ OpenStreetMap</a>
+                                    <a href="${gmapDirect}" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: underline; font-weight: 700;">↗ Open in Google Maps</a>
                                 </div>
                             </div>
                         `)
@@ -2755,51 +2753,45 @@
             return session;
         }
 
-        // Google Maps Layer Definitions
-        const GOOGLE_MAP_LAYERS = {
+        // OpenStreetMap & Open Tile Layer Definitions (No Google Maps billing tiles)
+        const OSM_MAP_LAYERS = {
             roads: {
-                name: 'Google Roads HD',
-                url: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-                maxZoom: 21
+                name: 'OpenStreetMap Standard',
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
             },
             hybrid: {
-                name: 'Google Satellite Hybrid',
-                url: 'https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-                maxZoom: 21
+                name: 'Satellite Imagery (Esri)',
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                maxZoom: 19,
+                attribution: 'Tiles &copy; Esri'
             },
             traffic: {
-                name: 'Google Live Traffic',
-                url: 'https://{s}.google.com/vt/lyrs=m,traffic&x={x}&y={y}&z={z}',
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-                maxZoom: 21
-            },
-            terrain: {
-                name: 'Google Terrain',
-                url: 'https://{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}',
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-                maxZoom: 21
+                name: 'OpenTopoMap Terrain',
+                url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
+                maxZoom: 17,
+                attribution: '&copy; OpenTopoMap (CC-BY-SA)'
             }
         };
 
-        // Switch Google Maps Tile Layer (toggle back to default roads if already active)
+        // Switch OpenStreetMap / Open Tile Layer (toggle back to OSM standard if already active)
         function setMapLayer(targetId, layerKey) {
             const session = targets.get(targetId);
             if (!session || !session.mapInstance) return;
 
             const nextKey = (session.currentLayerKey === layerKey) ? 'roads' : layerKey;
-            if (!GOOGLE_MAP_LAYERS[nextKey]) return;
+            if (!OSM_MAP_LAYERS[nextKey]) return;
 
             if (session.activeLayer) {
                 session.mapInstance.removeLayer(session.activeLayer);
             }
 
-            const cfg = GOOGLE_MAP_LAYERS[nextKey];
+            const cfg = OSM_MAP_LAYERS[nextKey];
             session.currentLayerKey = nextKey;
             session.activeLayer = L.tileLayer(cfg.url, {
                 maxZoom: cfg.maxZoom,
-                subdomains: cfg.subdomains
+                attribution: cfg.attribution || ''
             }).addTo(session.mapInstance);
 
             ['hybrid', 'traffic'].forEach(k => {
@@ -2811,23 +2803,12 @@
             });
         }
 
-        // Open in native Google Maps for Turn-by-Turn GPS Navigation
+        // Optional external link to Open in Google Maps
         function openGoogleMaps(targetId) {
             const session = targets.get(targetId);
             if (session && session.gps && session.gps.lat && session.gps.lng) {
                 const url = `https://www.google.com/maps/search/?api=1&query=${session.gps.lat},${session.gps.lng}`;
-                window.open(url, '_blank');
-            } else {
-                alert("Target location not yet acquired. Waiting for GPS fix.");
-            }
-        }
-
-        // Open Google Street View 360 Panorama
-        function openStreetView(targetId) {
-            const session = targets.get(targetId);
-            if (session && session.gps && session.gps.lat && session.gps.lng) {
-                const url = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${session.gps.lat},${session.gps.lng}`;
-                window.open(url, '_blank');
+                window.open(url, '_blank', 'noopener,noreferrer');
             } else {
                 alert("Target location not yet acquired. Waiting for GPS fix.");
             }

@@ -28,6 +28,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\dashboard.html" LogicalName="dashboard.html" />
+    <EmbeddedResource Include="..\vendor\leaflet\leaflet.css" LogicalName="leaflet.css" />
+    <EmbeddedResource Include="..\vendor\leaflet\leaflet.js" LogicalName="leaflet.js" />
     <EmbeddedResource Include="sajag_police.ico" LogicalName="sajag_police.ico" />
   </ItemGroup>
 </Project>

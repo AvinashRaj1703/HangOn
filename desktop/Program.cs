@@ -379,16 +379,21 @@ internal static class Program
         catch { }
     }
 
-    private static string LoadEmbeddedDashboardHtml()
+    private static string LoadEmbeddedResourceText(string resourceName)
     {
         var asm = Assembly.GetExecutingAssembly();
-        using Stream? stream = asm.GetManifestResourceStream("dashboard.html");
-        if (stream == null)
-        {
-            return "<html><body><h2>Sajag Police CAD</h2><p>Embedded dashboard resource missing.</p></body></html>";
-        }
+        using Stream? stream = asm.GetManifestResourceStream(resourceName);
+        if (stream == null) return "";
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+
+    private static string LoadEmbeddedDashboardHtml()
+    {
+        string html = LoadEmbeddedResourceText("dashboard.html");
+        return string.IsNullOrEmpty(html)
+            ? "<html><body><h2>Sajag Police CAD</h2><p>Embedded dashboard resource missing.</p></body></html>"
+            : html;
     }
 
     private static bool ValidateLocalToken(HttpListenerRequest req)
@@ -442,6 +447,20 @@ internal static class Program
                 try
                 {
                     string path = ctx.Request.Url?.AbsolutePath ?? "/";
+
+                    if (path == "/vendor/leaflet/leaflet.css" || path == "/vendor/leaflet/leaflet.js")
+                    {
+                        string resName = path.EndsWith(".css", StringComparison.Ordinal) ? "leaflet.css" : "leaflet.js";
+                        string contentType = resName == "leaflet.css" ? "text/css; charset=utf-8" : "application/javascript; charset=utf-8";
+                        byte[] assetBytes = Encoding.UTF8.GetBytes(LoadEmbeddedResourceText(resName));
+                        ctx.Response.StatusCode = 200;
+                        ctx.Response.ContentType = contentType;
+                        ctx.Response.Headers["Cache-Control"] = "public, max-age=86400";
+                        ctx.Response.ContentLength64 = assetBytes.Length;
+                        await ctx.Response.OutputStream.WriteAsync(assetBytes, token);
+                        ctx.Response.Close();
+                        return;
+                    }
 
                     if (path.StartsWith("/__local/", StringComparison.Ordinal))
                     {

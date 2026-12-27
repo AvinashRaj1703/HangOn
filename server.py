@@ -289,6 +289,17 @@ async def get_service_worker():
         return FileResponse(sw_path, media_type="application/javascript", headers=headers)
     return Response(content="// sw not found", media_type="application/javascript", headers=NO_CACHE_HEADERS)
 
+
+@app.api_route("/vendor/leaflet/{asset_name}", methods=["GET", "HEAD"])
+async def get_vendored_leaflet_asset(asset_name: str):
+    allowed = {"leaflet.css": "text/css; charset=utf-8", "leaflet.js": "application/javascript; charset=utf-8"}
+    if asset_name not in allowed:
+        return JSONResponse(status_code=404, content={"error": "Asset not found"})
+    asset_path = os.path.join(BASE_DIR, "vendor", "leaflet", asset_name)
+    if not os.path.exists(asset_path):
+        return JSONResponse(status_code=404, content={"error": "Vendored asset missing"})
+    return FileResponse(asset_path, media_type=allowed[asset_name])
+
 # Web Views
 
 @app.api_route("/", methods=["GET", "HEAD"])
