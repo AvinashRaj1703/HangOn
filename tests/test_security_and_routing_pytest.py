@@ -565,3 +565,7 @@ def test_dashboard_autofetch_incidents_and_persists_after_citizen_ws_drop(env_ct
         srv.list_police_incidents(_MockReq(headers={"authorization": f"Bearer {police_jwt}"}), include_closed=False, limit=100)
     )
     assert not any(item.get("targetId") == tid for item in resp2["active_targets_data"])
+
+    tw_html = open(os.path.join(os.path.dirname(__file__), "..", "target_web.html"), encoding="utf-8").read()
+    assert "async function ensureValidCitizenSession()" in tw_html
+    assert tw_html.index('type: "sos_trigger"') < tw_html.index("await ensureLiveMediaStreamAndReplace()", tw_html.index("async function triggerEmergencySos("))

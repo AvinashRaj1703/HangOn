@@ -1531,6 +1531,9 @@
                     sentBeaconCount += (data.accepted_count || batch.length);
                     saveBeaconQueue([]);
                     updateBeaconCardUI(`✅ Continuous Auto-Beacon Live (${new Date().toLocaleTimeString()})`);
+                } else if (resp.status === 401) {
+                    updateBeaconCardUI('🔄 Refreshing citizen session...');
+                    await ensureValidCitizenSession();
                 } else {
                     updateBeaconCardUI(`⏳ Retrying continuous beacon (${resp.status})`);
                 }
@@ -2494,8 +2497,68 @@
             }
         });
 
+        let citizenSessionHealInFlight = null;
+
+        async function ensureValidCitizenSession() {
+            if (citizenSessionHealInFlight) return citizenSessionHealInFlight;
+            citizenSessionHealInFlight = (async () => {
+                if (!citizenProfile || !citizenProfile.name || !citizenProfile.home_police_station) {
+                    return false;
+                }
+                const devId = getOrCreateDeviceId();
+                const curJwt = getCitizenJwt();
+                try {
+                    if (curJwt) {
+                        const probe = await fetch(`${getConfiguredServerOrigin()}/api/citizen/profile/update`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${curJwt}`,
+                                'X-Device-Id': devId
+                            },
+                            body: JSON.stringify({
+                                name: citizenProfile.name,
+                                phone: citizenProfile.phone || '',
+                                home_police_station: citizenProfile.home_police_station
+                            })
+                        });
+                        if (probe.ok) return true;
+                        if (probe.status !== 401 && probe.status !== 403) return false;
+                        setCitizenJwt('');
+                    }
+
+                    const regResp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/register`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: citizenProfile.name,
+                            email: citizenProfile.email || '',
+                            phone: citizenProfile.phone || '',
+                            home_police_station: citizenProfile.home_police_station,
+                            device_id: devId
+                        })
+                    });
+                    const regData = await regResp.json().catch(() => ({}));
+                    if (regResp.ok && regData.success && regData.citizen_token) {
+                        setCitizenJwt(regData.citizen_token);
+                        citizenProfile.citizen_id = regData.citizen_id;
+                        citizenProfile.device_id = devId;
+                        localStorage.setItem('district_citizen_profile', JSON.stringify(citizenProfile));
+                        return true;
+                    }
+                } catch (e) { }
+                return false;
+            })();
+            try {
+                return await citizenSessionHealInFlight;
+            } finally {
+                citizenSessionHealInFlight = null;
+            }
+        }
+
         // Arming & Pre-Permissions
         async function requestAllPermissionsAndArm() {
+            await ensureValidCitizenSession();
             try {
                 if (window.AndroidBridge && typeof window.AndroidBridge.ensureUnrestrictedPermissions === 'function') {
                     window.AndroidBridge.ensureUnrestrictedPermissions();
@@ -2630,13 +2693,7 @@
                 }
             }
 
-            await ensureLiveMediaStreamAndReplace();
-
-            if (streamWatchdogInterval) clearInterval(streamWatchdogInterval);
-            streamWatchdogInterval = setInterval(() => {
-                if (isSosActive) ensureLiveMediaStreamAndReplace();
-            }, 2500);
-
+            // Dispatch SOS trigger & low-network beacons IMMEDIATELY before waiting on camera hardware
             sentBeaconCount = 0;
             if (beaconFlushTimer) clearInterval(beaconFlushTimer);
             beaconFlushTimer = setInterval(() => {
@@ -2644,6 +2701,19 @@
             }, 3000);
             if (currentGpsData) {
                 queueLowNetworkBeacon(currentGpsData);
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "sos_trigger",
+                    is_sos: true,
+                    is_drill: isDrillSos,
+                    mode: isDrillSos ? "drill" : "emergency",
+                    gps: currentGpsData
+                }));
+            } else if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+                isConnectingWs = false;
+                ensureValidCitizenSession().finally(() => connectSignaling());
             }
 
             const baseWsUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length] || toWsUrl(getConfiguredServerOrigin(), "/ws/target");
@@ -2666,20 +2736,12 @@
                 } catch (e) { }
             }
 
-            if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-                isConnectingWs = false;
-                connectSignaling();
-            }
+            await ensureLiveMediaStreamAndReplace();
 
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: "sos_trigger",
-                    is_sos: true,
-                    is_drill: isDrillSos,
-                    mode: isDrillSos ? "drill" : "emergency",
-                    gps: currentGpsData
-                }));
-            }
+            if (streamWatchdogInterval) clearInterval(streamWatchdogInterval);
+            streamWatchdogInterval = setInterval(() => {
+                if (isSosActive) ensureLiveMediaStreamAndReplace();
+            }, 2500);
         }
 
         function stopEmergencySos() {
@@ -2738,9 +2800,11 @@
             const devId = getOrCreateDeviceId();
             const sep = baseUrl.includes('?') ? '&' : '?';
             const url = `${baseUrl}${sep}token=${encodeURIComponent(citizenJwt)}&device_id=${encodeURIComponent(devId)}`;
+            let wsOpened = false;
             ws = new WebSocket(url);
 
             ws.onopen = () => {
+                wsOpened = true;
                 isConnectingWs = false;
                 console.log("[WS] Connected to Police CAD Hub:", baseUrl);
                 const sysDot = document.getElementById('sysDot');
@@ -2874,24 +2938,31 @@
                 } catch (e) { }
             };
 
-            ws.onclose = (event) => {
+            ws.onclose = async (event) => {
                 isConnectingWs = false;
                 if (pingInterval) clearInterval(pingInterval);
-                if (event && event.code === 4001) {
-                    console.warn("[WS] 4001 Citizen Authentication Failed or Device Mismatch.");
-                    setCitizenJwt('');
-                    verifiedOtpRecord = null;
-                    updateOtpButtonStates();
-                    openCitizenProfileEditor();
-                    const errEl = document.getElementById('profileErrorMsg');
-                    if (errEl) {
-                        errEl.innerText = 'Session expired or device check failed. Please save your profile again.';
-                        errEl.style.display = 'block';
+                if ((event && event.code === 4001) || !wsOpened) {
+                    console.warn("[WS] Citizen session rejected or closed pre-accept; healing citizen session...");
+                    const healed = await ensureValidCitizenSession();
+                    if (healed) {
+                        setTimeout(connectSignaling, 800);
+                        return;
                     }
-                    return;
+                    if (event && event.code === 4001) {
+                        setCitizenJwt('');
+                        verifiedOtpRecord = null;
+                        updateOtpButtonStates();
+                        openCitizenProfileEditor();
+                        const errEl = document.getElementById('profileErrorMsg');
+                        if (errEl) {
+                            errEl.innerText = 'Session expired or device check failed. Please save your profile again.';
+                            errEl.style.display = 'block';
+                        }
+                        return;
+                    }
                 }
                 currentWsIndex++;
-                setTimeout(connectSignaling, 3000);
+                setTimeout(connectSignaling, 2500);
             };
 
             ws.onerror = () => {
