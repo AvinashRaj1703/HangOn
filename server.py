@@ -784,6 +784,79 @@ async def verify_citizen_otp(request: Request):
         return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
 
 
+@app.post("/api/citizen/register")
+async def register_citizen_without_otp(request: Request):
+    """Registers citizen profile directly (OTP disabled until SMS/email API is connected) and issues device-bound JWT."""
+    ip = get_client_ip(request)
+    try:
+        data = await request.json()
+        citizen_name = (data.get("name") or "").strip()
+        if not citizen_name:
+            return JSONResponse(status_code=400, content={"success": False, "error": "Please enter your full name."})
+
+        home_station_ref = (data.get("home_police_station") or data.get("resident_station_id") or "").strip()
+        station = resolve_station(home_station_ref)
+        if not station:
+            return JSONResponse(status_code=400, content={"success": False, "error": "Please select a valid Native Police Station."})
+
+        device_id = (data.get("device_id") or "").strip() or f"DEV-{secrets.token_hex(8).upper()}"
+        ok_ip, retry_ip = sajag_db.check_and_record_rate_limit(f"cit_reg_ip:{ip}", 20, 15 * 60, record_hit=True)
+        if not ok_ip:
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(retry_ip)},
+                content={"success": False, "error": f"Too many registrations from this network. Try again in {retry_ip}s."}
+            )
+
+        raw_email = (data.get("email") or "").strip().lower()
+        raw_phone = re.sub(r"\D", "", str(data.get("phone") or ""))
+        if len(raw_phone) == 12 and raw_phone.startswith("91"):
+            raw_phone = raw_phone[2:]
+        elif len(raw_phone) == 11 and raw_phone.startswith("0"):
+            raw_phone = raw_phone[1:]
+
+        dest = f"device:{device_id}"
+        channel = "device"
+        if raw_phone and 10 <= len(raw_phone) <= 15:
+            dest = raw_phone
+            channel = "phone"
+        elif raw_email and "@" in raw_email:
+            dest = raw_email
+            channel = "email"
+
+        citizen = sajag_db.upsert_citizen_profile(
+            name=citizen_name,
+            phone=raw_phone if 10 <= len(raw_phone) <= 15 else "",
+            email=raw_email,
+            resident_station_id=station["id"],
+            device_id=device_id,
+            verified_channel=channel,
+            verified_dest=dest,
+        )
+        citizen_jwt = sajag_db.issue_citizen_jwt(citizen["citizen_id"], citizen["device_id"], SERVER_SECRET)
+        sajag_db.log_audit("CITIZEN_REGISTERED_NO_OTP", actor=citizen["citizen_id"], ip=ip, detail=f"station={station['id']}")
+
+        return {
+            "success": True,
+            "otp_required": False,
+            "citizen_id": citizen["citizen_id"],
+            "device_id": citizen["device_id"],
+            "citizen_token": citizen_jwt,
+            "verified_token": citizen_jwt,
+            "citizen": {
+                "citizen_id": citizen["citizen_id"],
+                "name": citizen["name"],
+                "phone": citizen["phone"],
+                "email": citizen["email"],
+                "resident_station_id": station["id"],
+                "home_police_station": station["name"],
+            }
+        }
+    except Exception as e:
+        print(f"[ERROR] Citizen registration error: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "error": "Internal server error."})
+
+
 def _extract_bearer_token(request: Request, body_token: str = "") -> str:
     auth_header = request.headers.get("authorization") or ""
     if auth_header.lower().startswith("bearer "):
@@ -869,6 +942,7 @@ async def get_citizen_app_config():
         "success": True,
         "app_name": "Sajag SOS",
         "district_name": get_district_name(),
+        "otp_required": False,
         "low_network_beacon": True,
         "beacon_protocol": "SJG1",
         "privacy_policy_url": privacy_url,

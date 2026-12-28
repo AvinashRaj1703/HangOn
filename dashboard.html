@@ -1677,14 +1677,6 @@
             🚨 <span id="globalEscalationText">ESCALATION ALERT: Unacknowledged SOS incident escalated to Resident Station &amp; District HQ on Sajag Dashboard.</span>
         </div>
 
-        <!-- Low-Network Encoded Location Beacon Decoder -->
-        <div id="beaconDecoderBar" style="background:rgba(15,23,42,0.88); border:1px solid rgba(56,189,248,0.35); border-radius:12px; padding:10px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-            <span style="font-size:0.78rem; font-weight:800; color:#38bdf8; white-space:nowrap;">📡 Decode Sajag Location Beacon (SJG1):</span>
-            <input type="text" id="inputDecodeBeacon" placeholder="Paste SJG1.<payload> beacon packet to decode & ping location on map..." style="flex:1; min-width:220px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:8px; padding:7px 10px; font-family:monospace; font-size:0.76rem;">
-            <button type="button" onclick="decodeAndPingBeaconInput()" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:7px 12px; font-size:0.76rem; font-weight:800; cursor:pointer; white-space:nowrap;">Decode &amp; Ping Map</button>
-            <span id="beaconDecodeResult" style="font-size:0.73rem; color:#94a3b8; font-weight:600;"></span>
-        </div>
-
         <!-- Mandatory Incident Close Outcome Modal -->
         <div id="closeOutcomeModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
             <div style="background:#fff; color:#0f172a; border-radius:16px; max-width:440px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
@@ -4092,26 +4084,44 @@
 
         function toggleMute(targetId) {
             const session = targets.get(targetId);
-            const btn = document.getElementById(`muteBtn - ${ targetId } `);
-            if (!session || !btn) return;
+            const btn = document.getElementById(`muteBtn-${targetId}`);
+            if (!session) return;
 
             const isMuted = session.videoFront ? session.videoFront.muted : true;
             const newMuteState = !isMuted;
 
+            // Solo-audio lock: when unmuting one victim, automatically mute all other active victims
+            if (!newMuteState) {
+                targets.forEach((otherSession, otherId) => {
+                    if (otherId !== targetId) {
+                        if (otherSession.videoFront) otherSession.videoFront.muted = true;
+                        if (otherSession.videoRear) otherSession.videoRear.muted = true;
+                        const obtn = document.getElementById(`muteBtn-${otherId}`);
+                        if (obtn) {
+                            obtn.innerText = "🔊 Unmute Audio";
+                            obtn.style.background = "";
+                            obtn.style.borderColor = "";
+                        }
+                    }
+                });
+            }
+
             if (session.videoFront) session.videoFront.muted = newMuteState;
             if (session.videoRear) session.videoRear.muted = newMuteState;
 
-            btn.innerText = newMuteState ? "🔊 Unmute Audio" : "🔇 Mute Audio";
-            btn.style.background = newMuteState ? "" : "rgba(16, 185, 129, 0.25)";
-            btn.style.borderColor = newMuteState ? "" : "#10b981";
+            if (btn) {
+                btn.innerText = newMuteState ? "🔊 Unmute Audio" : "🔇 Mute Audio";
+                btn.style.background = newMuteState ? "" : "rgba(16, 185, 129, 0.25)";
+                btn.style.borderColor = newMuteState ? "" : "#10b981";
+            }
         }
 
         function toggleFovFit(targetId) {
             const session = targets.get(targetId);
-            const btn = document.getElementById(`fitBtn - ${ targetId } `);
+            const btn = document.getElementById(`fitBtn-${targetId}`);
             if (!session || !btn) return;
 
-            session.isFull Wide = !session.isFullWide;
+            session.isFullWide = !session.isFullWide;
             const fitMode = session.isFullWide ? "contain" : "cover";
 
             if (session.videoFront) session.videoFront.style.objectFit = fitMode;
@@ -4126,7 +4136,7 @@
 
         function cycleZoomLevel(targetId) {
             const session = targets.get(targetId);
-            const btn = document.getElementById(`zoomBtn - ${ targetId } `);
+            const btn = document.getElementById(`zoomBtn-${targetId}`);
             if (!session || !btn) return;
 
             const levels = [1.0, 1.4, 1.8, 2.5, 3.5];
@@ -4135,13 +4145,13 @@
             let nextIndex = (currentIndex + 1) % levels.length;
             session.zoomLevel = levels[nextIndex];
 
-            const scaleTransform = `scale(${ session.zoomLevel })`;
+            const scaleTransform = `scale(${session.zoomLevel})`;
             if (session.videoFront) session.videoFront.style.transform = scaleTransform;
             if (session.videoRear) session.videoRear.style.transform = scaleTransform;
             if (session.canvasFront) session.canvasFront.style.transform = scaleTransform;
             if (session.canvasRear) session.canvasRear.style.transform = scaleTransform;
 
-            btn.innerText = `🔍 Zoom: ${ session.zoomLevel } x`;
+            btn.innerText = `🔍 Zoom: ${session.zoomLevel}x`;
             btn.style.background = session.zoomLevel > 1.0 ? "rgba(245, 158, 11, 0.25)" : "";
             btn.style.borderColor = session.zoomLevel > 1.0 ? "#f59e0b" : "";
         }

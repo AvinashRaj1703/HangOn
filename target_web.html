@@ -939,47 +939,14 @@
                 <div>
                     <label id="labelCitEmail"
                         style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">EMAIL
-                        ID (ईमेल आईडी)</label>
-                    <div class="inline-otp-field">
-                        <input type="email" id="inputCitEmail" placeholder="e.g. rahul@example.com"
-                            oninput="handleContactFieldEdited('email')">
-                        <button type="button" id="btnGetOtpEmail" class="btn-get-otp"
-                            onclick="requestInlineOtp('email')">Get OTP</button>
-                    </div>
+                        ID (ईमेल आईडी — Optional)</label>
+                    <input type="email" id="inputCitEmail" placeholder="e.g. rahul@example.com">
                 </div>
                 <div>
                     <label id="labelCitPhone"
                         style="font-size: 0.75rem; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">MOBILE
-                        NUMBER (मोबाइल नंबर)</label>
-                    <div class="inline-otp-field">
-                        <input type="tel" id="inputCitPhone" placeholder="e.g. 9876543210"
-                            oninput="handleContactFieldEdited('phone')">
-                        <button type="button" id="btnGetOtpPhone" class="btn-get-otp"
-                            onclick="requestInlineOtp('phone')">Get OTP</button>
-                    </div>
-                </div>
-                <div class="otp-tagline">
-                    Choose any one OTP method for verification
-                </div>
-                <div class="inline-verify-box" id="inlineOtpBox">
-                    <div id="otpSentSubtitle"
-                        style="font-size: 0.76rem; color: #334155; font-weight: 600; margin-bottom: 8px;">
-                        Enter the 6-digit OTP sent to your contact.
-                    </div>
-                    <div style="display:flex; gap:8px; align-items:center;">
-                        <input type="text" id="inputOtpCode" inputmode="numeric" maxlength="6"
-                            autocomplete="one-time-code" placeholder="6-digit OTP"
-                            style="flex:1; text-align:center; font-family:'JetBrains Mono', monospace; font-size:16px; font-weight:800; letter-spacing:4px;">
-                        <button type="button" id="btnVerifyOtp" onclick="verifyInlineOtp()"
-                            style="background:#059669; color:#fff; border:none; border-radius:12px; padding:12px 16px; font-size:0.8rem; font-weight:800; cursor:pointer; white-space:nowrap;">
-                            Verify OTP
-                        </button>
-                    </div>
-                    <div id="otpDeliveryStatus"
-                        style="display:none; margin-top:6px; font-size:0.71rem; color:#475569; font-weight:600;"></div>
-                    <div id="otpErrorMsg"
-                        style="display:none; margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.35); color:#b91c1c; font-size:0.74rem; font-weight:700;">
-                    </div>
+                        NUMBER (मोबाइल नंबर — Optional)</label>
+                    <input type="tel" id="inputCitPhone" placeholder="e.g. 9876543210">
                 </div>
                 <div>
                     <label
@@ -1256,29 +1223,18 @@
                 ⚠️ Android background restriction: camera feed is paused while backgrounded — live Audio &amp; GPS remain active. Reopen Sajag SOS for video.
             </div>
 
-            <!-- Low-Network / Store-and-Forward Encoded Location Beacon Card (Sajag Dashboard Direct) -->
+            <!-- Automatic Continuous Low-Network Location Beacon Status -->
             <div class="offline-fallback-card" id="offlineFallbackCard">
                 <div
                     style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 800; color: #0369a1;">
                     <span>📡</span>
-                    <span id="offlineCardTitle">LOW-NETWORK LOCATION BEACON</span>
+                    <span id="offlineCardTitle">CONTINUOUS AUTO-BEACON ACTIVE</span>
                 </div>
                 <div id="offlineCardSubtext" style="font-size: 0.74rem; color: #334155; margin-top: 4px;">
-                    Even on weak or intermittent data, Sajag packs your GPS into a ~120-byte beacon message and sends it directly to the Police Dashboard map (auto-queued offline and flushed when signal blips back).
+                    Location beacons are encoded &amp; sent automatically every 3 seconds directly to the Police Dashboard map (auto-queued if signal drops).
                 </div>
                 <div id="beaconQueueStatus" style="font-size: 0.72rem; font-weight: 700; color: #0284c7; margin-top: 6px;">
-                    Waiting for GPS fix...
-                </div>
-                <div id="beaconPacketPreview" style="display:none; margin-top:6px; padding:6px 8px; border-radius:8px; background:rgba(15,23,42,0.06); font-family:'JetBrains Mono', monospace; font-size:0.68rem; color:#0f172a; word-break:break-all;"></div>
-                <div style="display:flex; gap:8px; margin-top:8px;">
-                    <button type="button" id="btnFlushBeacon" onclick="flushQueuedBeacons(true)" class="btn-sms-fallback" style="border:none; cursor:pointer; flex:1; background:#0284c7;">
-                        <span>📤</span>
-                        <span>SEND LOCATION BEACON</span>
-                    </button>
-                    <button type="button" id="btnCopyBeacon" onclick="copyLatestBeaconPacket()" class="btn-sms-fallback" style="border:none; cursor:pointer; background:#334155;">
-                        <span>📋</span>
-                        <span>COPY</span>
-                    </button>
+                    Auto-beacon active — acquiring GPS...
                 </div>
             </div>
 
@@ -1419,7 +1375,7 @@
 
         function hasValidVerifiedContact(profile) {
             if (!profile || !profile.name || !profile.home_police_station) return false;
-            return Boolean(profile.otp_verified && profile.verified_token && getCitizenJwt() && (profile.email || profile.phone));
+            return Boolean(getCitizenJwt() && profile.citizen_id);
         }
 
         let citizenAppConfig = {
@@ -1922,6 +1878,7 @@
             const phone = (document.getElementById('inputCitPhone')?.value || '').trim();
             const station = document.getElementById('selectResidentStation').value;
             const errEl = document.getElementById('profileErrorMsg');
+            const btnSave = document.getElementById('btnSaveProfileOtp');
             if (errEl) errEl.style.display = 'none';
 
             if (!name || !station) {
@@ -1933,71 +1890,81 @@
             }
 
             const emailVal = email.toLowerCase();
-            const phoneDigits = phone.replace(/\D/g, '').slice(-10);
-            const hasVerifiedEmail = verifiedOtpRecord && verifiedOtpRecord.channel === 'email' && verifiedOtpRecord.destination === emailVal;
-            const hasVerifiedPhone = verifiedOtpRecord && verifiedOtpRecord.channel === 'phone' && verifiedOtpRecord.destination.slice(-10) === phoneDigits && phoneDigits.length >= 10;
-
-            if (!hasVerifiedEmail && !hasVerifiedPhone) {
-                if (errEl) {
-                    errEl.innerText = 'Please tap "Get OTP" on either Email ID or Mobile Number and verify your OTP first.';
-                    errEl.style.display = 'block';
-                }
-                return;
-            }
-
-            const citizenJwt = getCitizenJwt();
             const devId = getOrCreateDeviceId();
-            if (!citizenJwt) {
-                if (errEl) {
-                    errEl.innerText = 'Citizen device token missing. Please verify your OTP again.';
-                    errEl.style.display = 'block';
-                }
-                return;
-            }
+            let citizenJwt = getCitizenJwt();
+            let resolvedCitizenId = (citizenProfile && citizenProfile.citizen_id) ? citizenProfile.citizen_id : '';
 
-            // Persist profile and resident station update server-side (authenticated, rate-limited, logged)
+            if (btnSave) btnSave.disabled = true;
             try {
-                const updResp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/profile/update`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${citizenJwt}`,
-                        'X-Device-Id': devId
-                    },
-                    body: JSON.stringify({
-                        name: name,
-                        phone: phone,
-                        home_police_station: station
-                    })
-                });
-                const updData = await updResp.json().catch(() => ({}));
-                if (!updResp.ok || !updData.success) {
+                if (citizenJwt && resolvedCitizenId) {
+                    const updResp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/profile/update`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${citizenJwt}`,
+                            'X-Device-Id': devId
+                        },
+                        body: JSON.stringify({
+                            name: name,
+                            phone: phone,
+                            home_police_station: station
+                        })
+                    });
                     if (updResp.status === 401) {
                         setCitizenJwt('');
-                        verifiedOtpRecord = null;
-                        updateOtpButtonStates();
+                        citizenJwt = '';
+                    } else if (!updResp.ok) {
+                        const updErr = await updResp.json().catch(() => ({}));
+                        if (errEl) {
+                            errEl.innerText = updErr.error || 'Could not update citizen profile on server.';
+                            errEl.style.display = 'block';
+                        }
+                        return;
                     }
-                    if (errEl) {
-                        errEl.innerText = updData.error || 'Could not save citizen profile on server.';
-                        errEl.style.display = 'block';
+                }
+
+                if (!citizenJwt) {
+                    const regResp = await fetch(`${getConfiguredServerOrigin()}/api/citizen/register`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: name,
+                            email: emailVal,
+                            phone: phone,
+                            home_police_station: station,
+                            device_id: devId
+                        })
+                    });
+                    const regData = await regResp.json().catch(() => ({}));
+                    if (!regResp.ok || !regData.success || !regData.citizen_token) {
+                        if (errEl) {
+                            errEl.innerText = regData.error || 'Could not register profile on server.';
+                            errEl.style.display = 'block';
+                        }
+                        return;
                     }
-                    return;
+                    citizenJwt = regData.citizen_token;
+                    resolvedCitizenId = regData.citizen_id;
+                    setCitizenJwt(citizenJwt);
                 }
             } catch (e) {
-                console.warn('[Profile] Could not reach profile/update endpoint:', e);
+                if (errEl) {
+                    errEl.innerText = 'Network error connecting to Sajag server. Please check internet/server URL.';
+                    errEl.style.display = 'block';
+                }
+                return;
+            } finally {
+                if (btnSave) btnSave.disabled = false;
             }
 
             citizenProfile = {
-                citizen_id: verifiedOtpRecord.citizen_id,
+                citizen_id: resolvedCitizenId,
                 device_id: devId,
                 name: name,
                 email: emailVal,
                 phone: phone,
                 home_police_station: station,
-                otp_channel: verifiedOtpRecord.channel,
-                otp_destination: verifiedOtpRecord.destination,
-                otp_verified: true,
-                verified_token: verifiedOtpRecord.token,
+                otp_verified: false,
                 registered_at: new Date().toISOString()
             };
 
@@ -2888,7 +2855,7 @@
                     openCitizenProfileEditor();
                     const errEl = document.getElementById('profileErrorMsg');
                     if (errEl) {
-                        errEl.innerText = 'Session expired or device check failed. Please verify your OTP again.';
+                        errEl.innerText = 'Session expired or device check failed. Please save your profile again.';
                         errEl.style.display = 'block';
                     }
                     return;

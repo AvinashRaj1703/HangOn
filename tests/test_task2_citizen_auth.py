@@ -210,6 +210,32 @@ class Task2CitizenAuthTests(unittest.TestCase):
         )
         self.assertEqual(lim_upd.status_code, 429)
 
+    def test_direct_citizen_register_without_otp_issues_device_bound_jwt(self):
+        srv = self.server
+        db = self.sajag_db
+        cfg = asyncio.run(srv.get_citizen_app_config())
+        self.assertFalse(cfg["otp_required"])
+
+        reg = asyncio.run(
+            srv.register_citizen_without_otp(
+                MockRequest(
+                    {
+                        "name": "Direct Pilot User",
+                        "phone": "9876500099",
+                        "email": "direct@example.com",
+                        "home_police_station": "Mohania Police Station",
+                        "device_id": "ANDROID-NO-OTP-1",
+                    },
+                    ip="10.20.2.90",
+                )
+            )
+        )
+        self.assertTrue(isinstance(reg, dict) and reg.get("success") is True)
+        self.assertTrue(reg.get("citizen_token"))
+        cit = db.verify_citizen_jwt(reg["citizen_token"], srv.SERVER_SECRET, expected_device_id="ANDROID-NO-OTP-1")
+        self.assertIsNotNone(cit)
+        self.assertEqual(cit["resident_station_id"], "STN-MOHANIA")
+
     def test_target_ws_auth_station_antispoof_limits_and_drill(self):
         srv = self.server
         reg = self._register_citizen_via_otp(
