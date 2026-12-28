@@ -2208,6 +2208,7 @@
             if (wsConnectionTimeout) { clearTimeout(wsConnectionTimeout); wsConnectionTimeout = null; }
             if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
             if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
+            if (victimSyncInterval) { clearInterval(victimSyncInterval); victimSyncInterval = null; }
             const discBan = document.getElementById('disconnectedBanner');
             if (discBan) discBan.style.display = 'none';
             if (ws) {
@@ -2388,6 +2389,7 @@
                     checkPoliceOfficerAuth();
                     initWsCandidates();
                     connectWebSocket();
+                    startVictimAutoSync();
                 } else {
                     if (errEl) {
                         errEl.innerText = data.error || "Authentication failed.";
@@ -4344,7 +4346,7 @@
 
                 if (session.canvasFront) session.canvasFront.style.display = 'none';
                 if (session.videoFront) {
-                    ideoFront.style.display = 'block';
+                    session.videoFront.style.display = 'block';
                     if (session.activeStream) {
                         session.videoFront.srcObject = session.activeStream;
                         session.videoFront.play().catch(() => { });
@@ -4357,6 +4359,67 @@
         let wsConnectionTimeout = null;
         let wsReconnectTimer = null;
         let wsReconnectAttempt = 0;
+        let victimSyncInterval = null;
+        let isFetchingVictims = false;
+
+        function applyTargetMetaToDashboard(meta) {
+            if (!meta || !meta.targetId || !meta.sos_active) return;
+            const tId = meta.targetId;
+            const sObj = ensureTargetSession(tId, meta);
+            if (meta.incident_id) {
+                sObj.incidentId = meta.incident_id;
+                const lbl = document.getElementById(`inc-label-${tId}`);
+                if (lbl) lbl.innerText = meta.incident_id;
+            }
+            if (meta.dual_dispatch) updateTargetDualRouting(tId, meta.dual_dispatch);
+            if (meta.citizen_profile) updateTargetCitizenProfile(tId, meta.citizen_profile);
+            const isBeaconOnly = Boolean(!meta.ws_live && meta.connection_lost && !sObj.activeStream);
+            markTargetSosActive(tId, meta.gps, meta.battery, meta.crash_telemetry, Boolean(meta.is_drill), isBeaconOnly);
+            if (meta.acknowledged_at) applyIncidentAcknowledgedUI(tId, meta.acknowledged_by, meta.acknowledged_station_id);
+            else if (meta.escalated_at) applyIncidentEscalatedUI(tId);
+        }
+
+        async function fetchActiveVictims() {
+            const tok = getPoliceOfficerToken();
+            if (!tok || isFetchingVictims) return;
+            isFetchingVictims = true;
+            try {
+                const resp = await fetch(`${getDashBackendHttpBase()}/api/police/incidents?include_closed=false&limit=100`, {
+                    headers: { "Authorization": `Bearer ${tok}` }
+                });
+                if (resp.status === 401 || resp.status === 403) {
+                    logoutOfficer("Session expired or access revoked. Please sign in again.");
+                    return;
+                }
+                if (!resp.ok) return;
+                const data = await resp.json();
+                const items = Array.isArray(data.active_targets_data) ? data.active_targets_data : [];
+                const activeIds = new Set();
+                items.forEach(meta => {
+                    if (meta && meta.targetId && meta.sos_active) {
+                        activeIds.add(meta.targetId);
+                        applyTargetMetaToDashboard(meta);
+                    }
+                });
+                // Remove cards whose persisted incident was closed elsewhere
+                Array.from(targets.entries()).forEach(([tid, sess]) => {
+                    if (sess && sess.incidentId && !activeIds.has(tid)) {
+                        removeTargetSession(tid);
+                    }
+                });
+                updateCounts();
+            } catch (e) {
+                console.warn("[CAD] Auto-fetch victims poll note:", e);
+            } finally {
+                isFetchingVictims = false;
+            }
+        }
+
+        function startVictimAutoSync() {
+            fetchActiveVictims();
+            if (victimSyncInterval) clearInterval(victimSyncInterval);
+            victimSyncInterval = setInterval(fetchActiveVictims, 4000);
+        }
 
         // WebSocket Connection with Exponential Backoff, Cold-Start Wakeup & Stale-Session Detection
         function connectWebSocket() {
@@ -4444,6 +4507,7 @@
                         ws.send(JSON.stringify({ type: "ping" }));
                     }
                 }, 20000);
+                fetchActiveVictims();
             };
 
             ws.onmessage = async (event) => {
@@ -4453,16 +4517,7 @@
 
                     if (msg.type === "active_targets") {
                         if (msg.targets_data && msg.targets_data.length > 0) {
-                            msg.targets_data.forEach(meta => {
-                                if (!meta.sos_active) return;
-                                const sObj = ensureTargetSession(meta.targetId, meta);
-                                if (meta.incident_id) sObj.incidentId = meta.incident_id;
-                                if (meta.dual_dispatch) updateTargetDualRouting(meta.targetId, meta.dual_dispatch);
-                                if (meta.citizen_profile) updateTargetCitizenProfile(meta.targetId, meta.citizen_profile);
-                                markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.crash_telemetry, Boolean(meta.is_drill));
-                                if (meta.acknowledged_at) applyIncidentAcknowledgedUI(meta.targetId, meta.acknowledged_by, meta.acknowledged_station_id);
-                                else if (meta.escalated_at) applyIncidentEscalatedUI(meta.targetId);
-                            });
+                            msg.targets_data.forEach(meta => applyTargetMetaToDashboard(meta));
                         }
                         updateCounts();
                     } else if (msg.type === "target_joined" || msg.type === "target_standby") {
@@ -4977,6 +5032,7 @@
             }
             loadGatePoliceStations();
             if (checkPoliceOfficerAuth()) {
+                startVictimAutoSync();
                 connectWebSocket();
             }
         }

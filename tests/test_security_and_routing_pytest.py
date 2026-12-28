@@ -525,3 +525,43 @@ def test_valid_officer_not_blocked_by_other_failures_on_same_ip_and_click_fx(env
         html_src = open(os.path.join(os.path.dirname(__file__), "..", html_name), encoding="utf-8").read()
         assert "sajag-btn-ripple" in html_src
         assert "sajagRippleAnim" in html_src
+
+
+def test_dashboard_autofetch_incidents_and_persists_after_citizen_ws_drop(env_ctx):
+    db, _stations, srv = env_ctx
+    dash_html = open(os.path.join(os.path.dirname(__file__), "..", "dashboard.html"), encoding="utf-8").read()
+    assert " ideoFront." not in dash_html
+    assert "function fetchActiveVictims()" in dash_html
+    assert "function startVictimAutoSync()" in dash_html
+
+    police_jwt = _make_approved_officer(db, srv, "PNO-AUTO-1", "STN-BHABHUA")
+    cit = db.upsert_citizen_profile("Sita Kumari", "", "", "STN-BHABHUA", "DEV-AUTO-1", "device", "device:DEV-AUTO-1")
+    cit_jwt = db.issue_citizen_jwt(cit["citizen_id"], "DEV-AUTO-1", srv.SERVER_SECRET)
+
+    ws_cit = _FakeWS(
+        query_params={"token": cit_jwt, "device_id": "DEV-AUTO-1"},
+        incoming=[json.dumps({"type": "sos_trigger", "is_sos": True, "gps": {"lat": 25.0417, "lng": 83.6128, "accuracy": 10}})],
+        ip="10.98.0.5",
+    )
+    asyncio.run(srv.target_endpoint(ws_cit))
+
+    # Even after citizen WS disconnects without sos_stop, HTTP auto-fetch still returns active victim for dashboard
+    resp = asyncio.run(
+        srv.list_police_incidents(_MockReq(headers={"authorization": f"Bearer {police_jwt}"}), include_closed=False, limit=100)
+    )
+    assert resp["success"] is True
+    matched = [item for item in resp["active_targets_data"] if item.get("citizen_profile", {}).get("citizen_id") == cit["citizen_id"]]
+    assert len(matched) >= 1
+    tid = matched[0]["targetId"]
+    inc_id = matched[0]["incident_id"]
+    assert matched[0]["connection_lost"] is True
+
+    # Officer closes incident -> cleared from auto-fetch active_targets_data
+    cls = asyncio.run(
+        srv.close_police_incident_endpoint(inc_id, _MockReq({"reason": "Assisted victim safely"}, headers={"authorization": f"Bearer {police_jwt}"}))
+    )
+    assert cls["success"] is True
+    resp2 = asyncio.run(
+        srv.list_police_incidents(_MockReq(headers={"authorization": f"Bearer {police_jwt}"}), include_closed=False, limit=100)
+    )
+    assert not any(item.get("targetId") == tid for item in resp2["active_targets_data"])

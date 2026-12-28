@@ -1250,8 +1250,31 @@ async def list_police_incidents(request: Request, include_closed: bool = True, l
     officer = _extract_police_from_request(request)
     if not officer:
         return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized"})
-    rows = sajag_db.list_incidents(station_id=officer["station_id"], include_closed=include_closed, limit=limit)
-    return {"success": True, "incidents": rows, "ack_timeout_seconds": get_ack_timeout_seconds()}
+    station_id = officer["station_id"]
+    rows = sajag_db.list_incidents(station_id=station_id, include_closed=include_closed, limit=limit)
+
+    # Build live render-ready target snapshots combining in-memory streams and persisted open DB incidents
+    ctrl_proxy = {"station_id": station_id}
+    targets_by_id: dict[str, dict] = {}
+    for t_id, t_info in list(active_targets.items()):
+        meta = t_info.get("meta") or {}
+        if meta.get("sos_active") and is_controller_authorized_for_target(ctrl_proxy, meta):
+            snapshot = dict(meta)
+            snapshot["ws_live"] = bool(t_info.get("ws") or t_info.get("native_ws"))
+            targets_by_id[t_id] = snapshot
+
+    open_rows = rows if not include_closed else sajag_db.list_incidents(station_id=station_id, include_closed=False, limit=limit)
+    for inc in open_rows:
+        t_id = inc.get("target_id")
+        if t_id and t_id not in targets_by_id:
+            targets_by_id[t_id] = _build_meta_from_incident_row(inc)
+
+    return {
+        "success": True,
+        "incidents": rows,
+        "active_targets_data": list(targets_by_id.values()),
+        "ack_timeout_seconds": get_ack_timeout_seconds(),
+    }
 
 
 @app.post("/api/police/incidents/{incident_id}/acknowledge")
@@ -1336,7 +1359,7 @@ async def close_police_incident_endpoint(incident_id: str, request: Request):
     )
 
     t_id = inc["target_id"]
-    t_entry = active_targets.get(t_id)
+    t_entry = active_targets.pop(t_id, None)
     if t_entry:
         t_entry["meta"]["sos_active"] = False
         t_entry["meta"]["is_drill"] = False
@@ -2226,6 +2249,7 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
             msg_type = msg.get("type")
             if target_id in active_targets:
                 meta = active_targets[target_id]["meta"]
+                meta["connection_lost"] = False
 
                 # Always load authoritative profile & resident station from DB (ignore client home_police_station/citizen_profile!)
                 db_citizen = sajag_db.get_citizen(citizen_id) or citizen
@@ -2499,17 +2523,23 @@ async def target_endpoint(websocket: WebSocket, explicit_target_id: str = None):
                 target_entry["ws"] = None
 
             if target_entry.get("ws") is None and target_entry.get("native_ws") is None:
-                active_targets.pop(target_id, None)
-                print(f"[-] Citizen Emergency Terminal disconnected: {target_id}")
-                leave_notification = json.dumps({"type": "target_left", "targetId": target_id})
-                for ctrl, ctrl_info in list(controller_sockets.items()):
-                    seen_set = ctrl_info.get("seen_targets")
-                    if seen_set and target_id in seen_set:
-                        seen_set.discard(target_id)
-                        try:
-                            await ctrl.send_text(leave_notification)
-                        except Exception:
-                            controller_sockets.pop(ctrl, None)
+                meta = target_entry.get("meta") or {}
+                if meta.get("sos_active"):
+                    # Keep open SOS incidents visible on Police Dashboards until Stop SOS or Officer Close
+                    meta["connection_lost"] = True
+                    print(f"[!] Citizen socket dropped during active SOS ({target_id}); keeping incident active for auto-sync/beacons.")
+                else:
+                    active_targets.pop(target_id, None)
+                    print(f"[-] Citizen Emergency Terminal disconnected: {target_id}")
+                    leave_notification = json.dumps({"type": "target_left", "targetId": target_id})
+                    for ctrl, ctrl_info in list(controller_sockets.items()):
+                        seen_set = ctrl_info.get("seen_targets")
+                        if seen_set and target_id in seen_set:
+                            seen_set.discard(target_id)
+                            try:
+                                await ctrl.send_text(leave_notification)
+                            except Exception:
+                                controller_sockets.pop(ctrl, None)
             else:
                 print(f"[-] Auxiliary socket closed for {target_id}, primary stream still alive.")
 
@@ -2530,6 +2560,53 @@ async def _controller_revocation_watcher():
                     pass
 
 
+def _build_meta_from_incident_row(inc: dict) -> dict:
+    nearest_stn = resolve_station(inc.get("nearest_station_id")) or DISTRICT_STATIONS[0]
+    resident_stn = resolve_station(inc.get("resident_station_id")) or nearest_stn
+    gps = None
+    if inc.get("last_lat") is not None and inc.get("last_lng") is not None:
+        gps = {"lat": inc["last_lat"], "lng": inc["last_lng"], "accuracy": inc.get("last_accuracy") or 20}
+    dist_km = 0.0
+    if gps:
+        dist_km = round(haversine_km(gps["lat"], gps["lng"], nearest_stn["lat"], nearest_stn["lng"]), 2)
+    return {
+        "targetId": inc["target_id"],
+        "incident_id": inc["incident_id"],
+        "citizen_id": inc.get("citizen_id"),
+        "sos_active": True,
+        "is_drill": bool(inc.get("is_drill")),
+        "status": inc.get("status"),
+        "ack_deadline_at": inc.get("ack_deadline_at"),
+        "acknowledged_at": inc.get("acknowledged_at"),
+        "acknowledged_by": inc.get("acknowledged_by"),
+        "acknowledged_station_id": inc.get("acknowledged_station_id"),
+        "escalated_at": inc.get("escalated_at"),
+        "escalated_contacts": inc.get("escalated_contacts") or [],
+        "gps": gps,
+        "battery": None,
+        "camera": "user",
+        "crash_telemetry": inc.get("crash_telemetry"),
+        "citizen_profile": {
+            "citizen_id": inc.get("citizen_id"),
+            "name": inc.get("citizen_name") or "Citizen",
+            "home_police_station": resident_stn["name"],
+        },
+        "dual_dispatch": {
+            "nearest_station_id": nearest_stn["id"],
+            "nearest_station_name": nearest_stn["name"],
+            "nearest_station_short": nearest_stn["short_name"],
+            "nearest_distance_km": dist_km,
+            "nearest_incharge": nearest_stn.get("incharge"),
+            "resident_station_id": resident_stn["id"],
+            "resident_station_name": resident_stn["name"],
+            "resident_station_short": resident_stn["short_name"],
+            "in_pilot_area": True,
+            "out_of_area_warning": None,
+            "notified_stations": [nearest_stn["name"]] if nearest_stn["id"] == resident_stn["id"] else [nearest_stn["name"], resident_stn["name"]],
+        },
+    }
+
+
 def restore_open_incidents_from_db() -> int:
     """Restores unclosed incidents from SQLite into active_targets on server restart."""
     open_rows = sajag_db.list_incidents(station_id="STN-DISTRICT-HQ", include_closed=False, limit=200)
@@ -2538,50 +2615,10 @@ def restore_open_incidents_from_db() -> int:
         t_id = inc["target_id"]
         if t_id in active_targets:
             continue
-        nearest_stn = resolve_station(inc.get("nearest_station_id")) or DISTRICT_STATIONS[0]
-        resident_stn = resolve_station(inc.get("resident_station_id")) or nearest_stn
-        gps = None
-        if inc.get("last_lat") is not None and inc.get("last_lng") is not None:
-            gps = {"lat": inc["last_lat"], "lng": inc["last_lng"], "accuracy": inc.get("last_accuracy") or 20}
         active_targets[t_id] = {
             "ws": None,
             "native_ws": None,
-            "meta": {
-                "targetId": t_id,
-                "incident_id": inc["incident_id"],
-                "citizen_id": inc.get("citizen_id"),
-                "sos_active": True,
-                "is_drill": bool(inc.get("is_drill")),
-                "status": inc.get("status"),
-                "ack_deadline_at": inc.get("ack_deadline_at"),
-                "acknowledged_at": inc.get("acknowledged_at"),
-                "acknowledged_by": inc.get("acknowledged_by"),
-                "acknowledged_station_id": inc.get("acknowledged_station_id"),
-                "escalated_at": inc.get("escalated_at"),
-                "escalated_contacts": inc.get("escalated_contacts") or [],
-                "gps": gps,
-                "battery": None,
-                "camera": "user",
-                "crash_telemetry": inc.get("crash_telemetry"),
-                "citizen_profile": {
-                    "citizen_id": inc.get("citizen_id"),
-                    "name": inc.get("citizen_name") or "Citizen",
-                    "home_police_station": resident_stn["name"],
-                },
-                "dual_dispatch": {
-                    "nearest_station_id": nearest_stn["id"],
-                    "nearest_station_name": nearest_stn["name"],
-                    "nearest_station_short": nearest_stn["short_name"],
-                    "nearest_distance_km": 0.0,
-                    "nearest_incharge": nearest_stn.get("incharge"),
-                    "resident_station_id": resident_stn["id"],
-                    "resident_station_name": resident_stn["name"],
-                    "resident_station_short": resident_stn["short_name"],
-                    "in_pilot_area": True,
-                    "out_of_area_warning": None,
-                    "notified_stations": [nearest_stn["name"]] if nearest_stn["id"] == resident_stn["id"] else [nearest_stn["name"], resident_stn["name"]],
-                },
-            },
+            "meta": _build_meta_from_incident_row(inc),
         }
         restored += 1
     return restored
