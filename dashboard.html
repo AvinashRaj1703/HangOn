@@ -2098,8 +2098,17 @@
                     headers: { 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || '' }
                 }).catch(() => {});
             }
+            if (wsConnectionTimeout) { clearTimeout(wsConnectionTimeout); wsConnectionTimeout = null; }
+            if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+            if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
+            const discBan = document.getElementById('disconnectedBanner');
+            if (discBan) discBan.style.display = 'none';
             if (ws) {
-                try { ws.close(); } catch (e) { }
+                try {
+                    ws.onclose = null;
+                    ws.onerror = null;
+                    ws.close();
+                } catch (e) { }
             }
             targets.forEach((_, tid) => removeTargetSession(tid));
             const gateModal = document.getElementById('policeGateModal');
@@ -4177,10 +4186,13 @@
         }
 
         let wsConnectionTimeout = null;
+        let wsReconnectTimer = null;
         let wsReconnectAttempt = 0;
 
-        // WebSocket Connection with Exponential Backoff & Disconnected Alert Banner
+        // WebSocket Connection with Exponential Backoff, Cold-Start Wakeup & Stale-Session Detection
         function connectWebSocket() {
+            if (wsConnectionTimeout) { clearTimeout(wsConnectionTimeout); wsConnectionTimeout = null; }
+            if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
             if (!checkPoliceOfficerAuth()) {
                 console.warn("[CAD] Police authentication required before connecting controller socket.");
                 return;
@@ -4188,8 +4200,6 @@
             const serverDot = document.getElementById('serverDot');
             const serverStatusText = document.getElementById('serverStatusText');
             const serverHostBadge = document.getElementById('serverHostBadge');
-
-            if (wsConnectionTimeout) clearTimeout(wsConnectionTimeout);
 
             if (ws) {
                 try {
@@ -4199,10 +4209,10 @@
                 } catch (e) {}
             }
 
-            if (!wsCandidateUrls || wsCandidateUrls.length === 0) initWsCandidates();
+            initWsCandidates();
             const currentUrl = wsCandidateUrls[currentWsIndex % wsCandidateUrls.length];
-            const isCloud = currentUrl.includes("onrender.com");
-            console.log(`[CAD] Connecting to WebSocket candidate[${ currentWsIndex % wsCandidateUrls.length }]: ${ currentUrl } `);
+            const isCloud = currentUrl.includes("onrender.com") || currentUrl.startsWith("wss://");
+            console.log(`[CAD] Connecting to WebSocket candidate[${currentWsIndex % wsCandidateUrls.length}]: ${currentUrl}`);
 
             if (serverHostBadge) {
                 serverHostBadge.innerText = isCloud  ? "CLOUD" : "LOCAL";
@@ -4213,6 +4223,11 @@
             }
             if (serverDot) serverDot.classList.add('offline');
 
+            // Nudge /api/health if on cloud so cold-starting Render wakes up cleanly
+            if (isCloud) {
+                fetch(`${getDashBackendHttpBase()}/api/health`).catch(() => {});
+            }
+
             let openedSuccessfully = false;
 
             try {
@@ -4220,22 +4235,32 @@
             } catch (err) {
                 console.warn("[CAD] WebSocket construction error:", err);
                 currentWsIndex++;
-                setTimeout(connectWebSocket, 1000);
+                wsReconnectTimer = setTimeout(connectWebSocket, 1500);
                 return;
             }
 
-            // 4.5s failover timeout if the socket remains in CONNECTING state
+            // Allow 30s on cloud (Render cold-starts take 15-45s) before timing out a CONNECTING socket
+            const connectTimeoutMs = isCloud ? 30000 : 12000;
             wsConnectionTimeout = setTimeout(() => {
                 if (ws && ws.readyState === WebSocket.CONNECTING) {
-                    console.warn(`[CAD] Connection timed out for ${currentUrl}. Switching candidate...`);
-                    try { ws.close(); } catch (e) {}
+                    console.warn(`[CAD] Connection timed out after ${connectTimeoutMs}ms for ${currentUrl}. Retrying...`);
+                    try {
+                        ws.onclose = null;
+                        ws.onerror = null;
+                        ws.close();
+                    } catch (e) {}
+                    const discBan = document.getElementById('disconnectedBanner');
+                    const cdEl = document.getElementById('reconnectCountdownText');
+                    if (discBan) discBan.style.display = 'block';
+                    if (cdEl) cdEl.innerText = 'Server waking up or slow — retrying in 2s...';
                     currentWsIndex++;
-                    connectWebSocket();
+                    wsReconnectTimer = setTimeout(connectWebSocket, 2000);
                 }
-            }, 4500);
+            }, connectTimeoutMs);
 
             ws.onopen = () => {
-                if (wsConnectionTimeout) clearTimeout(wsConnectionTimeout);
+                if (wsConnectionTimeout) { clearTimeout(wsConnectionTimeout); wsConnectionTimeout = null; }
+                if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
                 openedSuccessfully = true;
                 wsReconnectAttempt = 0;
                 const discBan = document.getElementById('disconnectedBanner');
@@ -4357,30 +4382,36 @@
                 if (serverStatusText) serverStatusText.innerText = "SWITCHING...";
             };
 
-            ws.onclose = (event) => {
-                if (wsConnectionTimeout) clearTimeout(wsConnectionTimeout);
-                if (pingInterval) clearInterval(pingInterval);
+            ws.onclose = async (event) => {
+                if (wsConnectionTimeout) { clearTimeout(wsConnectionTimeout); wsConnectionTimeout = null; }
+                if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
                 if (serverDot) serverDot.classList.add('offline');
                 if (serverStatusText) serverStatusText.innerText = "RECONNECTING...";
 
                 if (event && event.code === 4003) {
                     console.warn("[CAD] 4003 Forbidden: Police Token Rejected or Revoked.");
-                    localStorage.removeItem('police_officer_token');
-                    localStorage.removeItem('police_officer_info');
-                    sessionStorage.removeItem('police_officer_token');
-                    sessionStorage.removeItem('police_officer_info');
-                    const errEl = document.getElementById('gateAuthError');
-                    if (errEl) {
-                        errEl.innerText = "Access Denied (4003): Session expired, invalid, or officer access revoked.";
-                        errEl.style.display = 'block';
-                    }
-                    const gateModal = document.getElementById('policeGateModal');
-                    if (gateModal) gateModal.style.display = 'flex';
+                    logoutOfficer("Access Denied (4003): Session expired, invalid, or officer access revoked.");
                     return;
                 }
 
+                // Browsers emit code 1006 when the server rejects WebSocket upgrade pre-accept (e.g. HTTP 403 stale JWT after Render restart).
+                // Probe an authenticated REST endpoint before claiming the server is unreachable.
+                const tok = getPoliceOfficerToken();
+                if (!openedSuccessfully && tok) {
+                    try {
+                        const authProbe = await fetch(`${getDashBackendHttpBase()}/api/police/incidents?limit=1`, {
+                            headers: { "Authorization": `Bearer ${tok}` }
+                        });
+                        if (authProbe.status === 401 || authProbe.status === 403) {
+                            console.warn("[CAD] Officer token expired or server restarted; prompting re-login.");
+                            logoutOfficer("Officer session expired or server restarted (Render reset). Please sign in again.");
+                            return;
+                        }
+                    } catch (e) { }
+                }
+
                 if (!openedSuccessfully) {
-                    currentWsIndex++; // Try next backend endpoint candidate
+                    currentWsIndex++;
                 }
                 const delayMs = Math.min(30000, 1000 * Math.pow(2, wsReconnectAttempt));
                 wsReconnectAttempt++;
@@ -4388,7 +4419,8 @@
                 const cdEl = document.getElementById('reconnectCountdownText');
                 if (discBan) discBan.style.display = 'block';
                 if (cdEl) cdEl.innerText = `Retrying in ${Math.round(delayMs / 1000)}s...`;
-                setTimeout(connectWebSocket, delayMs);
+                if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
+                wsReconnectTimer = setTimeout(connectWebSocket, delayMs);
             };
         }
 
