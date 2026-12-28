@@ -351,11 +351,26 @@ def test_dashboard_queue_mode_and_multi_victim_controller_delivery(env_ctx):
 
     dash_html = open(os.path.join(os.path.dirname(__file__), "..", "dashboard.html"), encoding="utf-8").read()
     # Ensure previous JS syntax/reference regressions never come back
-    assert "audioCt x" not in dash_html
-    assert "oscTo Stop" not in dash_html
-    assert "lfoTo Stop" not in dash_html
-    assert "policeOfficerToken" not in dash_html
+    for bad_tok in ("audioCt x", "oscTo Stop", "lfoTo Stop", "policeOfficerToken", "cons frontImg", "playEmergency Siren", "activeStre ", "video.style.di splay", "setatS", " sion.videoRear"):
+        assert bad_tok not in dash_html, f"Corrupted JS token present: {bad_tok}"
     assert "function getPoliceOfficerToken()" in dash_html
+
+    # If JavaScriptCore (macOS) or Node is available, validate the entire inline <script> parses cleanly
+    jsc_bin = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc"
+    if os.path.exists(jsc_bin):
+        import subprocess
+        for html_name in ("dashboard.html", "target_web.html"):
+            html_src = open(os.path.join(os.path.dirname(__file__), "..", html_name), encoding="utf-8").read()
+            js_body = html_src[html_src.rfind("<script>") + len("<script>"):html_src.rfind("</script>")]
+            with tempfile.NamedTemporaryFile(suffix=".js", mode="w", delete=False) as tf:
+                tf.write(js_body)
+                js_path = tf.name
+            try:
+                chk = subprocess.run([jsc_bin, "-e", f"new Function(read({json.dumps(js_path)}))"], capture_output=True, text=True)
+                assert chk.returncode == 0, f"{html_name} JS parse error: {chk.stdout} {chk.stderr}"
+            finally:
+                if os.path.exists(js_path):
+                    os.remove(js_path)
     # Ensure Waiting Queue + Focused Victim Stage layout is present
     for marker in (
         'id="cadSplitWorkspace"',

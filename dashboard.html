@@ -580,15 +580,18 @@
             .cad-split-workspace {
                 grid-template-columns: 1fr;
             }
+
             .incident-queue-pane {
                 position: static;
                 max-height: none;
             }
+
             .queue-list {
                 flex-direction: row;
                 overflow-x: auto;
                 overflow-y: hidden;
             }
+
             .queue-victim-card {
                 min-width: 240px;
                 flex: 0 0 240px;
@@ -1735,10 +1738,12 @@
 
             <div
                 style="background: rgba(254, 242, 242, 0.95); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.76rem; color: #991b1b; font-weight: 600; line-height: 1.4;">
-                🔒 <b>High Security Gate:</b> Law enforcement terminal only. Sign in with your approved PNO / Badge ID and password, or register using a one-time station enrollment code.
+                🔒 <b>High Security Gate:</b> Law enforcement terminal only. Sign in with your approved PNO / Badge ID
+                and password, or register using a one-time station enrollment code.
             </div>
 
-            <div style="display: flex; gap: 6px; margin-bottom: 14px; background: #f1f5f9; padding: 4px; border-radius: 10px;">
+            <div
+                style="display: flex; gap: 6px; margin-bottom: 14px; background: #f1f5f9; padding: 4px; border-radius: 10px;">
                 <button type="button" id="gateTabLoginBtn" onclick="switchGateTab('login')"
                     style="flex:1; padding:8px; border:none; border-radius:8px; background:#1e40af; color:#fff; font-weight:800; font-size:0.8rem; cursor:pointer;">
                     Officer Sign In
@@ -1760,7 +1765,8 @@
                 </div>
                 <div>
                     <label
-                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">PASSWORD *</label>
+                        style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">PASSWORD
+                        *</label>
                     <input type="password" id="gateLoginPassword" placeholder="Enter your password"
                         style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none;">
                 </div>
@@ -1768,7 +1774,8 @@
                     <label
                         style="font-size: 0.74rem; font-weight: 800; color: #475569; display: block; margin-bottom: 4px;">TOTP
                         CODE (If 2FA Enabled)</label>
-                    <input type="text" id="gateLoginTotp" inputmode="numeric" maxlength="6" placeholder="6-digit authenticator code (optional)"
+                    <input type="text" id="gateLoginTotp" inputmode="numeric" maxlength="6"
+                        placeholder="6-digit authenticator code (optional)"
                         style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none; font-family: monospace;">
                 </div>
             </div>
@@ -1902,32 +1909,52 @@
 
     <!-- Main Live Workspace -->
     <main>
-        <div id="disconnectedBanner" style="display:none; background:#991b1b; color:#ffffff; border:2px solid #f87171; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.86rem; font-weight:800; box-shadow:0 6px 20px rgba(153,27,27,0.4);">
-            ⚠️ DISCONNECTED FROM SERVER — Reconnecting to Sajag Dispatch Hub; queued citizen location beacons will replay automatically once connection returns. <span id="reconnectCountdownText" style="font-weight:600; opacity:0.9;"></span>
+        <div id="disconnectedBanner"
+            style="display:none; background:#991b1b; color:#ffffff; border:2px solid #f87171; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.86rem; font-weight:800; box-shadow:0 6px 20px rgba(153,27,27,0.4);">
+            ⚠️ DISCONNECTED FROM SERVER — Reconnecting to Sajag Dispatch Hub; queued citizen location beacons will
+            replay automatically once connection returns. <span id="reconnectCountdownText"
+                style="font-weight:600; opacity:0.9;"></span>
         </div>
-        <div id="globalEscalationBanner" style="display:none; background:linear-gradient(135deg,#991b1b,#dc2626); color:#fff; border:2px solid #fca5a5; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.84rem; font-weight:700; box-shadow:0 6px 20px rgba(220,38,38,0.35);">
-            🚨 <span id="globalEscalationText">ESCALATION ALERT: Unacknowledged SOS incident escalated to Resident Station &amp; District HQ on Sajag Dashboard.</span>
+        <div id="globalEscalationBanner"
+            style="display:none; background:linear-gradient(135deg,#991b1b,#dc2626); color:#fff; border:2px solid #fca5a5; border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:0.84rem; font-weight:700; box-shadow:0 6px 20px rgba(220,38,38,0.35);">
+            🚨 <span id="globalEscalationText">ESCALATION ALERT: Unacknowledged SOS incident escalated to Resident
+                Station &amp; District HQ on Sajag Dashboard.</span>
         </div>
 
         <!-- Mandatory Incident Close Outcome Modal -->
-        <div id="closeOutcomeModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
-            <div style="background:#fff; color:#0f172a; border-radius:16px; max-width:440px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+        <div id="closeOutcomeModal"
+            style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+            <div
+                style="background:#fff; color:#0f172a; border-radius:16px; max-width:440px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
                 <h3 style="margin-bottom:6px; font-size:1.05rem;">🔒 Close Incident (Mandatory Outcome)</h3>
-                <p style="font-size:0.78rem; color:#475569; margin-bottom:12px;">Enter the resolution outcome or reason for closing incident <b id="closeModalIncLabel">--</b>. This is written to the immutable audit log.</p>
-                <label style="display:block; font-size:0.74rem; font-weight:700; margin-bottom:4px;">Outcome Category</label>
-                <select id="closeOutcomePreset" style="width:100%; padding:9px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+                <p style="font-size:0.78rem; color:#475569; margin-bottom:12px;">Enter the resolution outcome or reason
+                    for closing incident <b id="closeModalIncLabel">--</b>. This is written to the immutable audit log.
+                </p>
+                <label style="display:block; font-size:0.74rem; font-weight:700; margin-bottom:4px;">Outcome
+                    Category</label>
+                <select id="closeOutcomePreset"
+                    style="width:100%; padding:9px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
                     <option value="">-- Select or write details below --</option>
                     <option value="PCR Dispatched - Victim Assisted">PCR Dispatched - Victim Assisted</option>
                     <option value="Handled by Thana Patrol">Handled by Thana Patrol</option>
                     <option value="Pilot Drill Completed">Pilot Drill Completed</option>
-                    <option value="Accidental / False Trigger Verified with Citizen">Accidental / False Trigger Verified with Citizen</option>
+                    <option value="Accidental / False Trigger Verified with Citizen">Accidental / False Trigger Verified
+                        with Citizen</option>
                 </select>
-                <label style="display:block; font-size:0.74rem; font-weight:700; margin-bottom:4px;">Detailed Closure Reason / Outcome *</label>
-                <textarea id="closeOutcomeNotes" rows="3" placeholder="Required: e.g. Officer contacted victim; patrol unit arrived at 14:22" style="width:100%; padding:9px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit;"></textarea>
-                <div id="closeOutcomeErr" style="display:none; color:#dc2626; font-size:0.76rem; font-weight:700; margin-top:6px;">Mandatory closure reason/outcome is required.</div>
+                <label style="display:block; font-size:0.74rem; font-weight:700; margin-bottom:4px;">Detailed Closure
+                    Reason / Outcome *</label>
+                <textarea id="closeOutcomeNotes" rows="3"
+                    placeholder="Required: e.g. Officer contacted victim; patrol unit arrived at 14:22"
+                    style="width:100%; padding:9px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit;"></textarea>
+                <div id="closeOutcomeErr"
+                    style="display:none; color:#dc2626; font-size:0.76rem; font-weight:700; margin-top:6px;">Mandatory
+                    closure reason/outcome is required.</div>
                 <div style="display:flex; gap:10px; margin-top:14px;">
-                    <button type="button" onclick="confirmCloseIncident()" style="flex:1; background:#dc2626; color:#fff; border:none; border-radius:10px; padding:10px; font-weight:800; cursor:pointer;">Confirm Close Incident</button>
-                    <button type="button" onclick="cancelCloseIncidentModal()" style="background:#e2e8f0; color:#1e293b; border:none; border-radius:10px; padding:10px 14px; font-weight:700; cursor:pointer;">Cancel</button>
+                    <button type="button" onclick="confirmCloseIncident()"
+                        style="flex:1; background:#dc2626; color:#fff; border:none; border-radius:10px; padding:10px; font-weight:800; cursor:pointer;">Confirm
+                        Close Incident</button>
+                    <button type="button" onclick="cancelCloseIncidentModal()"
+                        style="background:#e2e8f0; color:#1e293b; border:none; border-radius:10px; padding:10px 14px; font-weight:700; cursor:pointer;">Cancel</button>
                 </div>
             </div>
         </div>
@@ -2089,7 +2116,7 @@
                 fetch('/__local/session', {
                     method: 'DELETE',
                     headers: { 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || '' }
-                }).catch(() => {});
+                }).catch(() => { });
             }
             if (wsConnectionTimeout) { clearTimeout(wsConnectionTimeout); wsConnectionTimeout = null; }
             if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
@@ -2252,11 +2279,11 @@
                         fetch('/__local/session', {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
+                                'Content-Type': 'app lication/json',
                                 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || ''
                             },
                             body: JSON.stringify({ token: data.token, officer: data.officer, loginEpoch })
-                        }).catch(() => {});
+                        }).catch(() => { });
                     } else {
                         localStorage.setItem('police_officer_token', data.token);
                         localStorage.setItem('police_officer_info', JSON.stringify(data.officer));
@@ -2783,7 +2810,7 @@
             if (focusedSession) {
                 if (focusedSession.videoEl && focusedSession.activeStream) {
                     focusedSession.videoEl.srcObject = focusedSession.activeStream;
-                    focusedSession.videoEl.play().catch(() => {});
+                    focusedSession.videoEl.play().catch(() => { });
                 }
                 if (focusedSession.mapInstance) {
                     setTimeout(() => {
@@ -3643,7 +3670,7 @@
             const frontImg = session.canvasFront ? session.canvasFront.toDataURL('image/jpeg', 0.85) : '';
             const rearImg = session.canvasRear ? session.canvasRear.toDataURL('image/jpeg', 0.85) : '';
 
-            const hashRaw = `${ incidentNum } -${ targetId } -${ coords } -${ Date.now() } `;
+            const hashRaw = `${incidentNum}-${targetId}-${coords}-${Date.now()}`;
             let hashVal = "";
             for (let i = 0; i < 64; i++) {
                 hashVal += "0123456789abcdef"[((i * 17) + hashRaw.length + (hashRaw.charCodeAt(i % hashRaw.length) || 0)) % 16];
@@ -4058,7 +4085,7 @@
                     fetch('/__local/notify-sos', {
                         method: 'POST',
                         headers: { 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || '' }
-                    }).catch(() => {});
+                    }).catch(() => { });
                 }
             }
             updateCounts();
@@ -4147,7 +4174,7 @@
                     session.videoRear.style.display = 'block';
                     if (session.activeStream) {
                         session.videoRear.srcObject = session.activeStream;
-                        session.videoRear.play().catch(() => {});
+                        session.videoRear.play().catch(() => { });
                     }
                 }
                 session.videoEl = session.videoRear;
@@ -4165,13 +4192,13 @@
 
                 if (session.canvasFront) session.canvasFront.style.display = 'none';
                 if (session.videoFront) {
-                    session.videoFront.style.display = 'block';
+                    ideoFront.style.display = 'block';
                     if (session.activeStream) {
                         session.videoFront.srcObject = session.activeStream;
-                        session.videoFront.play().catch(() => {});
+                        session.videoFront.play().catch(() => { });
                     }
                 }
-                 session.videoEl = session.videoFront;
+                session.videoEl = session.videoFront;
             }
         }
 
@@ -4184,7 +4211,7 @@
             if (wsConnectionTimeout) { clearTimeout(wsConnectionTimeout); wsConnectionTimeout = null; }
             if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
             if (!checkPoliceOfficerAuth()) {
-                console.warn("[CAD] Police authentication required before connecting controller socket.");
+                console.warn("[CAD] Police authentication required before connecting controller  socket.");
                 return;
             }
             const serverDot = document.getElementById('serverDot');
@@ -4196,7 +4223,7 @@
                     ws.onclose = null;
                     ws.onerror = null;
                     ws.close();
-                } catch (e) {}
+                } catch (e) { }
             }
 
             initWsCandidates();
@@ -4205,7 +4232,7 @@
             console.log(`[CAD] Connecting to WebSocket candidate[${currentWsIndex % wsCandidateUrls.length}]: ${currentUrl}`);
 
             if (serverHostBadge) {
-                serverHostBadge.innerText = isCloud  ? "CLOUD" : "LOCAL";
+                serverHostBadge.innerText = isCloud ? "CLOUD" : "LOCAL";
                 serverHostBadge.style.color = isCloud ? "#00f2fe" : "#10b981";
             }
             if (serverStatusText) {
@@ -4215,7 +4242,7 @@
 
             // Nudge /api/health if on cloud so cold-starting Render wakes up cleanly
             if (isCloud) {
-                fetch(`${getDashBackendHttpBase()}/api/health`).catch(() => {});
+                fetch(`${getDashBackendHttpBase()}/api/health`).catch(() => { });
             }
 
             let openedSuccessfully = false;
@@ -4238,7 +4265,7 @@
                         ws.onclose = null;
                         ws.onerror = null;
                         ws.close();
-                    } catch (e) {}
+                    } catch (e) { }
                     const discBan = document.getElementById('disconnectedBanner');
                     const cdEl = document.getElementById('reconnectCountdownText');
                     if (discBan) discBan.style.display = 'block';
@@ -4343,7 +4370,7 @@
                     } else if (msg.type === "native_camera_frame" && msg.targetId && msg.image) {
                         renderNativeCameraFrame(msg.targetId, msg.image, msg.camera || 'user');
                     } else if (msg.type === "audio_stream" && msg.targetId && msg.data) {
-                        playNativePcmAudio(msg.targetId, msg.data, msg.rate || 16000);
+                        playNativePcmAudi(msg.targeId, msg.data, msg.rate || 16000);
                     } else if (msg.type === "webrtc_stats" && msg.targetId) {
                         updateTargetNetworkQuality(msg.targetId, msg);
                     } else if (msg.type === "offer" && msg.targetId) {
@@ -4367,7 +4394,7 @@
             };
 
             ws.onerror = (e) => {
-                console.warn(`[CAD] WebSocket error on ${ currentUrl } `);
+                console.warn(`[CAD] WebSocket error on ${currentUrl} `);
                 if (serverDot) serverDot.classList.add('offline');
                 if (serverStatusText) serverStatusText.innerText = "SWITCHING...";
             };
@@ -4393,7 +4420,7 @@
                             headers: { "Authorization": `Bearer ${tok}` }
                         });
                         if (authProbe.status === 401 || authProbe.status === 403) {
-                            console.warn("[CAD] Officer token expired or server restarted; prompting re-login.");
+                            console.warn("[CAD] Officer token expired or server restarted; pro");
                             logoutOfficer("Officer session expired or server restarted (Render reset). Please sign in again.");
                             return;
                         }
@@ -4441,7 +4468,7 @@
                     stream = new MediaStream();
                     session.activeStream = stream;
                 }
-                
+
                 if (!stream.getTracks().some(t => t.id === event.track.id)) {
                     stream.addTrack(event.track);
                 }
@@ -4450,12 +4477,12 @@
                     session.videoFront.style.display = 'block';
                     if (session.canvasFront) session.canvasFront.style.display = 'none';
                     session.videoFront.srcObject = stream;
-                    session.videoFront.play().catch(() => {});
+                    session.videoFront.play().catch(() => { });
                 } else if (session.activeCamera === 'environment' && session.videoRear) {
                     session.videoRear.style.display = 'block';
                     if (session.canvasRear) session.canvasRear.style.display = 'none';
                     session.videoRear.srcObject = stream;
-                    session.videoRear.play().catch(() => {});
+                    session.videoRear.play().catch(() => { });
                 }
 
                 // Mirror live muted video preview into Waiting Queue thumbnail block
@@ -4464,7 +4491,7 @@
                     session.qVideoEl.style.display = 'block';
                     if (session.qCanvasEl) session.qCanvasEl.style.display = 'none';
                     session.qVideoEl.srcObject = stream;
-                    session.qVideoEl.play().catch(() => {});
+                    session.qVideoEl.play().catch(() => { });
                 }
                 session.beaconMode = false;
                 updateQueueCardUI(targetId);
@@ -4480,7 +4507,7 @@
                         targetId,
                         type: "ice",
                         data: event.candidate
-    }));
+                    }));
                 }
             };
 
@@ -4495,7 +4522,7 @@
             while (session.pendingIce.length > 0) {
                 const cand = session.pendingIce.shift();
                 try {
-                     await pc.addIceCandidate(cand);
+                    await pc.addIceCandidate(cand);
                 } catch (e) { }
             }
 
@@ -4506,7 +4533,7 @@
                 ws.send(JSON.stringify({
                     targetId,
                     type: "answer",
-                     data: answer
+                    data: answer
                 }));
             }
         }
@@ -4516,7 +4543,7 @@
             if (!session) return;
             try {
                 if (session.pc) session.pc.close();
-            } catch (e) {}
+            } catch (e) { }
             if (session.cardEl && session.cardEl.parentNode) {
                 session.cardEl.remove();
             }
@@ -4669,7 +4696,7 @@
         function playNativePcmAudio(targetId, base64Pcm, sampleRate) {
             const session = targets.get(targetId);
             if (!session) return;
-            // Respect officer mute toggle (default muted until officer unmutes audio)
+            // Respect officer mute toggle  (default muted until officer unmutes audio)
             const isMuted = session.videoFront ? session.videoFront.muted : true;
             if (isMuted) return;
 
@@ -4679,7 +4706,7 @@
                     nativeAudioCtx = new Ctx();
                 }
                 if (nativeAudioCtx.state === 'suspended') {
-                    nativeAudioCtx.resume().catch(() => {});
+                    nativeAudioCtx.resume().catch(() => { });
                 }
                 const binary = atob(base64Pcm);
                 const len = binary.length;
@@ -4706,15 +4733,15 @@
                 if (nativeNextPlayTime < now) nativeNextPlayTime = now;
                 src.start(nativeNextPlayTime);
                 nativeNextPlayTime += buffer.duration;
-            } catch (e) {}
+            } catch (e) { }
         }
 
         // Purge any stale legacy PWA Service Worker cache on load
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+            navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => { });
         }
         if (window.caches) {
-            caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
+            caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => { });
         }
 
         // Initialize District Pilot Police Dashboard (hydrate DPAPI session on desktop)
