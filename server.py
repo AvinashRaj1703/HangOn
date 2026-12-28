@@ -86,6 +86,7 @@ validate_stations_config(DISTRICT_STATIONS)
 sajag_db.sync_stations_to_db(DISTRICT_STATIONS)
 
 LOGIN_MAX_FAILURES = 5
+LOGIN_MAX_IP_FAILURES = 20
 LOGIN_WINDOW_SECONDS = 15 * 60
 REVOCATION_CHECK_INTERVAL_SECONDS = 15
 OTP_DAILY_CAP_DEST = 5
@@ -420,6 +421,7 @@ async def admin_approve_officer(officer_id: str, request: Request):
     ok, msg = sajag_db.approve_officer(officer_id)
     if not ok:
         return JSONResponse(status_code=404, content={"success": False, "error": msg})
+    sajag_db.clear_rate_limit(f"police_login_ip:{get_client_ip(request)}")
     sajag_db.log_audit("ADMIN_APPROVED_OFFICER", actor=officer_id.strip().upper(), ip=get_client_ip(request))
     return {"success": True, "message": msg}
 
@@ -499,6 +501,7 @@ async def police_official_register(request: Request):
             sajag_db.log_audit("POLICE_REGISTER_FAILED", actor=officer_id, ip=ip, detail=msg)
             return JSONResponse(status_code=400, content={"success": False, "error": msg})
 
+        sajag_db.clear_rate_limit(f"police_login_ip:{ip}")
         return JSONResponse(
             status_code=201,
             content={"success": True, "status": "pending", "officer_id": officer_id, "station_id": station["id"], "message": msg}
@@ -522,7 +525,7 @@ async def police_official_auth(request: Request):
 
         ip_bucket = f"police_login_ip:{ip}"
         id_bucket = f"police_login_id:{officer_id}"
-        if (sajag_db.count_rate_limit_hits(ip_bucket, LOGIN_WINDOW_SECONDS) >= LOGIN_MAX_FAILURES or
+        if (sajag_db.count_rate_limit_hits(ip_bucket, LOGIN_WINDOW_SECONDS) >= LOGIN_MAX_IP_FAILURES or
                 sajag_db.count_rate_limit_hits(id_bucket, LOGIN_WINDOW_SECONDS) >= LOGIN_MAX_FAILURES):
             sajag_db.log_audit("POLICE_LOGIN_RATELIMIT", actor=officer_id, ip=ip, detail="rate limit exceeded")
             return JSONResponse(
@@ -533,7 +536,7 @@ async def police_official_auth(request: Request):
 
         officer = sajag_db.get_officer(officer_id)
         if not officer or not password or not sajag_db.verify_password(officer["password_hash"], password):
-            sajag_db.check_and_record_rate_limit(ip_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
+            sajag_db.check_and_record_rate_limit(ip_bucket, LOGIN_MAX_IP_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
             sajag_db.check_and_record_rate_limit(id_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
             sajag_db.log_audit("POLICE_LOGIN_FAILED", actor=officer_id, ip=ip, detail="invalid credentials")
             return JSONResponse(status_code=401, content={"success": False, "error": "Invalid Officer ID or password."})
@@ -552,7 +555,7 @@ async def police_official_auth(request: Request):
                     content={"success": False, "totp_required": True, "error": "6-digit TOTP authenticator code is required."}
                 )
             if not sajag_db.verify_totp_code(officer["totp_secret"], totp_code):
-                sajag_db.check_and_record_rate_limit(ip_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
+                sajag_db.check_and_record_rate_limit(ip_bucket, LOGIN_MAX_IP_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
                 sajag_db.check_and_record_rate_limit(id_bucket, LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS, record_hit=True)
                 sajag_db.log_audit("POLICE_LOGIN_FAILED", actor=officer_id, ip=ip, detail="invalid totp")
                 return JSONResponse(status_code=401, content={"success": False, "totp_required": True, "error": "Invalid TOTP authenticator code."})
@@ -564,6 +567,7 @@ async def police_official_auth(request: Request):
 
         token = sajag_db.issue_police_jwt(officer["officer_id"], station["id"], SERVER_SECRET, ttl_seconds=8 * 3600)
         sajag_db.clear_rate_limit(id_bucket)
+        sajag_db.clear_rate_limit(ip_bucket)
         sajag_db.log_audit("POLICE_LOGIN_SUCCESS", actor=officer["officer_id"], ip=ip, detail=f"station={station['id']}")
 
         officer_info = {

@@ -826,6 +826,36 @@
                 height: 158px;
             }
         }
+
+        /* Tactile Button Click Feedback & Ripple Effects */
+        button, .header-pill-btn, .btn-arm, .btn-drill-sos, .btn-stop-sos, .btn-otp-inline {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s ease, box-shadow 0.15s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button:active, .header-pill-btn:active, .btn-arm:active, .btn-drill-sos:active, .btn-stop-sos:active, .btn-otp-inline:active {
+            transform: scale(0.95) translateY(1px) !important;
+            filter: brightness(0.92);
+        }
+
+        .sajag-btn-ripple {
+            position: absolute;
+            border-radius: 50%;
+            transform: scale(0);
+            background: rgba(56, 189, 248, 0.42);
+            pointer-events: none;
+            animation: sajagRippleAnim 420ms ease-out forwards;
+            z-index: 5;
+        }
+
+        @keyframes sajagRippleAnim {
+            to {
+                transform: scale(3.2);
+                opacity: 0;
+            }
+        }
     </style>
 </head>
 
@@ -3060,6 +3090,49 @@
                 }));
             }
         }
+
+        let _uiClickCtx = null;
+        function playCitizenClickFeedback(e) {
+            try {
+                const target = e.target && e.target.closest
+                    ? e.target.closest('button, .header-pill-btn, .btn-arm, .btn-drill-sos, .btn-stop-sos, .btn-otp-inline')
+                    : null;
+                if (!target || target.disabled) return;
+                if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(12);
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) {
+                    if (!_uiClickCtx) _uiClickCtx = new Ctx();
+                    if (_uiClickCtx.state === 'suspended') _uiClickCtx.resume().catch(() => { });
+                    if (_uiClickCtx.state === 'running') {
+                        const now = _uiClickCtx.currentTime;
+                        const osc = _uiClickCtx.createOscillator();
+                        const g = _uiClickCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(980, now);
+                        osc.frequency.exponentialRampToValueAtTime(420, now + 0.025);
+                        g.gain.setValueAtTime(0.055, now);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+                        osc.connect(g);
+                        g.connect(_uiClickCtx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.032);
+                    }
+                }
+                const rect = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+                if (rect && rect.width > 0) {
+                    const size = Math.max(rect.width, rect.height) * 0.65;
+                    const ripple = document.createElement('span');
+                    ripple.className = 'sajag-btn-ripple';
+                    ripple.style.width = `${size}px`;
+                    ripple.style.height = `${size}px`;
+                    ripple.style.left = `${(e.clientX - rect.left) - size / 2}px`;
+                    ripple.style.top = `${(e.clientY - rect.top) - size / 2}px`;
+                    target.appendChild(ripple);
+                    setTimeout(() => { try { ripple.remove(); } catch (err) { } }, 440);
+                }
+            } catch (err) { }
+        }
+        document.addEventListener('pointerdown', playCitizenClickFeedback, { passive: true });
 
         window.addEventListener('load', () => {
             // Purge any stale legacy PWA Service Worker cache (112-sos-v1)

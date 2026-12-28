@@ -1774,6 +1774,36 @@
             font-size: 0.68rem;
             font-family: 'JetBrains Mono', monospace;
         }
+
+        /* Tactile Button Click Feedback & Ripple Effects */
+        button, .btn-action, .btn-map-ctrl, .victim-tab-pill, .queue-victim-card, .quadrant-expand-indicator, .status-pill {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s ease, box-shadow 0.15s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button:active, .btn-action:active, .btn-map-ctrl:active, .victim-tab-pill:active, .queue-victim-card:active, .quadrant-expand-indicator:active {
+            transform: scale(0.95) translateY(1px) !important;
+            filter: brightness(0.92);
+        }
+
+        .sajag-btn-ripple {
+            position: absolute;
+            border-radius: 50%;
+            transform: scale(0);
+            background: rgba(56, 189, 248, 0.45);
+            pointer-events: none;
+            animation: sajagRippleAnim 420ms ease-out forwards;
+            z-index: 5;
+        }
+
+        @keyframes sajagRippleAnim {
+            to {
+                transform: scale(3.2);
+                opacity: 0;
+            }
+        }
     </style>
 </head>
 
@@ -2313,6 +2343,12 @@
                 return;
             }
 
+            const submitBtn = document.getElementById('gateSubmitActionBtn');
+            const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span>⏳ SIGNING IN...</span>';
+            }
             try {
                 const resp = await fetch(`${getDashBackendHttpBase()}/api/police/auth`, {
                     method: 'POST',
@@ -2336,7 +2372,7 @@
                         fetch('/__local/session', {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'app lication/json',
+                                'Content-Type': 'application/json',
                                 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || ''
                             },
                             body: JSON.stringify({ token: data.token, officer: data.officer, loginEpoch })
@@ -2362,6 +2398,11 @@
                 if (errEl) {
                     errEl.innerText = "Network / Verification error connecting to Police CAD server.";
                     errEl.style.display = 'block';
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    if (origBtnHtml) submitBtn.innerHTML = origBtnHtml;
                 }
             }
         }
@@ -4873,6 +4914,49 @@
         if (window.caches) {
             caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => { });
         }
+
+        // Global Tactile Button Click Sound, Haptic Vibration & Visual Ripple Effect
+        function playUiClickSound() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx || ctx.state !== 'running') return;
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(980, now);
+                osc.frequency.exponentialRampToValueAtTime(420, now + 0.025);
+                g.gain.setValueAtTime(0.055, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.032);
+            } catch (e) { }
+        }
+
+        document.addEventListener('pointerdown', (e) => {
+            try {
+                const target = e.target && e.target.closest
+                    ? e.target.closest('button, .btn-action, .btn-map-ctrl, .victim-tab-pill, .queue-victim-card, .quadrant-expand-indicator, .status-pill')
+                    : null;
+                if (!target || target.disabled) return;
+                if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(10);
+                playUiClickSound();
+                const rect = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+                if (rect && rect.width > 0) {
+                    const size = Math.max(rect.width, rect.height) * 0.65;
+                    const ripple = document.createElement('span');
+                    ripple.className = 'sajag-btn-ripple';
+                    ripple.style.width = `${size}px`;
+                    ripple.style.height = `${size}px`;
+                    ripple.style.left = `${(e.clientX - rect.left) - size / 2}px`;
+                    ripple.style.top = `${(e.clientY - rect.top) - size / 2}px`;
+                    target.appendChild(ripple);
+                    setTimeout(() => { try { ripple.remove(); } catch (err) { } }, 440);
+                }
+            } catch (err) { }
+        }, { passive: true });
 
         // Initialize District Pilot Police Dashboard (hydrate DPAPI session on desktop)
         async function bootPoliceDashboard() {

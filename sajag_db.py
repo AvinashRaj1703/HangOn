@@ -567,6 +567,7 @@ def register_officer_open(
             return False, "Officer account is already active. Please sign in."
         _upsert_pending_officer(sess, clean_officer, clean_name, station_id, password, now)
         sess.commit()
+    clear_rate_limit(f"police_login_id:{clean_officer}")
     log_audit("OFFICER_REGISTERED", actor=clean_officer, detail=f"station={station_id}, mode=open_pilot, status=pending")
     return True, "Registration submitted (pending Nodal Officer / SP approval)."
 
@@ -620,6 +621,7 @@ def register_officer_with_code(
 
         _upsert_pending_officer(sess, clean_officer, clean_name, station_id, password, now)
         sess.commit()
+    clear_rate_limit(f"police_login_id:{clean_officer}")
     log_audit("OFFICER_REGISTERED", actor=clean_officer, detail=f"station={station_id}, status=pending")
     return True, "Officer registered and marked pending approval by station in-charge."
 
@@ -658,6 +660,7 @@ def approve_officer(officer_id: str) -> Tuple[bool, str]:
         row.approved_at = now
         row.revoked_at = None
         sess.commit()
+    clear_rate_limit(f"police_login_id:{clean_officer}")
     log_audit("OFFICER_APPROVED", actor=clean_officer)
     return True, f"Officer {clean_officer} approved."
 

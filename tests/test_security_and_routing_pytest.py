@@ -503,3 +503,25 @@ def test_open_pilot_officer_registration_without_code_and_admin_portal(env_ctx):
     )
     assert login_ok["success"] is True
     assert login_ok["station"]["id"] == "STN-MOHANIA"
+
+
+def test_valid_officer_not_blocked_by_other_failures_on_same_ip_and_click_fx(env_ctx):
+    db, _stations, srv = env_ctx
+    _make_approved_officer(db, srv, "PNO-VALID-SAMEIP", "STN-BHABHUA")
+
+    # 5 wrong attempts on a non-existent/different ID from the same shared IP should lock THAT ID, not block a valid officer
+    shared_ip = "10.97.0.50"
+    for _ in range(5):
+        bad = asyncio.run(srv.police_official_auth(_MockReq({"officer_id": "PNO-TYPO", "password": "wrong"}, ip=shared_ip)))
+        assert bad.status_code == 401
+    locked_typo = asyncio.run(srv.police_official_auth(_MockReq({"officer_id": "PNO-TYPO", "password": "wrong"}, ip=shared_ip)))
+    assert locked_typo.status_code == 429
+
+    valid_res = asyncio.run(srv.police_official_auth(_MockReq({"officer_id": "PNO-VALID-SAMEIP", "password": "StrongPass#2026"}, ip=shared_ip)))
+    assert isinstance(valid_res, dict) and valid_res["success"] is True
+
+    # Tactile click feedback present in both dashboard and citizen app
+    for html_name in ("dashboard.html", "target_web.html"):
+        html_src = open(os.path.join(os.path.dirname(__file__), "..", html_name), encoding="utf-8").read()
+        assert "sajag-btn-ripple" in html_src
+        assert "sajagRippleAnim" in html_src
