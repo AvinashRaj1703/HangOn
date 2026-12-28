@@ -344,3 +344,86 @@ def test_low_network_sjg1_beacon_encode_ingest_and_police_decode(env_ctx):
         srv.controller_sockets.pop(bhabhua_ws, None)
         if isinstance(locals().get("ingest_res"), dict):
             srv.active_targets.pop(ingest_res["target_id"], None)
+
+
+def test_dashboard_queue_mode_and_multi_victim_controller_delivery(env_ctx):
+    db, _stations, srv = env_ctx
+
+    dash_html = open(os.path.join(os.path.dirname(__file__), "..", "dashboard.html"), encoding="utf-8").read()
+    # Ensure previous JS syntax/reference regressions never come back
+    assert "audioCt x" not in dash_html
+    assert "oscTo Stop" not in dash_html
+    assert "lfoTo Stop" not in dash_html
+    assert "policeOfficerToken" not in dash_html
+    assert "function getPoliceOfficerToken()" in dash_html
+    # Ensure Waiting Queue + Focused Victim Stage layout is present
+    for marker in (
+        'id="cadSplitWorkspace"',
+        'id="incidentQueuePane"',
+        'id="focusedIncidentStage"',
+        'id="incidentQueueList"',
+        "function focusIncident(",
+        "function createQueueCard(",
+        "function updateQueueCardUI(",
+        ".target-card:not(.is-focused)",
+    ):
+        assert marker in dash_html, f"Missing queue/focus marker: {marker}"
+
+    # Verify two simultaneous SOS victims are both pushed to an authorized controller socket
+    off_jwt = _make_approved_officer(db, srv, "PNO-Q-1", "STN-BHABHUA")
+
+    class _RawRegReq:
+        def __init__(self, body, ip):
+            self._body = json.dumps(body).encode("utf-8")
+            self.headers = {}
+            self.client = type("Client", (), {"host": ip})()
+
+        async def body(self):
+            return self._body
+
+        async def json(self):
+            return json.loads(self._body.decode("utf-8"))
+
+    async def _reg_cit(name, dev_id, ip):
+        return await srv.register_citizen_without_otp(
+            _RawRegReq({"name": name, "home_police_station": "STN-BHABHUA", "device_id": dev_id}, ip)
+        )
+
+    c1 = asyncio.run(_reg_cit("Victim Queue One", "DEV-VQ-1", "10.95.0.1"))
+    c2 = asyncio.run(_reg_cit("Victim Queue Two", "DEV-VQ-2", "10.95.0.2"))
+    assert c1["success"] and c2["success"]
+
+    srv.active_targets["SOS-Q1"] = {
+        "ws": None,
+        "native_ws": None,
+        "meta": {
+            "targetId": "SOS-Q1",
+            "sos_active": True,
+            "is_drill": False,
+            "gps": {"lat": 25.0417, "lng": 83.6128, "accuracy": 10},
+            "citizen_profile": {"citizen_id": c1["citizen"]["citizen_id"], "name": "Victim Queue One", "home_police_station": "Bhabhua Police Station (भभुआ थाना)"},
+            "dual_dispatch": {"nearest_station_id": "STN-BHABHUA", "nearest_station_name": "Bhabhua Police Station", "nearest_station_short": "Bhabhua", "nearest_distance_km": 0.4, "resident_station_id": "STN-BHABHUA", "resident_station_name": "Bhabhua Police Station", "resident_station_short": "Bhabhua", "geofence_status": "inside_kaimur"},
+        },
+    }
+    srv.active_targets["SOS-Q2"] = {
+        "ws": None,
+        "native_ws": None,
+        "meta": {
+            "targetId": "SOS-Q2",
+            "sos_active": True,
+            "is_drill": False,
+            "gps": {"lat": 25.0460, "lng": 83.6180, "accuracy": 12},
+            "citizen_profile": {"citizen_id": c2["citizen"]["citizen_id"], "name": "Victim Queue Two", "home_police_station": "Bhabhua Police Station (भभुआ थाना)"},
+            "dual_dispatch": {"nearest_station_id": "STN-BHABHUA", "nearest_station_name": "Bhabhua Police Station", "nearest_station_short": "Bhabhua", "nearest_distance_km": 0.8, "resident_station_id": "STN-BHABHUA", "resident_station_name": "Bhabhua Police Station", "resident_station_short": "Bhabhua", "geofence_status": "inside_kaimur"},
+        },
+    }
+    try:
+        ctrl_ws = _FakeWS(query_params={"token": off_jwt}, incoming=[], ip="10.95.0.10")
+        asyncio.run(srv.controller_endpoint(ctrl_ws))
+        assert ctrl_ws.accepted is True
+        active_msgs = [m for m in ctrl_ws.sent if m.get("type") == "active_targets"]
+        assert len(active_msgs) == 1
+        assert set(active_msgs[0]["targets"]) >= {"SOS-Q1", "SOS-Q2"}
+    finally:
+        srv.active_targets.pop("SOS-Q1", None)
+        srv.active_targets.pop("SOS-Q2", None)

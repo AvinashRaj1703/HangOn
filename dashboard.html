@@ -352,8 +352,247 @@
 
         .targets-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(680px, 1fr));
-            gap: 24px;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        /* Waiting Queue (Left) + Focused Victim Stage (Right) CAD Workspace */
+        .cad-split-workspace {
+            display: none;
+            grid-template-columns: 330px minmax(0, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .incident-queue-pane {
+            background: rgba(255, 255, 255, 0.84);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1.5px solid var(--border-glass);
+            border-radius: 18px;
+            box-shadow: var(--shadow-liquid);
+            overflow: hidden;
+            position: sticky;
+            top: 84px;
+            max-height: calc(100vh - 104px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .queue-header {
+            padding: 12px 14px;
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+        }
+
+        .queue-header-title {
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .queue-count-pill {
+            background: #ef4444;
+            color: #ffffff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .queue-subbar {
+            padding: 7px 14px;
+            background: rgba(241, 245, 249, 0.9);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+            font-size: 0.7rem;
+            color: #475569;
+            font-weight: 700;
+        }
+
+        .queue-list {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+
+        .queue-victim-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 9px;
+            cursor: pointer;
+            transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            text-align: left;
+        }
+
+        .queue-victim-card:hover {
+            border-color: #0284c7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.14);
+        }
+
+        .queue-victim-card.is-focused {
+            border: 2px solid #ef4444;
+            background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%);
+            box-shadow: 0 8px 24px rgba(239, 68, 68, 0.22);
+        }
+
+        .queue-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .queue-cit-name {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .queue-focus-tag {
+            font-size: 0.64rem;
+            font-weight: 900;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+            white-space: nowrap;
+            display: none;
+        }
+
+        .queue-victim-card.is-focused .queue-focus-tag {
+            display: inline-block;
+        }
+
+        .queue-thana-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .queue-thana-pill {
+            background: rgba(2, 132, 199, 0.1);
+            color: #0369a1;
+            border: 1px solid rgba(2, 132, 199, 0.25);
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        .queue-thana-pill.home {
+            background: rgba(5, 150, 105, 0.1);
+            color: #065f46;
+            border-color: rgba(5, 150, 105, 0.25);
+        }
+
+        .queue-video-thumb {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #020617;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(15, 23, 42, 0.2);
+        }
+
+        .queue-video-thumb video,
+        .queue-video-thumb canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            background: #020617;
+        }
+
+        .queue-thumb-badge {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            background: rgba(2, 6, 23, 0.82);
+            color: #f8fafc;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.62rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            z-index: 3;
+        }
+
+        .queue-thumb-audio {
+            position: absolute;
+            bottom: 6px;
+            right: 6px;
+            background: rgba(2, 6, 23, 0.82);
+            color: #cbd5e1;
+            font-size: 0.62rem;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 5px;
+            z-index: 3;
+        }
+
+        .queue-victim-card.is-focused .queue-thumb-audio.unmuted {
+            background: rgba(5, 150, 105, 0.92);
+            color: #ffffff;
+        }
+
+        .focused-incident-stage {
+            min-width: 0;
+            width: 100%;
+        }
+
+        .target-card:not(.is-focused) {
+            display: none !important;
+        }
+
+        .target-card.is-focused {
+            display: flex !important;
+        }
+
+        @media (max-width: 1080px) {
+            .cad-split-workspace {
+                grid-template-columns: 1fr;
+            }
+            .incident-queue-pane {
+                position: static;
+                max-height: none;
+            }
+            .queue-list {
+                flex-direction: row;
+                overflow-x: auto;
+                overflow-y: hidden;
+            }
+            .queue-victim-card {
+                min-width: 240px;
+                flex: 0 0 240px;
+            }
         }
 
         /* Empty State */
@@ -1699,17 +1938,32 @@
                 </div>
             </div>
         </div>
-        <div class="targets-grid" id="targetsGrid">
-            <div class="empty-state" id="emptyState">
-                <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                </svg>
-                <h3>No Active Incidents</h3>
-                <p>When citizens trigger an SOS from Sajag, incidents routed to your Thana (Nearest or Resident Thana)
-                    appear here automatically with live camera, audio, and GPS telemetry.</p>
-            </div>
+        <div class="empty-state" id="emptyState">
+            <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <h3>No Active Incidents</h3>
+            <p>When citizens trigger an SOS from Sajag, incidents routed to your Thana (Nearest or Resident Thana)
+                appear here automatically with live camera, audio, and GPS telemetry.</p>
+        </div>
+
+        <div class="cad-split-workspace" id="cadSplitWorkspace">
+            <aside class="incident-queue-pane" id="incidentQueuePane">
+                <div class="queue-header">
+                    <div class="queue-header-title">
+                        <span>🚨 Waiting Queue</span>
+                    </div>
+                    <span class="queue-count-pill" id="queueCountPill">0 ACTIVE</span>
+                </div>
+                <div class="queue-subbar">Click any victim card to focus 4-quadrant CAD &amp; audio</div>
+                <div class="queue-list" id="incidentQueueList"></div>
+            </aside>
+
+            <section class="focused-incident-stage" id="focusedIncidentStage">
+                <div class="targets-grid" id="targetsGrid"></div>
+            </section>
         </div>
     </main>
 
@@ -2110,6 +2364,7 @@
                 cardEl.classList.add('my-thana-incident');
             }
 
+            updateQueueCardUI(targetId);
             updateStationFilterCounts();
         }
 
@@ -2130,6 +2385,7 @@
                 citEmail.innerText = contactParts.length > 0 ? `(${contactParts.join(' • ')})` : '(Verified Citizen)';
             }
             if (rThana && profile.home_police_station) rThana.innerText = profile.home_police_station;
+            updateQueueCardUI(targetId);
         }
 
         function initWsCandidates() {
@@ -2172,14 +2428,19 @@
         };
         let dashIceFetchedAt = 0;
 
+        function getPoliceOfficerToken() {
+            return sessionStorage.getItem('police_officer_token') || localStorage.getItem('police_officer_token') || '';
+        }
+
         async function ensureDashIceConfigLoaded(force = false) {
-            if (!policeOfficerToken) return rtcConfig;
+            const tok = getPoliceOfficerToken();
+            if (!tok) return rtcConfig;
             if (!force && rtcConfig.iceServers && rtcConfig.iceServers.length > 0 && (Date.now() - dashIceFetchedAt) < 1800000) {
                 return rtcConfig;
             }
             try {
                 const resp = await fetch(`${getDashBackendHttpBase()}/api/webrtc/ice-config`, {
-                    headers: { "Authorization": `Bearer ${policeOfficerToken}` }
+                    headers: { "Authorization": `Bearer ${tok}` }
                 });
                 if (resp.ok) {
                     const data = await resp.json();
@@ -2326,7 +2587,7 @@
                     try {
                         activeSirenGain.gain.cancelScheduledValues(audioCtx.currentTime);
                         activeSirenGain.gain.setValueAtTime(activeSirenGain.gain.value, audioCtx.currentTime);
-                        activeSirenGain.gain.linearRampToValueAtTime(0.001, audioCt x.cur rentTime + 0.08);
+                        activeSirenGain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
                     } catch (e) { }
                 }
                 const oscToStop = activeSirenOsc;
@@ -2338,10 +2599,10 @@
 
                 setTimeout(() => {
                     if (oscToStop) {
-                        try { oscTo Stop.stop(); oscToStop.disconnect(); } catch (e) { }
+                        try { oscToStop.stop(); oscToStop.disconnect(); } catch (e) { }
                     }
                     if (lfoToStop) {
-                        try { lfoTo Stop.stop(); lfoToStop.disconnect(); } catch (e) { }
+                        try { lfoToStop.stop(); lfoToStop.disconnect(); } catch (e) { }
                     }
                     if (gainToDisconnect) {
                         try { gainToDisconnect.disconnect(); } catch (e) { }
@@ -2395,6 +2656,147 @@
 
         setTimeout(updateAlarmButtonUI, 150);
 
+        let focusedTargetId = null;
+
+        function syncQueueAndStageVisibility() {
+            const emptyState = document.getElementById('emptyState');
+            const splitWorkspace = document.getElementById('cadSplitWorkspace');
+            const queueCountPill = document.getElementById('queueCountPill');
+            const hasTargets = targets.size > 0;
+            if (emptyState) emptyState.style.display = hasTargets ? 'none' : 'block';
+            if (splitWorkspace) splitWorkspace.style.display = hasTargets ? 'grid' : 'none';
+            if (queueCountPill) queueCountPill.innerText = `${targets.size} ACTIVE`;
+        }
+
+        function createQueueCard(targetId, initialMeta = {}) {
+            const qList = document.getElementById('incidentQueueList');
+            if (!qList || document.getElementById(`q-card-${targetId}`)) return;
+
+            const qCard = document.createElement('div');
+            qCard.className = 'queue-victim-card';
+            qCard.id = `q-card-${targetId}`;
+            qCard.onclick = () => focusIncident(targetId);
+
+            const citName = (initialMeta.citizen_profile && initialMeta.citizen_profile.name) || 'Citizen (SOS)';
+            const nearestName = (initialMeta.dual_dispatch && (initialMeta.dual_dispatch.nearest_station_short || initialMeta.dual_dispatch.nearest_station_name)) || 'Nearest Thana';
+            const residentName = (initialMeta.dual_dispatch && (initialMeta.dual_dispatch.resident_station_short || initialMeta.dual_dispatch.resident_station_name)) ||
+                (initialMeta.citizen_profile && initialMeta.citizen_profile.home_police_station) || 'Resident Thana';
+
+            qCard.innerHTML = `
+                <div class="queue-card-top">
+                    <div class="queue-cit-name">
+                        <span class="dot sos-beacon" id="q-dot-${targetId}" style="width:8px; height:8px; flex-shrink:0;"></span>
+                        <span id="q-name-${targetId}">${citName}</span>
+                    </div>
+                    <span class="queue-focus-tag" id="q-focus-tag-${targetId}">FOCUSED</span>
+                </div>
+                <div class="queue-thana-meta">
+                    <span class="queue-thana-pill" id="q-nearest-${targetId}">📍 ${nearestName}</span>
+                    <span class="queue-thana-pill home" id="q-home-${targetId}">🏠 ${residentName}</span>
+                </div>
+                <div class="queue-video-thumb">
+                    <span class="queue-thumb-badge" id="q-badge-${targetId}">🚨 LIVE</span>
+                    <video id="q-video-${targetId}" autoplay playsinline muted style="display:none;"></video>
+                    <canvas id="q-canvas-${targetId}" style="display:block;"></canvas>
+                    <span class="queue-thumb-audio" id="q-audio-${targetId}">🔇 MUTED</span>
+                </div>
+            `;
+            qList.appendChild(qCard);
+
+            const qCanvas = qCard.querySelector(`#q-canvas-${targetId}`);
+            if (qCanvas) drawPlaceholder(qCanvas, "CONNECTING CAM...");
+        }
+
+        function updateQueueCardUI(targetId) {
+            const session = targets.get(targetId);
+            if (!session) return;
+
+            const qName = document.getElementById(`q-name-${targetId}`);
+            if (qName && session.citizenProfile && session.citizenProfile.name) {
+                qName.innerText = session.citizenProfile.name;
+            }
+
+            const qNearest = document.getElementById(`q-nearest-${targetId}`);
+            const qHome = document.getElementById(`q-home-${targetId}`);
+            if (session.dualDispatch) {
+                const nTxt = session.dualDispatch.nearest_station_short || session.dualDispatch.nearest_station_name || '--';
+                const dTxt = (session.dualDispatch.nearest_distance_km !== undefined && session.dualDispatch.nearest_distance_km !== null)
+                    ? ` (${session.dualDispatch.nearest_distance_km}km)`
+                    : '';
+                if (qNearest) qNearest.innerText = `📍 ${nTxt}${dTxt}`;
+                const rTxt = session.dualDispatch.resident_station_short || session.dualDispatch.resident_station_name || '--';
+                if (qHome) qHome.innerText = `🏠 ${rTxt}`;
+            } else if (session.citizenProfile && session.citizenProfile.home_police_station && qHome) {
+                qHome.innerText = `🏠 ${session.citizenProfile.home_police_station}`;
+            }
+
+            const qBadge = document.getElementById(`q-badge-${targetId}`);
+            if (qBadge) {
+                if (session.isDrill) qBadge.innerText = '🧪 DRILL';
+                else if (session.beaconMode) qBadge.innerText = session.isBleRelay ? '📶 BLE RELAY' : '📡 BEACON';
+                else qBadge.innerText = '🚨 LIVE CAM';
+            }
+
+            if (session.qCanvasEl && !session.activeStream && session.beaconMode && !session.hasNativeFrame) {
+                drawPlaceholder(session.qCanvasEl, session.isBleRelay ? "BLE RELAY BEACON" : "LOW-NET BEACON");
+            }
+
+            const qAudio = document.getElementById(`q-audio-${targetId}`);
+            if (qAudio) {
+                const isUnmuted = session.videoFront ? !session.videoFront.muted : false;
+                qAudio.innerText = isUnmuted ? '🔊 LIVE AUDIO' : '🔇 MUTED';
+                if (isUnmuted) qAudio.classList.add('unmuted');
+                else qAudio.classList.remove('unmuted');
+            }
+        }
+
+        function focusIncident(targetId) {
+            if (!targetId || !targets.has(targetId)) return;
+            focusedTargetId = targetId;
+
+            targets.forEach((s, tid) => {
+                const isTarget = tid === targetId;
+                if (s.cardEl) {
+                    if (isTarget) s.cardEl.classList.add('is-focused');
+                    else s.cardEl.classList.remove('is-focused');
+                }
+                const qCard = document.getElementById(`q-card-${tid}`);
+                if (qCard) {
+                    if (isTarget) qCard.classList.add('is-focused');
+                    else qCard.classList.remove('is-focused');
+                }
+
+                // Solo-audio lock when switching focus: mute non-focused victims automatically
+                if (!isTarget) {
+                    if (s.videoFront) s.videoFront.muted = true;
+                    if (s.videoRear) s.videoRear.muted = true;
+                    const obtn = document.getElementById(`muteBtn-${tid}`);
+                    if (obtn) {
+                        obtn.innerText = "🔊 Unmute Audio";
+                        obtn.style.background = "";
+                        obtn.style.borderColor = "";
+                    }
+                }
+                updateQueueCardUI(tid);
+            });
+
+            const focusedSession = targets.get(targetId);
+            if (focusedSession) {
+                if (focusedSession.videoEl && focusedSession.activeStream) {
+                    focusedSession.videoEl.srcObject = focusedSession.activeStream;
+                    focusedSession.videoEl.play().catch(() => {});
+                }
+                if (focusedSession.mapInstance) {
+                    setTimeout(() => {
+                        focusedSession.mapInstance.invalidateSize();
+                        if (focusedSession.gps) {
+                            focusedSession.mapInstance.panTo([focusedSession.gps.lat, focusedSession.gps.lng]);
+                        }
+                    }, 60);
+                }
+            }
+        }
+
         function updateCounts() {
             const targetCountEl = document.getElementById('targetCount');
             if (targetCountEl) targetCountEl.innerText = targets.size;
@@ -2406,10 +2808,7 @@
             const myBadge = document.getElementById('myStationCountBadge');
             if (myBadge) myBadge.innerText = targets.size;
 
-            const emptyState = document.getElementById('emptyState');
-            if (emptyState) {
-                emptyState.style.display = targets.size === 0 ? 'block' : 'none';
-            }
+            syncQueueAndStageVisibility();
         }
 
         // Create or Retrieve Target Session UI
@@ -2417,8 +2816,7 @@
             let session = targets.get(targetId);
             if (session) return session;
 
-            const emptyEl = document.getElementById('emptyState');
-            if (emptyEl) emptyEl.style.display = 'none';
+            syncQueueAndStageVisibility();
 
             const grid = document.getElementById('targetsGrid');
             const card = document.createElement('div');
@@ -2726,8 +3124,17 @@
             };
 
             targets.set(targetId, session);
+            createQueueCard(targetId, initialMeta);
+            session.qVideoEl = document.getElementById(`q-video-${targetId}`);
+            session.qCanvasEl = document.getElementById(`q-canvas-${targetId}`);
+            if (session.qVideoEl) session.qVideoEl.muted = true;
 
             drawPlaceholder(canvasRear, "REAR CAMERA (CLICK TO ACTIVATE)");
+            if (!focusedTargetId || !targets.has(focusedTargetId)) {
+                focusIncident(targetId);
+            } else {
+                updateQueueCardUI(targetId);
+            }
             updateCounts();
 
             // Auto-ResizeObserver & Periodic Invalidation to ensure Map takes 100% full height without black gaps
@@ -3137,11 +3544,12 @@
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({ type: "incident_ack", targetId, incident_id: incId }));
             }
-            if (incId && policeOfficerToken) {
+            const tok = getPoliceOfficerToken();
+            if (incId && tok) {
                 try {
                     const resp = await fetch(`${getDashBackendHttpBase()}/api/police/incidents/${encodeURIComponent(incId)}/acknowledge`, {
                         method: "POST",
-                        headers: { "Authorization": `Bearer ${policeOfficerToken}` }
+                        headers: { "Authorization": `Bearer ${tok}` }
                     });
                     if (resp.ok) {
                         const data = await resp.json();
@@ -3187,13 +3595,14 @@
                 alert("Incident ID not yet persisted from server for this card.");
                 return;
             }
-            if (!policeOfficerToken) {
+            const tok = getPoliceOfficerToken();
+            if (!tok) {
                 alert("Officer session token missing.");
                 return;
             }
             try {
                 const resp = await fetch(`${getDashBackendHttpBase()}/api/police/incidents/${encodeURIComponent(incId)}/export?format=${encodeURIComponent(fmt)}`, {
-                    headers: { "Authorization": `Bearer ${policeOfficerToken}` }
+                    headers: { "Authorization": `Bearer ${tok}` }
                 });
                 if (!resp.ok) {
                     const errText = await resp.text();
@@ -3410,10 +3819,12 @@
                 beacon_mode: true
             };
             const battery = msg.battery || (decoded.bat !== null && decoded.bat !== undefined ? { level: decoded.bat, charging: false } : null);
+            const isBleRelay = Boolean(msg.ble_relayed || (msg.gps && msg.gps.ble_relayed));
+            session.isBleRelay = isBleRelay;
             markTargetSosActive(targetId, gps, battery, null, Boolean(msg.is_drill || decoded.d), true);
+            updateQueueCardUI(targetId);
 
             const netEl = document.getElementById(`net-quality-${targetId}`);
-            const isBleRelay = Boolean(msg.ble_relayed || (msg.gps && msg.gps.ble_relayed));
             if (netEl) {
                 netEl.style.color = isBleRelay ? '#8b5cf6' : '#f59e0b';
                 netEl.innerText = isBleRelay
@@ -3443,7 +3854,8 @@
                 return;
             }
 
-            if (!policeOfficerToken) {
+            const tok = getPoliceOfficerToken();
+            if (!tok) {
                 handleIncomingBeaconMessage({ packet: pkt, decoded: localDecoded });
                 if (resEl) { resEl.style.color = '#38bdf8'; resEl.innerText = `Decoded locally: ${localDecoded.lat.toFixed(5)}, ${localDecoded.lng.toFixed(5)}`; }
                 return;
@@ -3454,7 +3866,7 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${policeOfficerToken}`
+                        'Authorization': `Bearer ${tok}`
                     },
                     body: JSON.stringify({ packet: pkt })
                 });
@@ -3585,6 +3997,8 @@
             const wasAlreadySos = session.isSos;
             session.isSos = true;
             session.isDrill = Boolean(isDrill || session.isDrill);
+            session.beaconMode = Boolean(beaconOnly && !session.activeStream);
+            updateQueueCardUI(targetId);
 
             session.cardEl.classList.add('sos-active');
             session.badgeEl.className = 'target-status-badge sos';
@@ -3690,7 +4104,7 @@
             if (!session) return;
 
             const nextCam = specificMode || (session.activeCamera === 'environment' ? 'user' : 'environment');
-            const btn = document.getElementById(`camBtn - ${ targetId } `);
+            const btn = document.getElementById(`camBtn-${targetId}`);
             if (btn) btn.innerText = "⏳ Switching Lens...";
 
             captureCurrentActiveSnapshot(session);
@@ -3709,13 +4123,13 @@
             if (!session) return;
 
             session.activeCamera = activeCam;
-            const btn = document.getElementById(`camBtn - ${ targetId } `);
-            const paneFront = document.getElementById(`pane - front - ${ targetId } `);
-            const paneRear = document.getElementById(`pane - rear - ${ targetId } `);
-            const dotFront = document.getElementById(`dot - front - ${ targetId } `);
-            const dotRear = document.getElementById(`dot - rear - ${ targetId } `);
-            const labelFront = document.getElementById(`label - front - ${ targetId } `);
-            const labelRear = document.getElementById(`label - rear - ${ targetId } `);
+            const btn = document.getElementById(`camBtn-${targetId}`);
+            const paneFront = document.getElementById(`pane-front-${targetId}`);
+            const paneRear = document.getElementById(`pane-rear-${targetId}`);
+            const dotFront = document.getElementById(`dot-front-${targetId}`);
+            const dotRear = document.getElementById(`dot-rear-${targetId}`);
+            const labelFront = document.getElementById(`label-front-${targetId}`);
+            const labelRear = document.getElementById(`label-rear-${targetId}`);
 
             if (activeCam === 'environment') {
                 if (btn) btn.innerText = "🔄 Switch to Front Lens";
@@ -3849,7 +4263,7 @@
                                 if (!meta.sos_active) return;
                                 const sObj = ensureTargetSession(meta.targetId, meta);
                                 if (meta.incident_id) sObj.incidentId = meta.incident_id;
-                                if (meta.dual_dispatch) updateTargetDualRouting(meta .targetId, meta.dual_dispatch);
+                                if (meta.dual_dispatch) updateTargetDualRouting(meta.targetId, meta.dual_dispatch);
                                 if (meta.citizen_profile) updateTargetCitizenProfile(meta.targetId, meta.citizen_profile);
                                 markTargetSosActive(meta.targetId, meta.gps, meta.battery, meta.crash_telemetry, Boolean(meta.is_drill));
                                 if (meta.acknowledged_at) applyIncidentAcknowledgedUI(meta.targetId, meta.acknowledged_by, meta.acknowledged_station_id);
@@ -4022,6 +4436,17 @@
                     session.videoRear.play().catch(() => {});
                 }
 
+                // Mirror live muted video preview into Waiting Queue thumbnail block
+                if (session.qVideoEl) {
+                    session.qVideoEl.muted = true;
+                    session.qVideoEl.style.display = 'block';
+                    if (session.qCanvasEl) session.qCanvasEl.style.display = 'none';
+                    session.qVideoEl.srcObject = stream;
+                    session.qVideoEl.play().catch(() => {});
+                }
+                session.beaconMode = false;
+                updateQueueCardUI(targetId);
+
                 if (event.track.kind === 'video') {
                     if (session.loaderEl) session.loaderEl.style.display = 'none';
                 }
@@ -4073,7 +4498,18 @@
             if (session.cardEl && session.cardEl.parentNode) {
                 session.cardEl.remove();
             }
+            const qCard = document.getElementById(`q-card-${targetId}`);
+            if (qCard && qCard.parentNode) {
+                qCard.remove();
+            }
             targets.delete(targetId);
+            if (focusedTargetId === targetId) {
+                focusedTargetId = null;
+                const firstRemaining = targets.keys().next();
+                if (!firstRemaining.done) {
+                    focusIncident(firstRemaining.value);
+                }
+            }
             let hasActiveSos = false;
             targets.forEach(s => { if (s.isSos) hasActiveSos = true; });
             if (!hasActiveSos) {
@@ -4114,6 +4550,7 @@
                 btn.style.background = newMuteState ? "" : "rgba(16, 185, 129, 0.25)";
                 btn.style.borderColor = newMuteState ? "" : "#10b981";
             }
+            targets.forEach((_, tid) => updateQueueCardUI(tid));
         }
 
         function toggleFovFit(targetId) {
@@ -4186,6 +4623,19 @@
                     if (video) video.style.display = 'none';
                     canvas.style.display = 'block';
                     if (session.loaderEl) session.loaderEl.style.display = 'none';
+                }
+
+                if (session.qCanvasEl) {
+                    session.hasNativeFrame = true;
+                    const qWebRtcOk = session.qVideoEl && session.qVideoEl.srcObject && !session.qVideoEl.paused && session.qVideoEl.readyState >= 2 && session.qVideoEl.videoWidth > 0;
+                    if (!qWebRtcOk) {
+                        session.qCanvasEl.width = canvas.width;
+                        session.qCanvasEl.height = canvas.height;
+                        const qctx = session.qCanvasEl.getContext('2d');
+                        qctx.drawImage(img, 0, 0, session.qCanvasEl.width, session.qCanvasEl.height);
+                        session.qCanvasEl.style.display = 'block';
+                        if (session.qVideoEl) session.qVideoEl.style.display = 'none';
+                    }
                 }
             };
             img.src = imageDataUrl.startsWith('data:') ? imageDataUrl : ('data:image/jpeg;base64,' + imageDataUrl);
