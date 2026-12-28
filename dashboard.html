@@ -425,6 +425,8 @@
             flex-direction: column;
             gap: 10px;
             overflow-y: auto;
+            flex: 1;
+            min-height: 0;
         }
 
         .queue-victim-card {
@@ -438,6 +440,7 @@
             flex-direction: column;
             gap: 7px;
             text-align: left;
+            flex-shrink: 0;
         }
 
         .queue-victim-card:hover {
@@ -566,6 +569,50 @@
         .focused-incident-stage {
             min-width: 0;
             width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .victim-tabs-bar {
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1.5px solid var(--border-glass);
+            border-radius: 14px;
+            padding: 8px 12px;
+            box-shadow: var(--shadow-liquid);
+        }
+
+        .victim-tab-pill {
+            background: #f1f5f9;
+            color: #0f172a;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.76rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .victim-tab-pill:hover {
+            border-color: #0284c7;
+            background: #e0f2fe;
+        }
+
+        .victim-tab-pill.is-focused {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+            color: #ffffff;
+            border-color: #991b1b;
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
         }
 
         .target-card:not(.is-focused) {
@@ -725,8 +772,9 @@
         .camera-pane canvas {
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: contain;
             background: #000;
+            transition: transform 0.18s ease;
         }
 
         .camera-tag {
@@ -1096,8 +1144,15 @@
         /* 4-Quadrant Architecture & Dynamic Fullscreen Subsystem */
         .section-quadrant {
             position: relative;
-            cursor: pointer;
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .camera-pane.section-quadrant {
+            cursor: pointer;
+        }
+
+        .map-container.section-quadrant {
+            cursor: grab;
         }
 
         .section-quadrant:hover {
@@ -1106,23 +1161,24 @@
 
         .quadrant-expand-indicator {
             position: absolute;
-            bottom: 6px;
-            right: 6px;
-            background: rgba(11, 17, 32, 0.88);
+            bottom: 8px;
+            right: 8px;
+            background: rgba(11, 17, 32, 0.92);
             backdrop-filter: blur(6px);
-            border: 1px solid rgba(0, 242, 254, 0.4);
+            border: 1.5px solid rgba(0, 242, 254, 0.55);
             color: #00f2fe;
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.62rem;
-            font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 4px;
-            display: flex;
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-flex;
             align-items: center;
             gap: 4px;
-            z-index: 30;
-            pointer-events: none;
-            opacity: 0.85;
+            z-index: 35;
+            pointer-events: auto;
+            cursor: pointer;
+            opacity: 0.95;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
             transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease;
         }
@@ -1982,6 +2038,7 @@
             </aside>
 
             <section class="focused-incident-stage" id="focusedIncidentStage">
+                <div class="victim-tabs-bar" id="activeVictimTabsBar"></div>
                 <div class="targets-grid" id="targetsGrid"></div>
             </section>
         </div>
@@ -2391,6 +2448,7 @@
             }
 
             updateQueueCardUI(targetId);
+            renderActiveVictimTabsBar();
             updateStationFilterCounts();
         }
 
@@ -2412,6 +2470,7 @@
             }
             if (rThana && profile.home_police_station) rThana.innerText = profile.home_police_station;
             updateQueueCardUI(targetId);
+            renderActiveVictimTabsBar();
         }
 
         function initWsCandidates() {
@@ -2684,6 +2743,33 @@
 
         let focusedTargetId = null;
 
+        function renderActiveVictimTabsBar() {
+            const bar = document.getElementById('activeVictimTabsBar');
+            if (!bar) return;
+            if (targets.size <= 1) {
+                bar.style.display = 'none';
+                bar.innerHTML = '';
+                return;
+            }
+            bar.style.display = 'flex';
+            bar.innerHTML = '';
+            const label = document.createElement('span');
+            label.style.cssText = 'font-size:0.74rem; font-weight:900; color:#475569; text-transform:uppercase; margin-right:4px;';
+            label.innerText = `👥 All Active Victims (${targets.size}):`;
+            bar.appendChild(label);
+
+            targets.forEach((s, tid) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'victim-tab-pill' + (tid === focusedTargetId ? ' is-focused' : '');
+                const citName = (s.citizenProfile && s.citizenProfile.name) || 'Citizen';
+                const thana = (s.dualDispatch && (s.dualDispatch.nearest_station_short || s.dualDispatch.resident_station_short)) || '';
+                btn.innerText = `${s.isDrill ? '🧪' : '🚨'} ${citName}${thana ? ' • ' + thana : ''}`;
+                btn.onclick = () => focusIncident(tid);
+                bar.appendChild(btn);
+            });
+        }
+
         function syncQueueAndStageVisibility() {
             const emptyState = document.getElementById('emptyState');
             const splitWorkspace = document.getElementById('cadSplitWorkspace');
@@ -2692,6 +2778,7 @@
             if (emptyState) emptyState.style.display = hasTargets ? 'none' : 'block';
             if (splitWorkspace) splitWorkspace.style.display = hasTargets ? 'grid' : 'none';
             if (queueCountPill) queueCountPill.innerText = `${targets.size} ACTIVE`;
+            renderActiveVictimTabsBar();
         }
 
         function createQueueCard(targetId, initialMeta = {}) {
@@ -2821,6 +2908,7 @@
                     }, 60);
                 }
             }
+            renderActiveVictimTabsBar();
         }
 
         function updateCounts() {
@@ -2896,7 +2984,7 @@
                 
                 <div class="target-dual-grid">
                     <!-- Section 1: Front Camera Window -->
-                    <div class="camera-pane section-quadrant" id="pane-front-${targetId}" onclick="handleSectionClick('${targetId}', 'front', event)" style="border: 2px solid #00f2fe;" title="Click to view full screen">
+                    <div class="camera-pane section-quadrant" id="pane-front-${targetId}" onclick="activateCameraPane('${targetId}', 'user', event)" style="border: 2px solid #00f2fe;" title="Click feed to activate Front Camera">
                         <button class="section-close-btn" id="close-btn-front-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'front')" title="Exit Fullscreen (ESC)">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -2904,7 +2992,7 @@
                             </svg>
                             <span>CLOSE</span>
                         </button>
-                        <div class="quadrant-expand-indicator" title="Tap to expand to fullscreen">⛶ EXPAND</div>
+                        <button type="button" class="quadrant-expand-indicator" onclick="event.stopPropagation(); openSectionFullscreen('${targetId}', 'front')" title="Expand Front Camera to Fullscreen">⛶ EXPAND</button>
                         <div class="camera-tag">
                             <span class="dot" id="dot-front-${targetId}" style="width: 6px; height: 6px; background: #00f2fe;"></span>
                             <span id="label-front-${targetId}">FRONT LENS <b style="color: #00f2fe;">(LIVE)</b></span>
@@ -2927,14 +3015,15 @@
                         <div class="fs-camera-controls" id="fs-controls-front-${targetId}">
                             <button class="btn-action" onclick="event.stopPropagation(); switchCamera('${targetId}', 'environment'); openSectionFullscreen('${targetId}', 'rear');">🔄 Rear Lens</button>
                             <button class="btn-action" onclick="event.stopPropagation(); toggleMute('${targetId}')">🔊 Audio</button>
-                            <button class="btn-action" onclick="event.stopPropagation(); cycleZoomLevel('${targetId}')">🔍 Zoom</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); adjustZoomLevel('${targetId}', -1)">🔍− Out</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); adjustZoomLevel('${targetId}', 1)">🔍+ In</button>
                             <button class="btn-action" onclick="event.stopPropagation(); toggleFovFit('${targetId}')">📐 Fit</button>
                             <button class="btn-action emergency" onclick="closeSectionFullscreen(event, '${targetId}', 'front')">✕ Close</button>
                         </div>
                     </div>
 
                     <!-- Section 2: Rear Camera Window -->
-                    <div class="camera-pane section-quadrant" id="pane-rear-${targetId}" onclick="handleSectionClick('${targetId}', 'rear', event)" style="border: 1px solid rgba(255,255,255,0.15);" title="Click to view full screen">
+                    <div class="camera-pane section-quadrant" id="pane-rear-${targetId}" onclick="activateCameraPane('${targetId}', 'environment', event)" style="border: 1px solid rgba(255,255,255,0.15);" title="Click feed to activate Rear Camera">
                         <button class="section-close-btn" id="close-btn-rear-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'rear')" title="Exit Fullscreen (ESC)">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -2942,7 +3031,7 @@
                             </svg>
                             <span>CLOSE</span>
                         </button>
-                        <div class="quadrant-expand-indicator" title="Tap to expand to fullscreen">⛶ EXPAND</div>
+                        <button type="button" class="quadrant-expand-indicator" onclick="event.stopPropagation(); openSectionFullscreen('${targetId}', 'rear')" title="Expand Rear Camera to Fullscreen">⛶ EXPAND</button>
                         <div class="camera-tag">
                             <span class="dot" id="dot-rear-${targetId}" style="width: 6px; height: 6px; background: #94a3b8; box-shadow: none;"></span>
                             <span id="label-rear-${targetId}">REAR LENS <span style="color: #475569; font-weight: 700;">(SNAPSHOT)</span></span>
@@ -2960,7 +3049,8 @@
                         <div class="fs-camera-controls" id="fs-controls-rear-${targetId}">
                             <button class="btn-action" onclick="event.stopPropagation(); switchCamera('${targetId}', 'user'); openSectionFullscreen('${targetId}', 'front');">🔄 Front Lens</button>
                             <button class="btn-action" onclick="event.stopPropagation(); toggleMute('${targetId}')">🔊 Audio</button>
-                            <button class="btn-action" onclick="event.stopPropagation(); cycleZoomLevel('${targetId}')">🔍 Zoom</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); adjustZoomLevel('${targetId}', -1)">🔍− Out</button>
+                            <button class="btn-action" onclick="event.stopPropagation(); adjustZoomLevel('${targetId}', 1)">🔍+ In</button>
                             <button class="btn-action" onclick="event.stopPropagation(); toggleFovFit('${targetId}')">📐 Fit</button>
                             <button class="btn-action emergency" onclick="closeSectionFullscreen(event, '${targetId}', 'rear')">✕ Close</button>
                         </div>
@@ -2970,7 +3060,7 @@
                 <!-- GPS & CAD Dispatch Panel (Row 2 Architecture) -->
                 <div class="card-middle-section">
                     <!-- Section 3: GPS Map Window -->
-                    <div class="map-container section-quadrant" id="map-wrap-${targetId}" onclick="handleSectionClick('${targetId}', 'map', event)" title="Click to expand map to fullscreen">
+                    <div class="map-container section-quadrant" id="map-wrap-${targetId}">
                         <!-- Floating Fullscreen Exit Cross Button -->
                         <button class="section-close-btn" id="close-btn-map-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'map')" title="Exit Fullscreen (ESC)">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -2979,7 +3069,7 @@
                             </svg>
                             <span>CLOSE</span>
                         </button>
-                        <div class="quadrant-expand-indicator" title="Tap to expand map to fullscreen">⛶ EXPAND</div>
+                        <button type="button" class="quadrant-expand-indicator" onclick="event.stopPropagation(); openSectionFullscreen('${targetId}', 'map')" title="Expand Map to Fullscreen">⛶ EXPAND</button>
 
                         <button class="btn-exit-fs" id="exitFsBtn-${targetId}" onclick="closeSectionFullscreen(event, '${targetId}', 'map')" title="Exit Fullscreen Map (or press ESC)">
                             ✕ EXIT FULLSCREEN (ESC)
@@ -3042,8 +3132,9 @@
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                         <button class="btn-action" id="camBtn-${targetId}" onclick="toggleActiveCamera('${targetId}')">🔄 Switch Lens</button>
                         <button class="btn-action" id="muteBtn-${targetId}" onclick="toggleMute('${targetId}')">🔊 Unmute Audio</button>
-                        <button class="btn-action" id="fitBtn-${targetId}" onclick="toggleFovFit('${targetId}')">📐 View: Fill</button>
-                        <button class="btn-action" id="zoomBtn-${targetId}" onclick="cycleZoomLevel('${targetId}')">🔍 Zoom: 1x</button>
+                        <button class="btn-action" id="fitBtn-${targetId}" onclick="toggleFovFit('${targetId}')" style="background: rgba(0, 242, 254, 0.2); border-color: #00f2fe;">📐 View: Full Wide</button>
+                        <button class="btn-action" id="zoomOutBtn-${targetId}" onclick="adjustZoomLevel('${targetId}', -1)" title="Zoom Out / Wider Frame">🔍− Out</button>
+                        <button class="btn-action" id="zoomBtn-${targetId}" onclick="adjustZoomLevel('${targetId}', 1)" title="Zoom In">🔍+ 1x</button>
                         <button class="btn-action" id="ackBtn-${targetId}" onclick="acknowledgeIncident('${targetId}')" style="background: linear-gradient(135deg, #059669, #047857); border-color: #10b981; color: #fff; font-weight: 700;">✅ Acknowledge</button>
                         <button class="btn-action" id="closeIncBtn-${targetId}" onclick="openCloseIncidentModal('${targetId}')" style="background: #dc2626; border-color: #b91c1c; color: #fff; font-weight: 700;">🔒 Close Incident</button>
                         <button class="btn-action" onclick="exportIncidentServer('${targetId}', 'pdf')" style="background: #1e293b; border-color: #475569; color: #fff; font-weight: 700;">📥 Export PDF</button>
@@ -3145,6 +3236,8 @@
                 currentLayerKey: 'roads',
                 isMapExpanded: false,
                 isFullscreenMap: false,
+                isFullWide: true,
+                zoomLevel: 1.0,
                 gps: null,
                 lastGeocodeTime: 0
             };
@@ -4021,17 +4114,19 @@
         function markTargetSosActive(targetId, gps, battery, crashTelemetry, isDrill = false, beaconOnly = false) {
             const session = ensureTargetSession(targetId);
             const wasAlreadySos = session.isSos;
+            const effectiveBeaconOnly = Boolean(beaconOnly && !session.activeStream);
             session.isSos = true;
             session.isDrill = Boolean(isDrill || session.isDrill);
-            session.beaconMode = Boolean(beaconOnly && !session.activeStream);
+            session.beaconMode = effectiveBeaconOnly;
             updateQueueCardUI(targetId);
+            renderActiveVictimTabsBar();
 
             session.cardEl.classList.add('sos-active');
             session.badgeEl.className = 'target-status-badge sos';
             if (session.isDrill) {
                 session.badgeEl.style.background = 'linear-gradient(135deg, #0284c7, #0369a1)';
-                session.badgeEl.innerText = beaconOnly ? '📡 DRILL BEACON (MAP PING)' : '🧪 PILOT DRILL (NO SIREN)';
-            } else if (beaconOnly) {
+                session.badgeEl.innerText = effectiveBeaconOnly ? '📡 DRILL BEACON (MAP PING)' : '🧪 PILOT DRILL (NO SIREN)';
+            } else if (effectiveBeaconOnly) {
                 session.badgeEl.style.background = 'linear-gradient(135deg, #d97706, #b45309)';
                 session.badgeEl.innerText = '📡 LOW-NET BEACON (LOCATION PING)';
             } else {
@@ -4043,7 +4138,7 @@
             if (headerStatusEl) {
                 if (session.isDrill) {
                     headerStatusEl.innerHTML = `<b style="color: #38bdf8;">🧪 PILOT DRILL ACTIVE</b>`;
-                } else if (beaconOnly) {
+                } else if (effectiveBeaconOnly) {
                     headerStatusEl.innerHTML = `<b style="color: #f59e0b;">📡 LOW-NET LOCATION BEACON</b>`;
                 } else {
                     headerStatusEl.innerHTML = crashTelemetry && crashTelemetry.crash_detected ? `<b style="color: #ef4444;">💥 VEHICULAR CRASH SOS ACTIVE</b>` : `<b style="color: #ef4444;">EMERGENCY SOS ACTIVE</b>`;
@@ -4069,10 +4164,10 @@
             if (gps) updateTargetGps(targetId, gps, crashTelemetry);
 
             const lockEl = document.getElementById(`privacy-lock-state-${targetId}`);
-            if (lockEl) lockEl.innerText = session.isDrill ? '🧪 Drill Stream Open' : (beaconOnly ? '📡 Beacon Ping Open' : '🔓 Emergency Stream Unlocked');
+            if (lockEl) lockEl.innerText = session.isDrill ? '🧪 Drill Stream Open' : (effectiveBeaconOnly ? '📡 Beacon Ping Open' : '🔓 Emergency Stream Unlocked');
 
             // Request live WebRTC camera/audio stream immediately when SOS activates or Thana connects (skip if beacon-only offline)
-            if (!beaconOnly && ws && ws.readyState === WebSocket.OPEN &&
+            if (!effectiveBeaconOnly && ws && ws.readyState === WebSocket.OPEN &&
                 (!session.pc || session.pc.connectionState === 'closed' || session.pc.connectionState === 'failed' || !session.activeStream)) {
                 if (session.loaderEl) session.loaderEl.style.display = 'flex';
                 ws.send(JSON.stringify({ targetId, type: "request_offer" }));
@@ -4117,6 +4212,22 @@
                     }
                 }
             } catch (e) { }
+        }
+
+        function activateCameraPane(targetId, cameraMode, event) {
+            if (event && event.target && event.target.closest('button, .quadrant-expand-indicator, .section-close-btn, .fs-camera-controls')) {
+                return;
+            }
+            const paneId = cameraMode === 'environment' ? `pane-rear-${targetId}` : `pane-front-${targetId}`;
+            const pane = document.getElementById(paneId);
+            if (pane && pane.classList.contains('section-fullscreen-mode')) {
+                return;
+            }
+            const session = targets.get(targetId);
+            if (!session) return;
+            if (session.activeCamera !== cameraMode) {
+                switchCamera(targetId, cameraMode);
+            }
         }
 
         function toggleActiveCamera(targetId) {
@@ -4615,31 +4726,50 @@
             if (session.canvasFront) session.canvasFront.style.objectFit = fitMode;
             if (session.canvasRear) session.canvasRear.style.objectFit = fitMode;
 
-            btn.innerText = session.isFullWide ? "📐 View: Fill (Crop)" : "📐 View: Full Wide (Contain)";
+            btn.innerText = session.isFullWide ? "📐 View: Full Wide" : "📐 View: Fill (Crop)";
             btn.style.background = session.isFullWide ? "rgba(0, 242, 254, 0.2)" : "";
             btn.style.borderColor = session.isFullWide ? "#00f2fe" : "";
         }
 
-        function cycleZoomLevel(targetId) {
-            const session = targets.get(targetId);
-            const btn = document.getElementById(`zoomBtn-${targetId}`);
-            if (!session || !btn) return;
+        const CAMERA_ZOOM_LEVELS = [0.75, 0.85, 1.0, 1.4, 1.8, 2.5];
 
-            const levels = [1.0, 1.4, 1.8, 2.5, 3.5];
-            let currentIndex = levels.indexOf(session.zoomLevel || 1.0);
-            if (currentIndex === -1) currentIndex = 0;
-            let nextIndex = (currentIndex + 1) % levels.length;
-            session.zoomLevel = levels[nextIndex];
-
+        function _applyCameraZoom(targetId, session, nextLevel) {
+            session.zoomLevel = nextLevel;
             const scaleTransform = `scale(${session.zoomLevel})`;
             if (session.videoFront) session.videoFront.style.transform = scaleTransform;
             if (session.videoRear) session.videoRear.style.transform = scaleTransform;
             if (session.canvasFront) session.canvasFront.style.transform = scaleTransform;
             if (session.canvasRear) session.canvasRear.style.transform = scaleTransform;
 
-            btn.innerText = `🔍 Zoom: ${session.zoomLevel}x`;
-            btn.style.background = session.zoomLevel > 1.0 ? "rgba(245, 158, 11, 0.25)" : "";
-            btn.style.borderColor = session.zoomLevel > 1.0 ? "#f59e0b" : "";
+            const btnIn = document.getElementById(`zoomBtn-${targetId}`);
+            const btnOut = document.getElementById(`zoomOutBtn-${targetId}`);
+            if (btnIn) {
+                btnIn.innerText = `🔍+ ${session.zoomLevel}x`;
+                btnIn.style.background = session.zoomLevel > 1.0 ? "rgba(245, 158, 11, 0.25)" : "";
+                btnIn.style.borderColor = session.zoomLevel > 1.0 ? "#f59e0b" : "";
+            }
+            if (btnOut) {
+                btnOut.style.background = session.zoomLevel < 1.0 ? "rgba(0, 242, 254, 0.25)" : "";
+                btnOut.style.borderColor = session.zoomLevel < 1.0 ? "#00f2fe" : "";
+            }
+        }
+
+        function adjustZoomLevel(targetId, delta) {
+            const session = targets.get(targetId);
+            if (!session) return;
+            let idx = CAMERA_ZOOM_LEVELS.indexOf(session.zoomLevel || 1.0);
+            if (idx === -1) idx = CAMERA_ZOOM_LEVELS.indexOf(1.0);
+            const nextIdx = Math.max(0, Math.min(CAMERA_ZOOM_LEVELS.length - 1, idx + delta));
+            _applyCameraZoom(targetId, session, CAMERA_ZOOM_LEVELS[nextIdx]);
+        }
+
+        function cycleZoomLevel(targetId) {
+            const session = targets.get(targetId);
+            if (!session) return;
+            let idx = CAMERA_ZOOM_LEVELS.indexOf(session.zoomLevel || 1.0);
+            if (idx === -1) idx = CAMERA_ZOOM_LEVELS.indexOf(1.0);
+            const nextIdx = (idx + 1) % CAMERA_ZOOM_LEVELS.length;
+            _applyCameraZoom(targetId, session, CAMERA_ZOOM_LEVELS[nextIdx]);
         }
 
         function fullscreenVideo(targetId) {

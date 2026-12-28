@@ -371,18 +371,26 @@ def test_dashboard_queue_mode_and_multi_victim_controller_delivery(env_ctx):
             finally:
                 if os.path.exists(js_path):
                     os.remove(js_path)
-    # Ensure Waiting Queue + Focused Victim Stage layout is present
+    # Ensure Waiting Queue + Focused Victim Stage layout & camera controls are present
     for marker in (
         'id="cadSplitWorkspace"',
         'id="incidentQueuePane"',
         'id="focusedIncidentStage"',
         'id="incidentQueueList"',
+        'id="activeVictimTabsBar"',
         "function focusIncident(",
         "function createQueueCard(",
         "function updateQueueCardUI(",
+        "function activateCameraPane(",
+        "function adjustZoomLevel(",
+        "CAMERA_ZOOM_LEVELS = [0.75, 0.85, 1.0,",
+        "openSectionFullscreen('${targetId}', 'front')",
+        "openSectionFullscreen('${targetId}', 'rear')",
+        "openSectionFullscreen('${targetId}', 'map')",
         ".target-card:not(.is-focused)",
     ):
-        assert marker in dash_html, f"Missing queue/focus marker: {marker}"
+        assert marker in dash_html, f"Missing queue/focus/camera marker: {marker}"
+    assert "handleSectionClick('${targetId}'" not in dash_html
 
     # Verify two simultaneous SOS victims are both pushed to an authorized controller socket
     off_jwt = _make_approved_officer(db, srv, "PNO-Q-1", "STN-BHABHUA")

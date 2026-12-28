@@ -2378,7 +2378,7 @@
                 if (videoLive && audioLive) return localStream;
 
                 const freshStream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
                     audio: true
                 });
                 localStream = freshStream;
@@ -2412,7 +2412,7 @@
                     localStream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { } });
                 }
                 const newStream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
                     audio: true
                 });
                 localStream = newStream;
