@@ -521,6 +521,56 @@ def create_enrollment_code(officer_id: str, station_id: str, hours: int = 48) ->
     return code, expires_at
 
 
+def _upsert_pending_officer(sess: Session, clean_officer: str, clean_name: str, station_id: str, password: str, now: float) -> None:
+    pw_hash = hash_password(password)
+    existing = sess.get(Officer, clean_officer)
+    if existing:
+        existing.name = clean_name
+        existing.station_id = station_id
+        existing.password_hash = pw_hash
+        existing.status = "pending"
+        existing.approved_at = None
+        existing.revoked_at = None
+        existing.created_at = now
+    else:
+        sess.add(
+            Officer(
+                officer_id=clean_officer,
+                name=clean_name,
+                station_id=station_id,
+                password_hash=pw_hash,
+                status="pending",
+                created_at=now,
+            )
+        )
+
+
+def register_officer_open(
+    officer_id: str,
+    name: str,
+    station_id: str,
+    password: str,
+) -> Tuple[bool, str]:
+    """Pilot officer self-registration without pre-generated enrollment codes; stays pending until nodal approval."""
+    init_db()
+    clean_officer = officer_id.strip().upper()
+    clean_name = name.strip()
+    if len(clean_officer) < 3 or len(clean_name) < 2:
+        return False, "Valid Officer Name and PNO / Badge ID are required."
+    if len(password) < 8:
+        return False, "Password must be at least 8 characters long."
+
+    now = time.time()
+    with get_session() as sess:
+        existing = sess.get(Officer, clean_officer)
+        if existing and existing.status == "approved":
+            return False, "Officer account is already active. Please sign in."
+        _upsert_pending_officer(sess, clean_officer, clean_name, station_id, password, now)
+        sess.commit()
+    log_audit("OFFICER_REGISTERED", actor=clean_officer, detail=f"station={station_id}, mode=open_pilot, status=pending")
+    return True, "Registration submitted (pending Nodal Officer / SP approval)."
+
+
 def register_officer_with_code(
     officer_id: str,
     name: str,
@@ -568,26 +618,7 @@ def register_officer_with_code(
             sess.rollback()
             return False, "This enrollment code has already been used."
 
-        pw_hash = hash_password(password)
-        if existing:
-            existing.name = clean_name
-            existing.station_id = station_id
-            existing.password_hash = pw_hash
-            existing.status = "pending"
-            existing.approved_at = None
-            existing.revoked_at = None
-            existing.created_at = now
-        else:
-            sess.add(
-                Officer(
-                    officer_id=clean_officer,
-                    name=clean_name,
-                    station_id=station_id,
-                    password_hash=pw_hash,
-                    status="pending",
-                    created_at=now,
-                )
-            )
+        _upsert_pending_officer(sess, clean_officer, clean_name, station_id, password, now)
         sess.commit()
     log_audit("OFFICER_REGISTERED", actor=clean_officer, detail=f"station={station_id}, status=pending")
     return True, "Officer registered and marked pending approval by station in-charge."

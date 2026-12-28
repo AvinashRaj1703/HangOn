@@ -1800,13 +1800,6 @@
                 </div>
                 <div>
                     <label
-                        style="font-size: 0.74rem; font-weight: 800; color: #b91c1c; display: block; margin-bottom: 4px;">ONE-TIME
-                        ENROLLMENT CODE (48h) *</label>
-                    <input type="text" id="gateEnrollmentCode" placeholder="XXXX-XXXX-XXXX"
-                        style="width: 100%; box-sizing: border-box; padding: 10px 12px; background: #ffffff; border: 1.5px solid #ef4444; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; outline: none; font-family: monospace;">
-                </div>
-                <div>
-                    <label
                         style="font-size: 0.74rem; font-weight: 800; color: #1e293b; display: block; margin-bottom: 4px;">CREATE
                         PASSWORD (min 8 chars) *</label>
                     <input type="password" id="gateRegPassword" placeholder="Minimum 8 characters"
@@ -2176,16 +2169,15 @@
             const name = (document.getElementById('gateOfficerName').value || '').trim();
             const officerId = (document.getElementById('gateOfficerId').value || '').trim();
             const stationId = document.getElementById('gateOfficerStation').value;
-            const enrollmentCode = (document.getElementById('gateEnrollmentCode').value || '').trim();
             const password = document.getElementById('gateRegPassword').value || '';
             const errEl = document.getElementById('gateAuthError');
             const okEl = document.getElementById('gateAuthSuccess');
             if (errEl) errEl.style.display = 'none';
             if (okEl) okEl.style.display = 'none';
 
-            if (!name || !officerId || !stationId || !enrollmentCode || password.length < 8) {
+            if (!name || !officerId || !stationId || password.length < 8) {
                 if (errEl) {
-                    errEl.innerText = "All fields are required (password minimum 8 characters).";
+                    errEl.innerText = "Name, Officer PNO/Badge ID, Station, and Password (min 8 chars) are required.";
                     errEl.style.display = 'block';
                 }
                 return;
@@ -2199,17 +2191,15 @@
                         officer_name: name,
                         officer_id: officerId,
                         station_id: stationId,
-                        enrollment_code: enrollmentCode,
                         password: password
                     })
                 });
                 const data = await resp.json();
                 if (resp.ok && data.success) {
                     if (okEl) {
-                        okEl.innerText = data.message || "Registration submitted (pending approval by station in-charge).";
+                        okEl.innerText = data.message || "Registration submitted (pending Nodal Officer / SP approval).";
                         okEl.style.display = 'block';
                     }
-                    document.getElementById('gateEnrollmentCode').value = '';
                     document.getElementById('gateRegPassword').value = '';
                 } else if (errEl) {
                     errEl.innerText = data.error || "Registration failed.";

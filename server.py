@@ -318,6 +318,123 @@ async def get_citizen_app():
 async def get_police_dashboard():
     return FileResponse(os.path.join(BASE_DIR, "dashboard.html"), headers=NO_CACHE_HEADERS)
 
+
+def _require_nodal_admin_key(request: Request) -> Optional[JSONResponse]:
+    configured = (os.environ.get("ADMIN_KEY") or "").strip()
+    if len(configured) < 16:
+        return JSONResponse(status_code=503, content={"success": False, "error": "ADMIN_KEY is not configured on the server (minimum 16 chars required)."})
+    ip = get_client_ip(request)
+    allowed, retry_after = sajag_db.check_and_record_rate_limit(f"admin_auth_fail:{ip}", max_attempts=10, window_seconds=900, record_hit=False)
+    if not allowed:
+        return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after)}, content={"success": False, "error": "Too many failed admin attempts."})
+    supplied = (request.headers.get("x-admin-key") or _extract_bearer_token(request) or "").strip()
+    if not supplied or not hmac.compare_digest(supplied, configured):
+        sajag_db.check_and_record_rate_limit(f"admin_auth_fail:{ip}", max_attempts=10, window_seconds=900, record_hit=True)
+        sajag_db.log_audit("ADMIN_AUTH_FAILED", ip=ip)
+        return JSONResponse(status_code=401, content={"success": False, "error": "Invalid Admin Key."})
+    return None
+
+
+@app.get("/admin")
+async def get_nodal_admin_portal():
+    html = """<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sajag Nodal Officer Approval Portal</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;max-width:960px;margin:24px auto;padding:0 16px;}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:18px;margin-bottom:16px;}
+  input,button{padding:9px 12px;border-radius:8px;border:1px solid #475569;font-size:14px;}
+  input{background:#0f172a;color:#f8fafc;width:280px;max-width:100%;}
+  button{cursor:pointer;font-weight:700;background:#0284c7;color:#fff;border:none;}
+  button.ok{background:#059669;} button.rev{background:#dc2626;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #334155;}
+  .badge{padding:3px 8px;border-radius:999px;font-weight:700;font-size:11px;text-transform:uppercase;}
+  .pending{background:#f59e0b33;color:#fbbf24;} .approved{background:#10b98133;color:#34d399;} .revoked{background:#ef444433;color:#f87171;}
+</style></head>
+<body>
+  <div class="card">
+    <h2 style="margin:0 0 6px;">🛡️ Sajag Nodal Officer Approval Portal</h2>
+    <p style="margin:0 0 12px;color:#94a3b8;font-size:13px;">Enter your server <code>ADMIN_KEY</code> to approve or revoke Police Station accounts in one click (no CLI needed).</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <input type="password" id="admKey" placeholder="Enter ADMIN_KEY" />
+      <button onclick="loadOfficers()">Load Officers</button>
+      <span id="msg" style="font-size:13px;color:#38bdf8;"></span>
+    </div>
+  </div>
+  <div class="card">
+    <table><thead><tr><th>Badge / PNO</th><th>Officer Name</th><th>Station</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="5" style="color:#94a3b8;">Enter ADMIN_KEY and click Load Officers.</td></tr></tbody></table>
+  </div>
+<script>
+async function loadOfficers(){
+  const k = document.getElementById('admKey').value.trim();
+  const msg = document.getElementById('msg');
+  const tb = document.getElementById('rows');
+  msg.textContent = 'Loading...';
+  try{
+    const r = await fetch('/api/admin/officers',{headers:{'X-Admin-Key':k}});
+    const d = await r.json();
+    if(!r.ok){ msg.textContent = d.error || 'Error'; return; }
+    msg.textContent = d.officers.length + ' officer(s) loaded';
+    tb.innerHTML = d.officers.length ? '' : '<tr><td colspan="5">No officer registrations yet.</td></tr>';
+    d.officers.forEach(o=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><b>${o.officer_id}</b></td><td>${o.name}</td><td>${o.station_name || o.station_id}</td>
+        <td><span class="badge ${o.status}">${o.status}</span></td>
+        <td style="display:flex;gap:6px;">
+          ${o.status!=='approved'?`<button class="ok" onclick="act('${o.officer_id}','approve')">Approve</button>`:''}
+          ${o.status!=='revoked'?`<button class="rev" onclick="act('${o.officer_id}','revoke')">Revoke</button>`:''}
+        </td>`;
+      tb.appendChild(tr);
+    });
+  }catch(e){ msg.textContent = 'Network error'; }
+}
+async function act(id, action){
+  const k = document.getElementById('admKey').value.trim();
+  const r = await fetch(`/api/admin/officers/${encodeURIComponent(id)}/${action}`,{method:'POST',headers:{'X-Admin-Key':k}});
+  if(r.ok) loadOfficers();
+}
+</script></body></html>"""
+    return Response(content=html, media_type="text/html", headers=NO_CACHE_HEADERS)
+
+
+@app.get("/api/admin/officers")
+async def admin_list_officers(request: Request, status: Optional[str] = None):
+    err = _require_nodal_admin_key(request)
+    if err is not None:
+        return err
+    officers = sajag_db.list_officers(status_filter=status)
+    for o in officers:
+        stn = resolve_station(o.get("station_id"))
+        o["station_name"] = stn["name"] if stn else o.get("station_id")
+    return {"success": True, "officers": officers}
+
+
+@app.post("/api/admin/officers/{officer_id}/approve")
+async def admin_approve_officer(officer_id: str, request: Request):
+    err = _require_nodal_admin_key(request)
+    if err is not None:
+        return err
+    ok, msg = sajag_db.approve_officer(officer_id)
+    if not ok:
+        return JSONResponse(status_code=404, content={"success": False, "error": msg})
+    sajag_db.log_audit("ADMIN_APPROVED_OFFICER", actor=officer_id.strip().upper(), ip=get_client_ip(request))
+    return {"success": True, "message": msg}
+
+
+@app.post("/api/admin/officers/{officer_id}/revoke")
+async def admin_revoke_officer(officer_id: str, request: Request):
+    err = _require_nodal_admin_key(request)
+    if err is not None:
+        return err
+    ok, msg = sajag_db.revoke_officer(officer_id)
+    if not ok:
+        return JSONResponse(status_code=404, content={"success": False, "error": msg})
+    sajag_db.log_audit("ADMIN_REVOKED_OFFICER", actor=officer_id.strip().upper(), ip=get_client_ip(request))
+    return {"success": True, "message": msg}
+
 @app.api_route("/download-apk", methods=["GET", "HEAD"])
 @app.api_route("/Kaimur_Police_SOS.apk", methods=["GET", "HEAD"])
 @app.api_route("/app.apk", methods=["GET", "HEAD"])
@@ -363,13 +480,21 @@ async def police_official_register(request: Request):
         if not station:
             return JSONResponse(status_code=400, content={"success": False, "error": "Please select one of the 16 authorized Kaimur Police Stations."})
 
-        ok, msg = sajag_db.register_officer_with_code(
-            officer_id=officer_id,
-            name=officer_name,
-            station_id=station["id"],
-            enrollment_code=enrollment_code,
-            password=password,
-        )
+        if enrollment_code:
+            ok, msg = sajag_db.register_officer_with_code(
+                officer_id=officer_id,
+                name=officer_name,
+                station_id=station["id"],
+                enrollment_code=enrollment_code,
+                password=password,
+            )
+        else:
+            ok, msg = sajag_db.register_officer_open(
+                officer_id=officer_id,
+                name=officer_name,
+                station_id=station["id"],
+                password=password,
+            )
         if not ok:
             sajag_db.log_audit("POLICE_REGISTER_FAILED", actor=officer_id, ip=ip, detail=msg)
             return JSONResponse(status_code=400, content={"success": False, "error": msg})

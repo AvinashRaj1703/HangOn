@@ -427,3 +427,56 @@ def test_dashboard_queue_mode_and_multi_victim_controller_delivery(env_ctx):
     finally:
         srv.active_targets.pop("SOS-Q1", None)
         srv.active_targets.pop("SOS-Q2", None)
+
+
+def test_open_pilot_officer_registration_without_code_and_admin_portal(env_ctx):
+    _db, _stations, srv = env_ctx
+    dash_html = open(os.path.join(os.path.dirname(__file__), "..", "dashboard.html"), encoding="utf-8").read()
+    assert "gateEnrollmentCode" not in dash_html
+
+    # Register officer without any one-time enrollment code
+    reg = asyncio.run(
+        srv.police_official_register(
+            _MockReq({
+                "officer_name": "Insp. Open Pilot",
+                "officer_id": "PNO-OPEN-1",
+                "station_id": "STN-MOHANIA",
+                "password": "StrongPilotPassword!1",
+            }, ip="10.96.0.1")
+        )
+    )
+    assert reg.status_code == 201
+
+    # Pending officer cannot log in until approved
+    pending_login = asyncio.run(
+        srv.police_official_auth(_MockReq({"officer_id": "PNO-OPEN-1", "password": "StrongPilotPassword!1"}, ip="10.96.0.2"))
+    )
+    assert pending_login.status_code == 403
+
+    # Admin API requires configured ADMIN_KEY (>= 16 chars)
+    prev_adm = os.environ.pop("ADMIN_KEY", None)
+    try:
+        unconf = asyncio.run(srv.admin_list_officers(_MockReq(headers={"x-admin-key": "anything"}, ip="10.96.0.3")))
+        assert unconf.status_code == 503
+
+        os.environ["ADMIN_KEY"] = "pilot-nodal-admin-key-at-least-16"
+        bad = asyncio.run(srv.admin_list_officers(_MockReq(headers={"x-admin-key": "wrong-key"}, ip="10.96.0.4")))
+        assert bad.status_code == 401
+
+        listed = asyncio.run(srv.admin_list_officers(_MockReq(headers={"x-admin-key": "pilot-nodal-admin-key-at-least-16"}, ip="10.96.0.5")))
+        assert listed["success"] is True
+        assert any(o["officer_id"] == "PNO-OPEN-1" and o["status"] == "pending" for o in listed["officers"])
+
+        approved = asyncio.run(srv.admin_approve_officer("PNO-OPEN-1", _MockReq(headers={"x-admin-key": "pilot-nodal-admin-key-at-least-16"}, ip="10.96.0.5")))
+        assert approved["success"] is True
+    finally:
+        if prev_adm is not None:
+            os.environ["ADMIN_KEY"] = prev_adm
+        else:
+            os.environ.pop("ADMIN_KEY", None)
+
+    login_ok = asyncio.run(
+        srv.police_official_auth(_MockReq({"officer_id": "PNO-OPEN-1", "password": "StrongPilotPassword!1"}, ip="10.96.0.6"))
+    )
+    assert login_ok["success"] is True
+    assert login_ok["station"]["id"] == "STN-MOHANIA"
