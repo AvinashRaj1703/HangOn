@@ -582,6 +582,38 @@ public class MainActivity extends AppCompatActivity {
                 return "{}";
             }
         }
+
+        @JavascriptInterface
+        public String appendLocalProofChunk(String fileName, String base64Data, boolean resetFile) {
+            try {
+                if (fileName == null || base64Data == null || base64Data.isEmpty()) {
+                    return "{\"ok\":false,\"error\":\"invalid_args\"}";
+                }
+                String safeName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+                if (safeName.isEmpty() || safeName.contains("..") ||
+                        !(safeName.endsWith(".webm") || safeName.endsWith(".mp4"))) {
+                    return "{\"ok\":false,\"error\":\"invalid_filename\"}";
+                }
+                java.io.File moviesDir = MainActivity.this.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES);
+                if (moviesDir == null) {
+                    moviesDir = MainActivity.this.getFilesDir();
+                }
+                java.io.File proofDir = new java.io.File(moviesDir, "SajagProof");
+                if (!proofDir.exists() && !proofDir.mkdirs()) {
+                    return "{\"ok\":false,\"error\":\"mkdir_failed\"}";
+                }
+                java.io.File outFile = new java.io.File(proofDir, safeName);
+                byte[] chunk = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT);
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile, !resetFile)) {
+                    fos.write(chunk);
+                    fos.getFD().sync();
+                }
+                return "{\"ok\":true,\"bytes\":" + chunk.length + ",\"path\":\"" + outFile.getAbsolutePath().replace("\"", "\\\"") + "\"}";
+            } catch (Exception e) {
+                Log.w("SajagProof", "Chunk write failed", e);
+                return "{\"ok\":false,\"error\":\"write_failed\"}";
+            }
+        }
     }
 
     @Override

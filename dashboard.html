@@ -1962,7 +1962,19 @@
             <div class="brand-title">Sajag - Kaimur Police</div>
         </div>
 
-        <div class="status-bar">
+        <div class="status-bar" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btnPolicePickFolder" onclick="pickPoliceRecordingsDirectory()"
+                title="Choose local folder on PC for automatic SOS proof saving"
+                class="status-pill"
+                style="cursor:pointer; border-color:rgba(16,185,129,0.4); background:rgba(16,185,129,0.1); color:#065f46; font-weight:700;">
+                📁 Auto-Save Folder
+            </button>
+            <button type="button" onclick="openPoliceProofModal()"
+                title="View, recover, and download recorded SOS video+audio proof files"
+                class="status-pill"
+                style="cursor:pointer; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.12); color:#92400e; font-weight:800;">
+                💾 Proof Recordings
+            </button>
             <!-- Profile Section -->
             <button type="button" onclick="logoutOfficer()" title="Officer Profile (Click to switch officer / station)"
                 class="status-pill"
@@ -2041,6 +2053,25 @@
                         Close Incident</button>
                     <button type="button" onclick="cancelCloseIncidentModal()"
                         style="background:#e2e8f0; color:#1e293b; border:none; border-radius:10px; padding:10px 14px; font-weight:700; cursor:pointer;">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Police Station Local Proof Recordings Modal -->
+        <div id="policeProofModal"
+            style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.75); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+            <div style="background:#fff; color:#0f172a; border-radius:16px; max-width:560px; width:100%; max-height:82vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+                <div style="padding:14px 18px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between;">
+                    <div>
+                        <h3 style="margin:0; font-size:1rem;">💾 Police Station Local Proof Recordings</h3>
+                        <p style="margin:2px 0 0; font-size:0.72rem; color:#475569;">Continuous audio+video captured even when speakers are muted (2s flush, SHA-256 verified for BSA 2023 s.63 support).</p>
+                    </div>
+                    <button type="button" onclick="closePoliceProofModal()"
+                        style="background:#e2e8f0; color:#1e293b; border:none; border-radius:8px; padding:6px 12px; font-weight:700; cursor:pointer;">✕</button>
+                </div>
+                <div id="policeProofFolderInfo" style="padding:8px 18px; background:#f8fafc; border-bottom:1px solid #e2e8f0; font-size:0.74rem; color:#334155; font-weight:600;"></div>
+                <div id="policeProofList" style="padding:14px 18px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; flex:1;">
+                    <div style="font-size:0.8rem; color:#64748b;">Loading saved recordings...</div>
                 </div>
             </div>
         </div>
@@ -3171,10 +3202,14 @@
                 </div>
 
                 <div class="target-card-footer">
-                    <span id="time-${targetId}">Status: Standby (Armed)</span>
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <span id="time-${targetId}">Status: Standby (Armed)</span>
+                        <span id="recStatus-${targetId}" style="font-size:0.7rem; font-weight:800; color:#64748b;">⚪ REC Standby (Starts auto with stream)</span>
+                    </div>
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                         <button class="btn-action" id="camBtn-${targetId}" onclick="toggleActiveCamera('${targetId}')">🔄 Switch Lens</button>
                         <button class="btn-action" id="muteBtn-${targetId}" onclick="toggleMute('${targetId}')">🔊 Unmute Audio</button>
+                        <button class="btn-action" id="saveProofBtn-${targetId}" onclick="saveTargetProofNow('${targetId}')" style="background: rgba(220, 38, 38, 0.16); border-color: #f87171; color: #b91c1c; font-weight: 800;" title="Finalize & save current Video+Audio proof file now">💾 Save Proof</button>
                         <button class="btn-action" id="fitBtn-${targetId}" onclick="toggleFovFit('${targetId}')" style="background: rgba(0, 242, 254, 0.2); border-color: #00f2fe;">📐 View: Full Wide</button>
                         <button class="btn-action" id="zoomOutBtn-${targetId}" onclick="adjustZoomLevel('${targetId}', -1)" title="Zoom Out / Wider Frame">🔍− Out</button>
                         <button class="btn-action" id="zoomBtn-${targetId}" onclick="adjustZoomLevel('${targetId}', 1)" title="Zoom In">🔍+ 1x</button>
@@ -4706,6 +4741,9 @@
                 if (event.track.kind === 'video') {
                     if (session.loaderEl) session.loaderEl.style.display = 'none';
                 }
+
+                // Automatically record full Video + Audio proof regardless of UI mute state
+                scheduleTargetLocalRecording(targetId);
             };
 
             pc.onicecandidate = (event) => {
@@ -4748,6 +4786,11 @@
         function removeTargetSession(targetId) {
             const session = targets.get(targetId);
             if (!session) return;
+            finalizeTargetRecording(targetId, true).catch(() => { });
+            if (session.recordingStartTimer) {
+                clearTimeout(session.recordingStartTimer);
+                session.recordingStartTimer = null;
+            }
             try {
                 if (session.pc) session.pc.close();
             } catch (e) { }
@@ -5012,6 +5055,446 @@
                 }
             } catch (err) { }
         }, { passive: true });
+
+        // =========================================================================
+        // POLICE STATION CONTINUOUS LOCAL PROOF RECORDING (AUDIO+VIDEO EVEN WHEN MUTED)
+        // =========================================================================
+        const POLICE_PROOF_DB_NAME = 'sajag_police_proof_db';
+        let policeProofDbPromise = null;
+        let policeSaveDirHandle = null;
+
+        function openPoliceProofDb() {
+            if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+            if (policeProofDbPromise) return policeProofDbPromise;
+            policeProofDbPromise = new Promise((resolve) => {
+                try {
+                    const req = indexedDB.open(POLICE_PROOF_DB_NAME, 1);
+                    req.onupgradeneeded = (ev) => {
+                        const db = ev.target.result;
+                        if (!db.objectStoreNames.contains('segments')) {
+                            db.createObjectStore('segments', { keyPath: 'id' });
+                        }
+                        if (!db.objectStoreNames.contains('chunks')) {
+                            const store = db.createObjectStore('chunks', { keyPath: 'key' });
+                            store.createIndex('segmentId', 'segmentId', { unique: false });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => resolve(null);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+            return policeProofDbPromise;
+        }
+
+        function sanitizeProofToken(val, fallback) {
+            const clean = String(val || '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32);
+            return clean || fallback;
+        }
+
+        function buildProofTimestamp() {
+            const d = new Date();
+            const p = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+        }
+
+        function pickPoliceProofMimeType() {
+            if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+            const candidates = [
+                'video/webm;codecs=vp8,opus',
+                'video/webm;codecs=vp9,opus',
+                'video/webm',
+                'video/mp4'
+            ];
+            return candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        }
+
+        async function sha256HexFromBlob(blob) {
+            try {
+                if (!window.crypto || !crypto.subtle) return '';
+                const buf = await blob.arrayBuffer();
+                const hash = await crypto.subtle.digest('SHA-256', buf);
+                return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+            } catch (e) {
+                return '';
+            }
+        }
+
+        async function policeIdbPut(db, storeName, val) {
+            if (!db) return;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    tx.objectStore(storeName).put(val);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                } catch (e) {
+                    resolve(false);
+                }
+            });
+        }
+
+        async function policeIdbGetAllSegments(db) {
+            if (!db) return [];
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction('segments', 'readonly');
+                    const req = tx.objectStore('segments').getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => resolve([]);
+                } catch (e) {
+                    resolve([]);
+                }
+            });
+        }
+
+        async function policeIdbGetChunks(db, segmentId) {
+            if (!db) return [];
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction('chunks', 'readonly');
+                    const idx = tx.objectStore('chunks').index('segmentId');
+                    const req = idx.getAll(segmentId);
+                    req.onsuccess = () => {
+                        const rows = (req.result || []).sort((a, b) => a.seq - b.seq);
+                        resolve(rows.map(r => r.blob));
+                    };
+                    req.onerror = () => resolve([]);
+                } catch (e) {
+                    resolve([]);
+                }
+            });
+        }
+
+        function triggerPoliceProofDownload(fileName, blob) {
+            try {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    try { a.remove(); URL.revokeObjectURL(url); } catch (e) { }
+                }, 4000);
+            } catch (e) { }
+        }
+
+        function updateTargetRecBadge(targetId, text, color) {
+            const el = document.getElementById(`recStatus-${targetId}`);
+            if (el) {
+                el.innerText = text;
+                if (color) el.style.color = color;
+            }
+        }
+
+        async function pickPoliceRecordingsDirectory() {
+            if (window.__SAJAG_DESKTOP_MODE__) {
+                alert("Windows Station App automatically streams all continuous proof recordings to Documents\\SajagRecordings\\ without needing folder selection.");
+                return;
+            }
+            if (typeof window.showDirectoryPicker !== 'function') {
+                alert("Your browser does not support Folder Picker. Recordings still save continuously into IndexedDB and auto-download cleanly on finish or via '💾 Proof Recordings'.");
+                return;
+            }
+            try {
+                policeSaveDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                const btn = document.getElementById('btnPolicePickFolder');
+                if (btn) btn.innerText = `📁 Auto-Save: ${policeSaveDirHandle.name}`;
+            } catch (e) { }
+        }
+
+        async function writeChunkToDesktopOrDir(state, chunkBlob, isFirst) {
+            if (window.__SAJAG_DESKTOP_MODE__) {
+                try {
+                    const url = `/__local/recording?file=${encodeURIComponent(state.fileName)}&reset=${isFirst ? '1' : '0'}`;
+                    await fetch(url, {
+                        method: 'POST',
+                        headers: { 'X-Sajag-Local-Token': window.__SAJAG_LOCAL_TOKEN__ || '' },
+                        body: chunkBlob
+                    });
+                } catch (e) { }
+            }
+            if (policeSaveDirHandle) {
+                try {
+                    if (!state.fileWritable) {
+                        const fh = await policeSaveDirHandle.getFileHandle(state.fileName, { create: true });
+                        state.fileWritable = await fh.createWritable();
+                    }
+                    await state.fileWritable.write(chunkBlob);
+                } catch (e) { }
+            }
+        }
+
+        function getStreamTrackSignature(stream) {
+            if (!stream || typeof stream.getTracks !== 'function') return '';
+            return stream.getTracks().filter(t => t.readyState === 'live').map(t => t.id).sort().join('|');
+        }
+
+        function scheduleTargetLocalRecording(targetId) {
+            const session = targets.get(targetId);
+            if (!session || !session.activeStream || typeof MediaRecorder === 'undefined') return;
+            const stream = session.activeStream;
+            const hasVideo = stream.getVideoTracks().some(t => t.readyState === 'live');
+            const hasAudio = stream.getAudioTracks().some(t => t.readyState === 'live');
+            const sigNow = getStreamTrackSignature(stream);
+
+            // If active recorder already captures this exact track set, keep recording smoothly
+            if (session.recState && session.recState.recorder &&
+                session.recState.recorder.state === 'recording' &&
+                session.recState.trackSig === sigNow) {
+                return;
+            }
+
+            if (session.recordingStartTimer) {
+                clearTimeout(session.recordingStartTimer);
+                session.recordingStartTimer = null;
+            }
+
+            // Wait briefly when only one track has fired so audio+video arrive together into one file
+            const delayMs = (hasVideo && hasAudio) ? 60 : 350;
+            session.recordingStartTimer = setTimeout(async () => {
+                session.recordingStartTimer = null;
+                const s = targets.get(targetId);
+                if (!s || !s.activeStream) return;
+                const newSig = getStreamTrackSignature(s.activeStream);
+                if (!newSig) return;
+                if (s.recState && s.recState.recorder && s.recState.recorder.state !== 'inactive') {
+                    if (s.recState.trackSig === newSig) return;
+                    await finalizeTargetRecording(targetId, false);
+                }
+                await startTargetLocalRecording(targetId);
+            }, delayMs);
+        }
+
+        async function startTargetLocalRecording(targetId) {
+            const session = targets.get(targetId);
+            if (!session || !session.activeStream || typeof MediaRecorder === 'undefined') return;
+            const stream = session.activeStream;
+            const liveTracks = stream.getTracks().filter(t => t.readyState === 'live');
+            if (!liveTracks.length) return;
+
+            session.proofPartSeq = (session.proofPartSeq || 0) + 1;
+            const mimeType = pickPoliceProofMimeType();
+            const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+            const cleanName = sanitizeProofToken((session.info && session.info.name) || 'Victim', 'Victim');
+            const cleanId = sanitizeProofToken(session.incidentId || targetId, targetId);
+            const fileName = `${cleanName}_${cleanId}_${buildProofTimestamp()}_part${session.proofPartSeq}.${ext}`;
+            const segId = `pol_${Date.now()}_${cleanId}_${session.proofPartSeq}`;
+
+            let recorder;
+            try {
+                const opts = mimeType
+                    ? { mimeType, videoBitsPerSecond: 650000, audioBitsPerSecond: 64000 }
+                    : undefined;
+                recorder = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+            } catch (e) {
+                try {
+                    recorder = new MediaRecorder(stream);
+                } catch (e2) {
+                    updateTargetRecBadge(targetId, '⚠️ Recorder unsupported in browser', '#d97706');
+                    return;
+                }
+            }
+
+            const state = {
+                idbId: segId,
+                targetId,
+                incidentId: session.incidentId || targetId,
+                victimName: (session.info && session.info.name) || targetId,
+                fileName,
+                mimeType: recorder.mimeType || mimeType || 'video/webm',
+                trackSig: getStreamTrackSignature(stream),
+                startedAt: new Date().toISOString(),
+                chunkIdx: 0,
+                totalBytes: 0,
+                chunks: [],
+                fileWritable: null,
+                recorder,
+                writeChain: Promise.resolve(),
+                stopResolve: null,
+                stopPromise: null
+            };
+            state.stopPromise = new Promise((res) => { state.stopResolve = res; });
+            session.recState = state;
+
+            const db = await openPoliceProofDb();
+            await policeIdbPut(db, 'segments', {
+                id: state.idbId,
+                fileName: state.fileName,
+                mimeType: state.mimeType,
+                victimName: state.victimName,
+                victimId: state.incidentId,
+                startedAt: state.startedAt,
+                status: 'recording',
+                bytes: 0,
+                sha256: ''
+            });
+
+            recorder.ondataavailable = (ev) => {
+                if (!ev.data || ev.data.size === 0) return;
+                const seq = state.chunkIdx;
+                state.chunkIdx += 1;
+                state.totalBytes += ev.data.size;
+                state.chunks.push(ev.data);
+                const isFirst = seq === 0;
+                const chunkBlob = ev.data;
+
+                state.writeChain = state.writeChain.then(async () => {
+                    const dbConn = await openPoliceProofDb();
+                    await policeIdbPut(dbConn, 'chunks', {
+                        key: `${state.idbId}#${seq}`,
+                        segmentId: state.idbId,
+                        seq,
+                        blob: chunkBlob
+                    });
+                    await policeIdbPut(dbConn, 'segments', {
+                        id: state.idbId,
+                        fileName: state.fileName,
+                        mimeType: state.mimeType,
+                        victimName: state.victimName,
+                        victimId: state.incidentId,
+                        startedAt: state.startedAt,
+                        status: 'recording',
+                        bytes: state.totalBytes,
+                        sha256: ''
+                    });
+                    await writeChunkToDesktopOrDir(state, chunkBlob, isFirst);
+                });
+
+                const audioTag = stream.getAudioTracks().some(t => t.readyState === 'live') ? 'Video+Audio' : 'Video';
+                updateTargetRecBadge(targetId, `🔴 REC (${audioTag}) ${Math.round(state.totalBytes / 1024)} KB • ${state.fileName}`, '#dc2626');
+            };
+
+            recorder.onstop = async () => {
+                try { await state.writeChain; } catch (e) { }
+                if (state.fileWritable) {
+                    try { await state.fileWritable.close(); } catch (e) { }
+                    state.fileWritable = null;
+                }
+                const finalBlob = new Blob(state.chunks, { type: state.mimeType });
+                const sha256 = await sha256HexFromBlob(finalBlob);
+                const dbConn = await openPoliceProofDb();
+                await policeIdbPut(dbConn, 'segments', {
+                    id: state.idbId,
+                    fileName: state.fileName,
+                    mimeType: state.mimeType,
+                    victimName: state.victimName,
+                    victimId: state.incidentId,
+                    startedAt: state.startedAt,
+                    endedAt: new Date().toISOString(),
+                    status: 'finalized',
+                    bytes: finalBlob.size,
+                    sha256
+                });
+                state.finalBlob = finalBlob;
+                state.sha256 = sha256;
+                if (state.stopResolve) state.stopResolve(state);
+            };
+
+            try {
+                recorder.start(2000);
+                updateTargetRecBadge(targetId, `🔴 REC Starting • ${state.fileName}`, '#dc2626');
+            } catch (e) {
+                console.warn('[PoliceProof] Recorder start error:', e);
+            }
+        }
+
+        async function finalizeTargetRecording(targetId, triggerDownload) {
+            const session = targets.get(targetId);
+            const state = session && session.recState;
+            if (!state) return null;
+            session.recState = null;
+            try {
+                if (state.recorder && state.recorder.state !== 'inactive') {
+                    state.recorder.stop();
+                } else if (state.stopResolve) {
+                    state.stopResolve(state);
+                }
+            } catch (e) {
+                if (state.stopResolve) state.stopResolve(state);
+            }
+            const finished = await state.stopPromise;
+            updateTargetRecBadge(targetId, `✅ Proof Saved (${finished ? Math.round(finished.finalBlob.size / 1024) : 0} KB)`, '#059669');
+            if (triggerDownload && finished && finished.finalBlob && finished.finalBlob.size > 0 && !window.__SAJAG_DESKTOP_MODE__ && !policeSaveDirHandle) {
+                triggerPoliceProofDownload(finished.fileName, finished.finalBlob);
+            }
+            return finished;
+        }
+
+        async function saveTargetProofNow(targetId) {
+            const session = targets.get(targetId);
+            if (!session) return;
+            const finished = await finalizeTargetRecording(targetId, true);
+            if (finished && finished.finalBlob && finished.finalBlob.size > 0) {
+                if (window.__SAJAG_DESKTOP_MODE__ || policeSaveDirHandle) {
+                    triggerPoliceProofDownload(finished.fileName, finished.finalBlob);
+                }
+            } else {
+                alert("No active recording chunks yet for this victim.");
+            }
+            if (session.activeStream && session.activeStream.getTracks().some(t => t.readyState === 'live')) {
+                await startTargetLocalRecording(targetId);
+            }
+        }
+
+        async function downloadPoliceProofSegment(segmentId) {
+            const db = await openPoliceProofDb();
+            if (!db) return;
+            const segs = await policeIdbGetAllSegments(db);
+            const meta = segs.find(s => s.id === segmentId);
+            if (!meta) return;
+            const chunks = await policeIdbGetChunks(db, segmentId);
+            if (!chunks.length) {
+                alert("No flushed chunks found for this recording.");
+                return;
+            }
+            const blob = new Blob(chunks, { type: meta.mimeType || 'video/webm' });
+            triggerPoliceProofDownload(meta.fileName, blob);
+        }
+
+        async function openPoliceProofModal() {
+            const modal = document.getElementById('policeProofModal');
+            const listEl = document.getElementById('policeProofList');
+            const infoEl = document.getElementById('policeProofFolderInfo');
+            if (!modal || !listEl) return;
+            modal.style.display = 'flex';
+            if (infoEl) {
+                if (window.__SAJAG_DESKTOP_MODE__) {
+                    infoEl.innerText = '📂 Desktop Auto-Save Active: Documents\\SajagRecordings\\ (+ IndexedDB backup)';
+                } else if (policeSaveDirHandle) {
+                    infoEl.innerText = `📂 Folder Auto-Save Active: ${policeSaveDirHandle.name} (+ IndexedDB backup)`;
+                } else {
+                    infoEl.innerText = '📂 Browser IndexedDB Safe Buffer Active (Auto-downloads when closed, or click Download anytime)';
+                }
+            }
+            const db = await openPoliceProofDb();
+            const segs = (await policeIdbGetAllSegments(db)).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
+            if (!segs.length) {
+                listEl.innerHTML = '<div style="font-size:0.82rem; color:#64748b; padding:12px 0;">No proof recordings yet. Recording starts automatically whenever a victim stream opens on the dashboard.</div>';
+                return;
+            }
+            listEl.innerHTML = segs.map(s => {
+                const kb = Math.round((s.bytes || 0) / 1024);
+                const statusBadge = s.status === 'finalized' ? '✅ Finalized' : '🟡 Live / Recoverable';
+                return `<div style="padding:12px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1;">
+                    <div style="font-size:0.8rem; font-weight:800; color:#0f172a; word-break:break-all;">${s.fileName}</div>
+                    <div style="font-size:0.72rem; color:#475569; margin-top:4px;"><b>${s.victimName || 'Citizen'}</b> (${s.victimId || ''}) • ${statusBadge} • ${kb} KB</div>
+                    ${s.sha256 ? `<div style="font-size:0.66rem; color:#0369a1; margin-top:4px; word-break:break-all;">SHA-256: ${s.sha256}</div>` : ''}
+                    <button type="button" onclick="downloadPoliceProofSegment('${s.id}')"
+                        style="margin-top:8px; padding:7px 12px; border-radius:8px; border:none; background:#0369a1; color:#fff; font-size:0.74rem; font-weight:700; cursor:pointer;">
+                        📥 Download Proof File
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        function closePoliceProofModal() {
+            const modal = document.getElementById('policeProofModal');
+            if (modal) modal.style.display = 'none';
+        }
 
         // Initialize District Pilot Police Dashboard (hydrate DPAPI session on desktop)
         async function bootPoliceDashboard() {

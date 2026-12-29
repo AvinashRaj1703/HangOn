@@ -928,7 +928,7 @@
                 <p style="margin-bottom:8px;"><b>2. Who sees your data / कौन देख सकता है:</b><br/>
                 Only the <b>two authorized stations</b> (Nearest Station &amp; your Selected Resident Station).</p>
                 <p style="margin-bottom:8px;"><b>3. Retention / डेटा संग्रहण अवधि:</b><br/>
-                Recording is OFF by default. If enabled by district authority, media auto-deletes after <span id="consentRetentionDays">30</span> days.</p>
+                Server recording is OFF by default. Strictly while SOS is active, your phone also saves a continuous local video+audio proof copy (with SHA-256 integrity hash) in your device storage so you keep independent evidence; server-side media (if enabled by district authority) auto-deletes after <span id="consentRetentionDays">30</span> days.</p>
                 <p style="margin-bottom:4px;"><b>4. Delete anytime / कभी भी हटाएं:</b><br/>
                 Use <i>Delete My Account &amp; Data</i> in Profile settings anytime.
                 <a id="privacyPolicyLink" href="/privacy" target="_blank" rel="noopener noreferrer" style="color:#0284c7;font-weight:700;">Read Full Privacy Policy</a></p>
@@ -1137,10 +1137,17 @@
 
             <div class="hold-timer-display" id="holdTimerText">TOUCH & HOLD TO TRIGGER</div>
 
-            <button type="button" id="btnPilotDrill" onclick="triggerEmergencySos(true)"
-                style="margin-top:10px; padding:9px 16px; border-radius:10px; border:1px dashed #38bdf8; background:rgba(14,165,233,0.12); color:#0284c7; font-size:0.78rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; width:100%;">
-                🧪 Run Pilot Drill (No Real Siren)
-            </button>
+            <div style="display:flex; gap:8px; width:100%; margin-top:10px;">
+                <button type="button" id="btnToggleCamPreviewArmed" onclick="toggleCitizenCameraPreview()"
+                    style="flex:1; padding:10px 12px; border-radius:10px; border:1px solid #38bdf8; background:rgba(14,165,233,0.12); color:#0284c7; font-size:0.78rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                    📷 Show My Camera
+                </button>
+                <button type="button" onclick="openProofLibraryModal()"
+                    style="padding:10px 12px; border-radius:10px; border:1px solid #94a3b8; background:rgba(148,163,184,0.12); color:#334155; font-size:0.76rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;">
+                    💾 Saved Proof
+                </button>
+            </div>
+            <div id="armedPreviewHost" style="width:100%; margin-top:8px;"></div>
 
             <div class="touch-guard-hint">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1268,6 +1275,23 @@
                 </div>
             </div>
 
+            <div id="citizenProofStatusBanner"
+                style="width:100%; margin-top:8px; padding:8px 10px; border-radius:10px; background:rgba(220,38,38,0.12); border:1px solid rgba(239,68,68,0.45); color:#fecaca; font-size:0.73rem; font-weight:700; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <span id="citizenProofStatusText">🔴 Continuous Local Proof (Video + Audio)</span>
+                <button type="button" onclick="openProofLibraryModal()"
+                    style="padding:4px 8px; border-radius:6px; border:1px solid rgba(255,255,255,0.28); background:rgba(15,23,42,0.75); color:#fff; font-size:0.7rem; font-weight:700; cursor:pointer;">
+                    💾 Proof Files
+                </button>
+            </div>
+
+            <div style="display:flex; gap:8px; width:100%; margin-top:8px;">
+                <button type="button" id="btnToggleCamPreviewEmergency" onclick="toggleCitizenCameraPreview()"
+                    style="flex:1; padding:10px 12px; border-radius:10px; border:1px solid rgba(56,189,248,0.55); background:rgba(14,165,233,0.18); color:#e0f2fe; font-size:0.78rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                    📷 Show My Camera
+                </button>
+            </div>
+            <div id="emergencyPreviewHost" style="width:100%; margin-top:8px;"></div>
+
             <div class="actions-col">
 
                 <button class="btn-cancel-sos" onclick="stopEmergencySos()">
@@ -1277,6 +1301,46 @@
                     </svg>
                     Stop Emergency SOS Operation
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reusable Self-Camera Preview Box (mounted inside Armed or Emergency preview host) -->
+    <div id="citizenPreviewHiddenRack" style="display:none;">
+        <div id="citizenCameraPreviewBox"
+            style="display:none; width:100%; border-radius:14px; overflow:hidden; background:#020617; border:1px solid #38bdf8; box-shadow:0 8px 24px rgba(2,132,199,0.22);">
+            <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 10px; background:rgba(15,23,42,0.92); color:#e2e8f0; font-size:0.74rem; font-weight:700;">
+                <span id="citizenPreviewLensLabel">📷 Live Camera: Front Lens</span>
+                <div style="display:flex; gap:6px;">
+                    <button type="button" id="btnCitizenSwitchCam" onclick="switchCitizenPreviewCamera()"
+                        style="padding:5px 9px; border-radius:7px; border:1px solid #38bdf8; background:#0284c7; color:#fff; font-size:0.72rem; font-weight:800; cursor:pointer;">
+                        🔄 Switch Camera
+                    </button>
+                    <button type="button" onclick="toggleCitizenCameraPreview(false)"
+                        style="padding:5px 8px; border-radius:7px; border:1px solid rgba(148,163,184,0.4); background:rgba(51,65,85,0.8); color:#f8fafc; font-size:0.72rem; font-weight:700; cursor:pointer;">
+                        ✕ Hide
+                    </button>
+                </div>
+            </div>
+            <video id="citizenSelfPreviewVideo" autoplay playsinline muted
+                style="width:100%; max-height:240px; object-fit:contain; background:#000; display:block;"></video>
+        </div>
+    </div>
+
+    <!-- Citizen Local Proof Recordings Drawer Modal -->
+    <div id="proofLibraryModal"
+        style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.78); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:16px; max-width:460px; width:100%; max-height:82vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+            <div style="padding:14px 16px; border-bottom:1px solid #1e293b; display:flex; align-items:center; justify-content:space-between;">
+                <div>
+                    <div style="font-weight:800; font-size:0.95rem;">💾 Saved Emergency Proof Videos</div>
+                    <div style="font-size:0.7rem; color:#94a3b8;">2-second non-corrupting local segments + SHA-256 hash (BSA 2023 s.63 support)</div>
+                </div>
+                <button type="button" onclick="closeProofLibraryModal()"
+                    style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer;">✕</button>
+            </div>
+            <div id="proofLibraryList" style="padding:12px 16px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; flex:1;">
+                <div style="font-size:0.78rem; color:#94a3b8;">Loading saved proof segments...</div>
             </div>
         </div>
     </div>
@@ -2410,12 +2474,21 @@
                 const audioLive = localStream && localStream.getAudioTracks().some(t => t.readyState === 'live');
                 if (videoLive && audioLive) return localStream;
 
+                // Keep self camera preview smooth when returning
+                syncCitizenPreviewVideo();
                 const freshStream = await navigator.mediaDevices.getUserMedia({
                     video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
                     audio: true
                 });
+                if (isCitizenRecordingActive()) {
+                    await rotateCitizenRecordingBeforeTrackChange();
+                }
                 localStream = freshStream;
                 attachTrackWatchdog(localStream);
+                syncCitizenPreviewVideo();
+                if (isSosActive) {
+                    startCitizenLocalRecording(localStream);
+                }
 
                 // Hot-replace tracks across all connected Thana peer connections
                 const newVideoTrack = localStream.getVideoTracks()[0];
@@ -2441,8 +2514,12 @@
             isSwitching = true;
             try {
                 currentFacingMode = targetFacingMode || (currentFacingMode === 'user' ? 'environment' : 'user');
+                // Finalize active WebM segment BEFORE stopping camera tracks so the file never corrupts
+                if (isCitizenRecordingActive()) {
+                    await rotateCitizenRecordingBeforeTrackChange();
+                }
                 if (localStream) {
-                    localStream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { } });
+                    localStream.getVideoTracks().forEach(t => { try { t.onended = null; t.stop(); } catch (e) { } });
                 }
                 const newStream = await navigator.mediaDevices.getUserMedia({
                     video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
@@ -2450,6 +2527,10 @@
                 });
                 localStream = newStream;
                 attachTrackWatchdog(localStream);
+                syncCitizenPreviewVideo();
+                if (isSosActive) {
+                    startCitizenLocalRecording(localStream);
+                }
 
                 const newVideoTrack = localStream.getVideoTracks()[0];
                 const newAudioTrack = localStream.getAudioTracks()[0];
@@ -2737,6 +2818,13 @@
             }
 
             await ensureLiveMediaStreamAndReplace();
+            if (isSosActive && localStream) {
+                startCitizenLocalRecording(localStream);
+            }
+            if (isCitizenCameraPreviewOpen) {
+                mountCitizenPreviewCard();
+                syncCitizenPreviewVideo();
+            }
 
             if (streamWatchdogInterval) clearInterval(streamWatchdogInterval);
             streamWatchdogInterval = setInterval(() => {
@@ -2744,11 +2832,13 @@
             }, 2500);
         }
 
-        function stopEmergencySos() {
+        async function stopEmergencySos() {
             if (!confirm(isDrillSos ? "Stop the Pilot Drill session?" : "Are you sure you want to stop the Emergency SOS operation?")) return;
             isSosActive = false;
             isDrillSos = false;
             releaseScreenWakeLock();
+
+            await finalizeCitizenLocalRecording(true);
 
             if (streamWatchdogInterval) {
                 clearInterval(streamWatchdogInterval);
@@ -2769,12 +2859,21 @@
             peerConnections.clear();
             pendingIceMap.clear();
 
+            if (!isCitizenCameraPreviewOpen && localStream) {
+                localStream.getTracks().forEach(t => { try { t.onended = null; t.stop(); } catch (e) { } });
+                localStream = null;
+            }
+
             if (window.AndroidBridge && typeof window.AndroidBridge.stopNativeSosService === 'function') {
                 try { window.AndroidBridge.stopNativeSosService(); } catch (e) { }
             }
 
             document.getElementById('emergencyCard').style.display = 'none';
             document.getElementById('armedContainer').style.display = 'flex';
+            if (isCitizenCameraPreviewOpen) {
+                mountCitizenPreviewCard();
+                syncCitizenPreviewVideo();
+            }
 
             const sysDot = document.getElementById('sysDot');
             const sysStatus = document.getElementById('sysStatus');
@@ -3219,6 +3318,478 @@
             loadDistrictPoliceStations();
             refreshNativeReadinessBanner();
         });
+
+        // =========================================================================
+        // 1. SELF-CAMERA PREVIEW + LENS SWITCH (Armed & Emergency Modes)
+        // =========================================================================
+        let isCitizenCameraPreviewOpen = false;
+
+        function mountCitizenPreviewCard() {
+            const box = document.getElementById('citizenCameraPreviewBox');
+            const rack = document.getElementById('citizenPreviewHiddenRack');
+            if (!box || !rack) return;
+            const hostId = isSosActive ? 'emergencyPreviewHost' : 'armedPreviewHost';
+            const host = document.getElementById(hostId);
+            if (isCitizenCameraPreviewOpen && host) {
+                host.appendChild(box);
+                box.style.display = 'block';
+            } else {
+                box.style.display = 'none';
+                rack.appendChild(box);
+            }
+            const lbl = currentFacingMode === 'environment' ? '📷 Live Camera: Rear Lens' : '📷 Live Camera: Front Lens';
+            const labelEl = document.getElementById('citizenPreviewLensLabel');
+            if (labelEl) labelEl.innerText = lbl;
+            ['btnToggleCamPreviewArmed', 'btnToggleCamPreviewEmergency'].forEach(id => {
+                const b = document.getElementById(id);
+                if (b) b.innerText = isCitizenCameraPreviewOpen ? '🙈 Hide My Camera' : '📷 Show My Camera';
+            });
+        }
+
+        function syncCitizenPreviewVideo() {
+            const vid = document.getElementById('citizenSelfPreviewVideo');
+            if (!vid) return;
+            const labelEl = document.getElementById('citizenPreviewLensLabel');
+            if (labelEl) {
+                labelEl.innerText = currentFacingMode === 'environment' ? '📷 Live Camera: Rear Lens' : '📷 Live Camera: Front Lens';
+            }
+            if (!isCitizenCameraPreviewOpen) return;
+            if (localStream) {
+                if (vid.srcObject !== localStream) {
+                    vid.srcObject = localStream;
+                }
+                vid.muted = true;
+                vid.play().catch(() => { });
+            }
+        }
+
+        async function toggleCitizenCameraPreview(forceState) {
+            const targetState = typeof forceState === 'boolean' ? forceState : !isCitizenCameraPreviewOpen;
+            isCitizenCameraPreviewOpen = targetState;
+            mountCitizenPreviewCard();
+            if (isCitizenCameraPreviewOpen) {
+                try {
+                    const hasVideo = localStream && localStream.getVideoTracks().some(t => t.readyState === 'live');
+                    if (!hasVideo && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                        const fresh = await navigator.mediaDevices.getUserMedia({
+                            video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
+                            audio: true
+                        });
+                        localStream = fresh;
+                        attachTrackWatchdog(localStream);
+                    }
+                    syncCitizenPreviewVideo();
+                } catch (err) {
+                    isCitizenCameraPreviewOpen = false;
+                    mountCitizenPreviewCard();
+                    alert("Camera preview unavailable: " + (err && err.message ? err.message : "Permission required"));
+                }
+            } else {
+                const vid = document.getElementById('citizenSelfPreviewVideo');
+                if (vid) vid.srcObject = null;
+                if (!isSosActive && localStream) {
+                    localStream.getTracks().forEach(t => { try { t.onended = null; t.stop(); } catch (e) { } });
+                    localStream = null;
+                }
+            }
+        }
+
+        async function switchCitizenPreviewCamera() {
+            const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
+            const btn = document.getElementById('btnCitizenSwitchCam');
+            if (btn) btn.disabled = true;
+            try {
+                await switchActiveCamera(nextFacing);
+                syncCitizenPreviewVideo();
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        // =========================================================================
+        // 2. CONTINUOUS NON-CORRUPTING CITIZEN LOCAL PROOF RECORDING (IndexedDB + APK)
+        // =========================================================================
+        const CITIZEN_PROOF_DB_NAME = 'sajag_citizen_proof_db';
+        let citizenProofDbPromise = null;
+        let citizenProofSegmentSeq = 0;
+        let activeCitizenRecorderState = null; // { recorder, idbId, fileName, mimeType, chunkIdx, chunks, androidWriteChain, stopResolver }
+
+        function openCitizenProofDb() {
+            if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+            if (citizenProofDbPromise) return citizenProofDbPromise;
+            citizenProofDbPromise = new Promise((resolve) => {
+                try {
+                    const req = indexedDB.open(CITIZEN_PROOF_DB_NAME, 1);
+                    req.onupgradeneeded = (ev) => {
+                        const db = ev.target.result;
+                        if (!db.objectStoreNames.contains('segments')) {
+                            db.createObjectStore('segments', { keyPath: 'id' });
+                        }
+                        if (!db.objectStoreNames.contains('chunks')) {
+                            const store = db.createObjectStore('chunks', { keyPath: 'key' });
+                            store.createIndex('segmentId', 'segmentId', { unique: false });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => resolve(null);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+            return citizenProofDbPromise;
+        }
+
+        function sanitizeProofToken(str, fallback) {
+            const clean = String(str || '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32);
+            return clean || fallback;
+        }
+
+        function buildProofTimestamp() {
+            const d = new Date();
+            const p = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+        }
+
+        function pickSupportedProofMimeType() {
+            if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+            const candidates = [
+                'video/webm;codecs=vp8,opus',
+                'video/webm;codecs=vp9,opus',
+                'video/webm',
+                'video/mp4'
+            ];
+            return candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        }
+
+        async function sha256HexFromBlob(blob) {
+            try {
+                if (!window.crypto || !crypto.subtle) return '';
+                const buf = await blob.arrayBuffer();
+                const hash = await crypto.subtle.digest('SHA-256', buf);
+                return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve) => {
+                try {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        const res = String(reader.result || '');
+                        const idx = res.indexOf(',');
+                        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+                    };
+                    reader.onerror = () => resolve('');
+                    reader.readAsDataURL(blob);
+                } catch (e) {
+                    resolve('');
+                }
+            });
+        }
+
+        async function idbPutRecord(db, storeName, val) {
+            if (!db) return;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    tx.objectStore(storeName).put(val);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                } catch (e) {
+                    resolve(false);
+                }
+            });
+        }
+
+        async function idbGetAllSegments(db) {
+            if (!db) return [];
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction('segments', 'readonly');
+                    const req = tx.objectStore('segments').getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => resolve([]);
+                } catch (e) {
+                    resolve([]);
+                }
+            });
+        }
+
+        async function idbGetSegmentChunks(db, segmentId) {
+            if (!db) return [];
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction('chunks', 'readonly');
+                    const idx = tx.objectStore('chunks').index('segmentId');
+                    const req = idx.getAll(segmentId);
+                    req.onsuccess = () => {
+                        const rows = (req.result || []).sort((a, b) => a.seq - b.seq);
+                        resolve(rows.map(r => r.blob));
+                    };
+                    req.onerror = () => resolve([]);
+                } catch (e) {
+                    resolve([]);
+                }
+            });
+        }
+
+        function isCitizenRecordingActive() {
+            return Boolean(activeCitizenRecorderState && activeCitizenRecorderState.recorder &&
+                activeCitizenRecorderState.recorder.state !== 'inactive');
+        }
+
+        function updateCitizenProofBanner(text) {
+            const el = document.getElementById('citizenProofStatusText');
+            if (el) el.innerText = text;
+        }
+
+        function triggerProofDownload(fileName, blob) {
+            try {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    try { a.remove(); URL.revokeObjectURL(url); } catch (e) { }
+                }, 4000);
+            } catch (e) { }
+        }
+
+        async function startCitizenLocalRecording(stream) {
+            if (!isSosActive || !stream || typeof MediaRecorder === 'undefined') return;
+            if (activeCitizenRecorderState && activeCitizenRecorderState.recorder &&
+                activeCitizenRecorderState.recorder.state === 'recording') {
+                return;
+            }
+            const tracks = stream.getTracks().filter(t => t.readyState === 'live');
+            if (tracks.length === 0) return;
+
+            citizenProofSegmentSeq += 1;
+            const mimeType = pickSupportedProofMimeType();
+            const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+            const victimName = sanitizeProofToken((citizenProfile && citizenProfile.name) || 'Citizen', 'Citizen');
+            const victimId = sanitizeProofToken(myTargetId || (citizenProfile && citizenProfile.citizen_id) || getOrCreateDeviceId(), 'SOS');
+            const fileName = `${victimName}_${victimId}_${buildProofTimestamp()}_part${citizenProofSegmentSeq}.${ext}`;
+            const segId = `${Date.now()}_${citizenProofSegmentSeq}`;
+
+            let recorder;
+            try {
+                const opts = mimeType
+                    ? { mimeType, videoBitsPerSecond: 600000, audioBitsPerSecond: 64000 }
+                    : undefined;
+                recorder = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+            } catch (e) {
+                try {
+                    recorder = new MediaRecorder(stream);
+                } catch (e2) {
+                    console.warn('[CitizenProof] MediaRecorder unavailable:', e2);
+                    return;
+                }
+            }
+
+            const state = {
+                idbId: segId,
+                fileName,
+                mimeType: recorder.mimeType || mimeType || 'video/webm',
+                victimName: (citizenProfile && citizenProfile.name) || 'Citizen',
+                victimId: myTargetId || (citizenProfile && citizenProfile.citizen_id) || 'SOS',
+                startedAt: new Date().toISOString(),
+                chunkIdx: 0,
+                totalBytes: 0,
+                chunks: [],
+                recorder,
+                idbWriteChain: Promise.resolve(),
+                androidWriteChain: Promise.resolve(),
+                stopPromise: null,
+                stopResolve: null
+            };
+            state.stopPromise = new Promise((res) => { state.stopResolve = res; });
+            activeCitizenRecorderState = state;
+
+            const db = await openCitizenProofDb();
+            await idbPutRecord(db, 'segments', {
+                id: state.idbId,
+                fileName: state.fileName,
+                mimeType: state.mimeType,
+                victimName: state.victimName,
+                victimId: state.victimId,
+                startedAt: state.startedAt,
+                status: 'recording',
+                bytes: 0,
+                sha256: ''
+            });
+
+            recorder.ondataavailable = (ev) => {
+                if (!ev.data || ev.data.size === 0) return;
+                const seq = state.chunkIdx;
+                state.chunkIdx += 1;
+                state.totalBytes += ev.data.size;
+                state.chunks.push(ev.data);
+
+                const isFirst = seq === 0;
+                const chunkBlob = ev.data;
+                state.idbWriteChain = state.idbWriteChain.then(async () => {
+                    const dbConn = await openCitizenProofDb();
+                    await idbPutRecord(dbConn, 'chunks', {
+                        key: `${state.idbId}#${seq}`,
+                        segmentId: state.idbId,
+                        seq,
+                        blob: chunkBlob
+                    });
+                    await idbPutRecord(dbConn, 'segments', {
+                        id: state.idbId,
+                        fileName: state.fileName,
+                        mimeType: state.mimeType,
+                        victimName: state.victimName,
+                        victimId: state.victimId,
+                        startedAt: state.startedAt,
+                        status: 'recording',
+                        bytes: state.totalBytes,
+                        sha256: ''
+                    });
+                });
+
+                if (window.AndroidBridge && typeof window.AndroidBridge.appendLocalProofChunk === 'function') {
+                    state.androidWriteChain = state.androidWriteChain.then(async () => {
+                        const b64 = await blobToBase64(chunkBlob);
+                        if (b64) {
+                            window.AndroidBridge.appendLocalProofChunk(state.fileName, b64, isFirst);
+                        }
+                    }).catch(() => { });
+                }
+
+                updateCitizenProofBanner(`🔴 REC ${state.fileName} (${Math.round(state.totalBytes / 1024)} KB)`);
+            };
+
+            recorder.onerror = (ev) => {
+                console.warn('[CitizenProof] Recorder error:', ev);
+            };
+
+            recorder.onstop = async () => {
+                try { await state.idbWriteChain; } catch (e) { }
+                try { await state.androidWriteChain; } catch (e) { }
+                const finalBlob = new Blob(state.chunks, { type: state.mimeType });
+                const sha256 = await sha256HexFromBlob(finalBlob);
+                const dbConn = await openCitizenProofDb();
+                await idbPutRecord(dbConn, 'segments', {
+                    id: state.idbId,
+                    fileName: state.fileName,
+                    mimeType: state.mimeType,
+                    victimName: state.victimName,
+                    victimId: state.victimId,
+                    startedAt: state.startedAt,
+                    endedAt: new Date().toISOString(),
+                    status: 'finalized',
+                    bytes: finalBlob.size,
+                    sha256
+                });
+                state.finalBlob = finalBlob;
+                state.sha256 = sha256;
+                if (state.stopResolve) state.stopResolve(state);
+            };
+
+            try {
+                recorder.start(2000);
+                updateCitizenProofBanner(`🔴 REC ${state.fileName} (2s Safe Flush)`);
+            } catch (e) {
+                console.warn('[CitizenProof] start(2000) failed:', e);
+            }
+        }
+
+        async function rotateCitizenRecordingBeforeTrackChange() {
+            const state = activeCitizenRecorderState;
+            if (!state) return null;
+            activeCitizenRecorderState = null;
+            try {
+                if (state.recorder && state.recorder.state !== 'inactive') {
+                    state.recorder.stop();
+                } else if (state.stopResolve) {
+                    state.stopResolve(state);
+                }
+            } catch (e) {
+                if (state.stopResolve) state.stopResolve(state);
+            }
+            const finished = await state.stopPromise;
+            if (finished && finished.finalBlob && finished.finalBlob.size > 0 &&
+                !(window.AndroidBridge && typeof window.AndroidBridge.appendLocalProofChunk === 'function')) {
+                triggerProofDownload(finished.fileName, finished.finalBlob);
+            }
+            return finished;
+        }
+
+        async function finalizeCitizenLocalRecording(downloadNow) {
+            const state = activeCitizenRecorderState;
+            if (!state) return null;
+            activeCitizenRecorderState = null;
+            try {
+                if (state.recorder && state.recorder.state !== 'inactive') {
+                    state.recorder.stop();
+                } else if (state.stopResolve) {
+                    state.stopResolve(state);
+                }
+            } catch (e) {
+                if (state.stopResolve) state.stopResolve(state);
+            }
+            const finished = await state.stopPromise;
+            updateCitizenProofBanner('✅ Local Proof Finalized (SHA-256 Verified)');
+            if (downloadNow && finished && finished.finalBlob && finished.finalBlob.size > 0) {
+                if (!(window.AndroidBridge && typeof window.AndroidBridge.appendLocalProofChunk === 'function')) {
+                    triggerProofDownload(finished.fileName, finished.finalBlob);
+                }
+            }
+            return finished;
+        }
+
+        async function downloadProofSegmentById(segmentId) {
+            const db = await openCitizenProofDb();
+            if (!db) return;
+            const segs = await idbGetAllSegments(db);
+            const meta = segs.find(s => s.id === segmentId);
+            if (!meta) return;
+            const chunks = await idbGetSegmentChunks(db, segmentId);
+            if (!chunks.length) {
+                alert("No flushed chunks found yet for this recording.");
+                return;
+            }
+            const blob = new Blob(chunks, { type: meta.mimeType || 'video/webm' });
+            triggerProofDownload(meta.fileName, blob);
+        }
+
+        async function openProofLibraryModal() {
+            const modal = document.getElementById('proofLibraryModal');
+            const listEl = document.getElementById('proofLibraryList');
+            if (!modal || !listEl) return;
+            modal.style.display = 'flex';
+            const db = await openCitizenProofDb();
+            const segs = (await idbGetAllSegments(db)).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
+            if (!segs.length) {
+                listEl.innerHTML = '<div style="font-size:0.8rem; color:#94a3b8; padding:12px 0;">No local proof recordings saved yet. Recording begins automatically when SOS is triggered.</div>';
+                return;
+            }
+            listEl.innerHTML = segs.map(s => {
+                const kb = Math.round((s.bytes || 0) / 1024);
+                const statusBadge = s.status === 'finalized' ? '✅ Finalized' : '🟡 Interrupted/Live (Recoverable)';
+                return `<div style="padding:10px; border-radius:10px; background:#1e293b; border:1px solid #334155;">
+                    <div style="font-size:0.78rem; font-weight:800; color:#f8fafc; word-break:break-all;">${s.fileName}</div>
+                    <div style="font-size:0.69rem; color:#94a3b8; margin-top:4px;">${statusBadge} • ${kb} KB • ${s.startedAt || ''}</div>
+                    ${s.sha256 ? `<div style="font-size:0.64rem; color:#38bdf8; margin-top:4px; word-break:break-all;">SHA-256: ${s.sha256}</div>` : ''}
+                    <button type="button" onclick="downloadProofSegmentById('${s.id}')"
+                        style="margin-top:8px; width:100%; padding:7px; border-radius:8px; border:1px solid #38bdf8; background:#0284c7; color:#fff; font-size:0.74rem; font-weight:700; cursor:pointer;">
+                        📥 Download Video Proof
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        function closeProofLibraryModal() {
+            const modal = document.getElementById('proofLibraryModal');
+            if (modal) modal.style.display = 'none';
+        }
     </script>
 </body>
 

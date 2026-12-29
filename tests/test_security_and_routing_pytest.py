@@ -569,3 +569,59 @@ def test_dashboard_autofetch_incidents_and_persists_after_citizen_ws_drop(env_ct
     tw_html = open(os.path.join(os.path.dirname(__file__), "..", "target_web.html"), encoding="utf-8").read()
     assert "async function ensureValidCitizenSession()" in tw_html
     assert tw_html.index('type: "sos_trigger"') < tw_html.index("await ensureLiveMediaStreamAndReplace()", tw_html.index("async function triggerEmergencySos("))
+
+
+def test_continuous_local_proof_recording_and_victim_camera_preview():
+    root = os.path.join(os.path.dirname(__file__), "..")
+    tw_html = open(os.path.join(root, "target_web.html"), encoding="utf-8").read()
+    tw_asset = open(os.path.join(root, "android", "app", "src", "main", "assets", "target_web.html"), encoding="utf-8").read()
+    dash_html = open(os.path.join(root, "dashboard.html"), encoding="utf-8").read()
+    prog_cs = open(os.path.join(root, "desktop", "Program.cs"), encoding="utf-8").read()
+    main_java = open(os.path.join(root, "android", "app", "src", "main", "java", "com", "sos112", "system", "MainActivity.java"), encoding="utf-8").read()
+
+    # Citizen asset stays in sync with target_web.html
+    assert tw_html == tw_asset
+
+    # 'Run Pilot Drill' button removed from victim UI, while camera preview + switch lens added
+    assert 'id="btnPilotDrill"' not in tw_html
+    assert "Run Pilot Drill" not in tw_html
+    for marker in (
+        'id="btnToggleCamPreviewArmed"',
+        'id="btnToggleCamPreviewEmergency"',
+        'id="btnCitizenSwitchCam"',
+        'id="citizenSelfPreviewVideo"',
+        "function toggleCitizenCameraPreview(",
+        "function switchCitizenPreviewCamera()",
+        "sajag_citizen_proof_db",
+        "function startCitizenLocalRecording(",
+        "function rotateCitizenRecordingBeforeTrackChange()",
+        "function finalizeCitizenLocalRecording(",
+        "appendLocalProofChunk",
+    ):
+        assert marker in tw_html, f"Missing victim proof/camera marker: {marker}"
+
+    # Verify non-corrupting segment rotation executes BEFORE stopping tracks on switchActiveCamera
+    sw_pos = tw_html.index("async function switchActiveCamera(")
+    rot_pos = tw_html.index("await rotateCitizenRecordingBeforeTrackChange();", sw_pos)
+    stop_pos = tw_html.index("localStream.getVideoTracks().forEach(", sw_pos)
+    assert rot_pos < stop_pos
+
+    # Dashboard records continuous Video+Audio into IndexedDB + Desktop bridge regardless of speaker mute state
+    for marker in (
+        "sajag_police_proof_db",
+        "scheduleTargetLocalRecording(targetId)",
+        "function startTargetLocalRecording(",
+        "function finalizeTargetRecording(",
+        "function saveTargetProofNow(",
+        "function openPoliceProofModal()",
+        "/__local/recording?file=",
+        'id="policeProofModal"',
+    ):
+        assert marker in dash_html, f"Missing police proof marker: {marker}"
+
+    # Native bridges for uncorrupted direct-to-disk chunk writing on Windows .exe & Android APK
+    assert 'path == "/__local/recording"' in prog_cs
+    assert "SajagRecordings" in prog_cs
+    assert "appendLocalProofChunk" in main_java
+    assert "SajagProof" in main_java
+

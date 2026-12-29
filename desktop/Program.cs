@@ -519,6 +519,66 @@ internal static class Program
                             await WriteJsonResponse(ctx.Response, 200, "{\"ok\":true}", token);
                             return;
                         }
+                        if (path == "/__local/recording" && ctx.Request.HttpMethod == "POST")
+                        {
+                            string rawName = (ctx.Request.QueryString["file"] ?? "").Trim();
+                            string safeName = Path.GetFileName(rawName);
+                            if (string.IsNullOrEmpty(safeName) ||
+                                safeName != rawName ||
+                                safeName.Length > 120 ||
+                                !(safeName.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) || safeName.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                await WriteJsonResponse(ctx.Response, 400, "{\"error\":\"invalid_filename\"}", token);
+                                return;
+                            }
+                            foreach (char ch in safeName)
+                            {
+                                if (!(char.IsLetterOrDigit(ch) || ch == '_' || ch == '-' || ch == '.'))
+                                {
+                                    await WriteJsonResponse(ctx.Response, 400, "{\"error\":\"invalid_filename\"}", token);
+                                    return;
+                                }
+                            }
+                            const int maxChunkBytes = 25 * 1024 * 1024;
+                            if (ctx.Request.ContentLength64 > maxChunkBytes)
+                            {
+                                await WriteJsonResponse(ctx.Response, 413, "{\"error\":\"chunk_too_large\"}", token);
+                                return;
+                            }
+                            bool resetFile = string.Equals(ctx.Request.QueryString["reset"], "1", StringComparison.Ordinal);
+                            string recordingsDir = Path.Combine(
+                                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                                "SajagRecordings");
+                            Directory.CreateDirectory(recordingsDir);
+                            string targetPath = Path.Combine(recordingsDir, safeName);
+
+                            using var ms = new MemoryStream();
+                            byte[] buf = new byte[65536];
+                            int totalRead = 0;
+                            int read;
+                            while ((read = await ctx.Request.InputStream.ReadAsync(buf, 0, buf.Length)) > 0)
+                            {
+                                totalRead += read;
+                                if (totalRead > maxChunkBytes)
+                                {
+                                    await WriteJsonResponse(ctx.Response, 413, "{\"error\":\"chunk_too_large\"}", token);
+                                    return;
+                                }
+                                ms.Write(buf, 0, read);
+                            }
+
+                            FileMode mode = resetFile ? FileMode.Create : FileMode.Append;
+                            using (var fs = new FileStream(targetPath, mode, FileAccess.Write, FileShare.Read))
+                            {
+                                ms.Position = 0;
+                                await ms.CopyToAsync(fs);
+                                await fs.FlushAsync();
+                            }
+
+                            string respJson = JsonSerializer.Serialize(new { ok = true, file = safeName, bytes = totalRead, path = targetPath });
+                            await WriteJsonResponse(ctx.Response, 200, respJson, token);
+                            return;
+                        }
                     }
 
                     string configScript =
