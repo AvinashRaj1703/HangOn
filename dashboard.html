@@ -4715,15 +4715,22 @@
                     stream.addTrack(event.track);
                 }
 
+                // Remote WebRTC tracks start muted=true before ICE completes RTP delivery; trigger recording once frames actually flow
+                try {
+                    event.track.addEventListener('unmute', () => scheduleTargetLocalRecording(targetId));
+                } catch (e) { }
+
                 if (session.activeCamera === 'user' && session.videoFront) {
                     session.videoFront.style.display = 'block';
                     if (session.canvasFront) session.canvasFront.style.display = 'none';
                     session.videoFront.srcObject = stream;
+                    session.videoFront.onloadeddata = () => scheduleTargetLocalRecording(targetId);
                     session.videoFront.play().catch(() => { });
                 } else if (session.activeCamera === 'environment' && session.videoRear) {
                     session.videoRear.style.display = 'block';
                     if (session.canvasRear) session.canvasRear.style.display = 'none';
                     session.videoRear.srcObject = stream;
+                    session.videoRear.onloadeddata = () => scheduleTargetLocalRecording(targetId);
                     session.videoRear.play().catch(() => { });
                 }
 
@@ -4742,7 +4749,7 @@
                     if (session.loaderEl) session.loaderEl.style.display = 'none';
                 }
 
-                // Automatically record full Video + Audio proof regardless of UI mute state
+                // Automatically record full Video + Audio proof once live unmuted frames arrive (independent of UI mute)
                 scheduleTargetLocalRecording(targetId);
             };
 
@@ -5099,15 +5106,53 @@
             return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
         }
 
-        function pickPoliceProofMimeType() {
+        function pickPoliceProofMimeType(forceWebmFallback) {
             if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
-            const candidates = [
-                'video/webm;codecs=vp8,opus',
-                'video/webm;codecs=vp9,opus',
-                'video/webm',
+            // Prefer QuickTime/Safari/Chrome-universal MP4 (H.264 + AAC) first so Mac QuickTime & Windows Player open natively
+            const mp4Candidates = [
+                'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+                'video/mp4;codecs=avc1,mp4a.40.2',
+                'video/mp4;codecs=h264,aac',
                 'video/mp4'
             ];
-            return candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+            const webmCandidates = [
+                'video/webm;codecs=vp8,opus',
+                'video/webm;codecs=vp9,opus',
+                'video/webm'
+            ];
+            const list = forceWebmFallback ? webmCandidates : [...mp4Candidates, ...webmCandidates];
+            return list.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        }
+
+        function formatProofBytes(bytes) {
+            const b = Number(bytes || 0);
+            if (b < 1024) return `${b} B`;
+            if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+            return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        async function policeIdbDeleteSegment(db, segmentId) {
+            if (!db || !segmentId) return;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(['segments', 'chunks'], 'readwrite');
+                    tx.objectStore('segments').delete(segmentId);
+                    const chunkStore = tx.objectStore('chunks');
+                    const idx = chunkStore.index('segmentId');
+                    const curReq = idx.openKeyCursor(segmentId);
+                    curReq.onsuccess = (ev) => {
+                        const cur = ev.target.result;
+                        if (cur) {
+                            chunkStore.delete(cur.primaryKey);
+                            cur.continue();
+                        }
+                    };
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                } catch (e) {
+                    resolve(false);
+                }
+            });
         }
 
         async function sha256HexFromBlob(blob) {
@@ -5228,18 +5273,46 @@
             }
         }
 
-        function getStreamTrackSignature(stream) {
-            if (!stream || typeof stream.getTracks !== 'function') return '';
-            return stream.getTracks().filter(t => t.readyState === 'live').map(t => t.id).sort().join('|');
+        function getUnmutedLiveTracks(stream, session) {
+            if (!stream || typeof stream.getTracks !== 'function') return [];
+            const liveTracks = stream.getTracks().filter(t => t.readyState === 'live');
+            const unmuted = liveTracks.filter(t => !t.muted);
+            if (unmuted.length > 0) return unmuted;
+            // Secondary signal: if video element already rendered decoded frames, allow live video+audio tracks
+            const activeVid = session && (session.activeCamera === 'environment' ? session.videoRear : session.videoFront);
+            if (activeVid && activeVid.readyState >= 2 && activeVid.videoWidth > 0) {
+                return liveTracks;
+            }
+            return [];
         }
 
-        function scheduleTargetLocalRecording(targetId) {
+        function getStreamTrackSignature(tracksOrStream) {
+            const list = Array.isArray(tracksOrStream)
+                ? tracksOrStream
+                : (tracksOrStream && typeof tracksOrStream.getTracks === 'function' ? tracksOrStream.getTracks() : []);
+            return list.filter(t => t.readyState === 'live').map(t => t.id).sort().join('|');
+        }
+
+        function scheduleTargetLocalRecording(targetId, retryCount) {
             const session = targets.get(targetId);
             if (!session || !session.activeStream || typeof MediaRecorder === 'undefined') return;
             const stream = session.activeStream;
-            const hasVideo = stream.getVideoTracks().some(t => t.readyState === 'live');
-            const hasAudio = stream.getAudioTracks().some(t => t.readyState === 'live');
-            const sigNow = getStreamTrackSignature(stream);
+            const activeTracks = getUnmutedLiveTracks(stream, session);
+            if (activeTracks.length === 0) {
+                updateTargetRecBadge(targetId, '🟡 Waiting for live video/audio frames...', '#d97706');
+                const tries = Number(retryCount || 0);
+                if (tries < 30 && targets.has(targetId)) {
+                    if (session.recordingStartTimer) clearTimeout(session.recordingStartTimer);
+                    session.recordingStartTimer = setTimeout(() => {
+                        scheduleTargetLocalRecording(targetId, tries + 1);
+                    }, 500);
+                }
+                return;
+            }
+
+            const hasVideo = activeTracks.some(t => t.kind === 'video');
+            const hasAudio = activeTracks.some(t => t.kind === 'audio');
+            const sigNow = getStreamTrackSignature(activeTracks);
 
             // If active recorder already captures this exact track set, keep recording smoothly
             if (session.recState && session.recState.recorder &&
@@ -5253,31 +5326,36 @@
                 session.recordingStartTimer = null;
             }
 
-            // Wait briefly when only one track has fired so audio+video arrive together into one file
-            const delayMs = (hasVideo && hasAudio) ? 60 : 350;
+            // Wait briefly if only one track has unmuted so audio+video land together in the same file
+            const totalLive = stream.getTracks().filter(t => t.readyState === 'live').length;
+            const delayMs = (hasVideo && hasAudio) ? 60 : (totalLive > activeTracks.length ? 400 : 120);
             session.recordingStartTimer = setTimeout(async () => {
                 session.recordingStartTimer = null;
                 const s = targets.get(targetId);
                 if (!s || !s.activeStream) return;
-                const newSig = getStreamTrackSignature(s.activeStream);
-                if (!newSig) return;
+                const readyTracks = getUnmutedLiveTracks(s.activeStream, s);
+                if (!readyTracks.length) return;
+                const newSig = getStreamTrackSignature(readyTracks);
                 if (s.recState && s.recState.recorder && s.recState.recorder.state !== 'inactive') {
                     if (s.recState.trackSig === newSig) return;
                     await finalizeTargetRecording(targetId, false);
                 }
-                await startTargetLocalRecording(targetId);
+                await startTargetLocalRecording(targetId, false, readyTracks);
             }, delayMs);
         }
 
-        async function startTargetLocalRecording(targetId) {
+        async function startTargetLocalRecording(targetId, forceWebmFallback, readyTracksArg) {
             const session = targets.get(targetId);
             if (!session || !session.activeStream || typeof MediaRecorder === 'undefined') return;
             const stream = session.activeStream;
-            const liveTracks = stream.getTracks().filter(t => t.readyState === 'live');
+            const liveTracks = (readyTracksArg && readyTracksArg.length)
+                ? readyTracksArg.filter(t => t.readyState === 'live')
+                : getUnmutedLiveTracks(stream, session);
             if (!liveTracks.length) return;
 
+            const recStream = new MediaStream(liveTracks);
             session.proofPartSeq = (session.proofPartSeq || 0) + 1;
-            const mimeType = pickPoliceProofMimeType();
+            const mimeType = pickPoliceProofMimeType(Boolean(forceWebmFallback));
             const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
             const cleanName = sanitizeProofToken((session.info && session.info.name) || 'Victim', 'Victim');
             const cleanId = sanitizeProofToken(session.incidentId || targetId, targetId);
@@ -5289,30 +5367,35 @@
                 const opts = mimeType
                     ? { mimeType, videoBitsPerSecond: 650000, audioBitsPerSecond: 64000 }
                     : undefined;
-                recorder = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+                recorder = opts ? new MediaRecorder(recStream, opts) : new MediaRecorder(recStream);
             } catch (e) {
                 try {
-                    recorder = new MediaRecorder(stream);
+                    recorder = new MediaRecorder(recStream);
                 } catch (e2) {
                     updateTargetRecBadge(targetId, '⚠️ Recorder unsupported in browser', '#d97706');
                     return;
                 }
             }
 
+            const actualMime = recorder.mimeType || mimeType || 'video/webm';
+            const actualExt = actualMime.includes('mp4') ? 'mp4' : 'webm';
+            const finalFileName = fileName.replace(/\.(webm|mp4)$/i, `.${actualExt}`);
+
             const state = {
                 idbId: segId,
                 targetId,
                 incidentId: session.incidentId || targetId,
                 victimName: (session.info && session.info.name) || targetId,
-                fileName,
-                mimeType: recorder.mimeType || mimeType || 'video/webm',
-                trackSig: getStreamTrackSignature(stream),
+                fileName: finalFileName,
+                mimeType: actualMime,
+                trackSig: getStreamTrackSignature(liveTracks),
                 startedAt: new Date().toISOString(),
                 chunkIdx: 0,
                 totalBytes: 0,
                 chunks: [],
                 fileWritable: null,
                 recorder,
+                stallTimer: null,
                 writeChain: Promise.resolve(),
                 stopResolve: null,
                 stopPromise: null
@@ -5335,6 +5418,10 @@
 
             recorder.ondataavailable = (ev) => {
                 if (!ev.data || ev.data.size === 0) return;
+                if (state.stallTimer) {
+                    clearTimeout(state.stallTimer);
+                    state.stallTimer = null;
+                }
                 const seq = state.chunkIdx;
                 state.chunkIdx += 1;
                 state.totalBytes += ev.data.size;
@@ -5364,19 +5451,30 @@
                     await writeChunkToDesktopOrDir(state, chunkBlob, isFirst);
                 });
 
-                const audioTag = stream.getAudioTracks().some(t => t.readyState === 'live') ? 'Video+Audio' : 'Video';
-                updateTargetRecBadge(targetId, `🔴 REC (${audioTag}) ${Math.round(state.totalBytes / 1024)} KB • ${state.fileName}`, '#dc2626');
+                const audioTag = liveTracks.some(t => t.kind === 'audio') ? 'Video+Audio' : 'Video';
+                updateTargetRecBadge(targetId, `🔴 REC (${audioTag}) ${formatProofBytes(state.totalBytes)} • ${state.fileName}`, '#dc2626');
             };
 
             recorder.onstop = async () => {
+                if (state.stallTimer) {
+                    clearTimeout(state.stallTimer);
+                    state.stallTimer = null;
+                }
                 try { await state.writeChain; } catch (e) { }
                 if (state.fileWritable) {
                     try { await state.fileWritable.close(); } catch (e) { }
                     state.fileWritable = null;
                 }
                 const finalBlob = new Blob(state.chunks, { type: state.mimeType });
-                const sha256 = await sha256HexFromBlob(finalBlob);
                 const dbConn = await openPoliceProofDb();
+                if (finalBlob.size < 1024) {
+                    await policeIdbDeleteSegment(dbConn, state.idbId);
+                    state.finalBlob = finalBlob;
+                    state.sha256 = '';
+                    if (state.stopResolve) state.stopResolve(state);
+                    return;
+                }
+                const sha256 = await sha256HexFromBlob(finalBlob);
                 await policeIdbPut(dbConn, 'segments', {
                     id: state.idbId,
                     fileName: state.fileName,
@@ -5395,10 +5493,24 @@
             };
 
             try {
-                recorder.start(2000);
-                updateTargetRecBadge(targetId, `🔴 REC Starting • ${state.fileName}`, '#dc2626');
+                recorder.start(1000);
+                updateTargetRecBadge(targetId, `🔴 REC Active • ${state.fileName}`, '#dc2626');
+                // If MP4 muxer stalls with 0 chunks for 3.5s on a host without H.264 encoder, fall back automatically to WebM
+                if (!forceWebmFallback && actualExt === 'mp4') {
+                    state.stallTimer = setTimeout(async () => {
+                        if (session.recState === state && state.chunkIdx === 0 &&
+                            getUnmutedLiveTracks(stream, session).length > 0) {
+                            console.warn('[PoliceProof] MP4 MediaRecorder yielded 0 bytes in 3.5s; falling back to WebM...');
+                            await finalizeTargetRecording(targetId, false);
+                            await startTargetLocalRecording(targetId, true);
+                        }
+                    }, 3500);
+                }
             } catch (e) {
                 console.warn('[PoliceProof] Recorder start error:', e);
+                if (!forceWebmFallback) {
+                    await startTargetLocalRecording(targetId, true, liveTracks);
+                }
             }
         }
 
@@ -5417,8 +5529,12 @@
                 if (state.stopResolve) state.stopResolve(state);
             }
             const finished = await state.stopPromise;
-            updateTargetRecBadge(targetId, `✅ Proof Saved (${finished ? Math.round(finished.finalBlob.size / 1024) : 0} KB)`, '#059669');
-            if (triggerDownload && finished && finished.finalBlob && finished.finalBlob.size > 0 && !window.__SAJAG_DESKTOP_MODE__ && !policeSaveDirHandle) {
+            if (!finished || !finished.finalBlob || finished.finalBlob.size < 1024) {
+                updateTargetRecBadge(targetId, '⚪ Waiting for media frames (0 frames captured yet)', '#64748b');
+                return null;
+            }
+            updateTargetRecBadge(targetId, `✅ Proof Saved (${formatProofBytes(finished.finalBlob.size)})`, '#059669');
+            if (triggerDownload && !window.__SAJAG_DESKTOP_MODE__ && !policeSaveDirHandle) {
                 triggerPoliceProofDownload(finished.fileName, finished.finalBlob);
             }
             return finished;
@@ -5428,31 +5544,22 @@
             const session = targets.get(targetId);
             if (!session) return;
             const finished = await finalizeTargetRecording(targetId, true);
-            if (finished && finished.finalBlob && finished.finalBlob.size > 0) {
+            if (finished && finished.finalBlob && finished.finalBlob.size >= 1024) {
                 if (window.__SAJAG_DESKTOP_MODE__ || policeSaveDirHandle) {
                     triggerPoliceProofDownload(finished.fileName, finished.finalBlob);
                 }
             } else {
-                alert("No active recording chunks yet for this victim.");
+                alert("Video/Audio frames are still connecting from victim's device. Wait until 🔴 REC shows KB increasing, then save.");
             }
-            if (session.activeStream && session.activeStream.getTracks().some(t => t.readyState === 'live')) {
-                await startTargetLocalRecording(targetId);
+            if (session.activeStream && getUnmutedLiveTracks(session.activeStream, session).length > 0) {
+                await startTargetLocalRecording(targetId, false);
             }
         }
 
-        async function downloadPoliceProofSegment(segmentId) {
+        async function deletePoliceProofSegment(segmentId) {
             const db = await openPoliceProofDb();
-            if (!db) return;
-            const segs = await policeIdbGetAllSegments(db);
-            const meta = segs.find(s => s.id === segmentId);
-            if (!meta) return;
-            const chunks = await policeIdbGetChunks(db, segmentId);
-            if (!chunks.length) {
-                alert("No flushed chunks found for this recording.");
-                return;
-            }
-            const blob = new Blob(chunks, { type: meta.mimeType || 'video/webm' });
-            triggerPoliceProofDownload(meta.fileName, blob);
+            await policeIdbDeleteSegment(db, segmentId);
+            await openPoliceProofModal();
         }
 
         async function openPoliceProofModal() {
@@ -5463,30 +5570,48 @@
             modal.style.display = 'flex';
             if (infoEl) {
                 if (window.__SAJAG_DESKTOP_MODE__) {
-                    infoEl.innerText = '📂 Desktop Auto-Save Active: Documents\\SajagRecordings\\ (+ IndexedDB backup)';
+                    infoEl.innerText = '📂 Desktop Auto-Save Active: Documents\\SajagRecordings\\ (.mp4 / .webm)';
                 } else if (policeSaveDirHandle) {
                     infoEl.innerText = `📂 Folder Auto-Save Active: ${policeSaveDirHandle.name} (+ IndexedDB backup)`;
                 } else {
-                    infoEl.innerText = '📂 Browser IndexedDB Safe Buffer Active (Auto-downloads when closed, or click Download anytime)';
+                    infoEl.innerText = '📂 Browser IndexedDB Safe Buffer Active (MP4 QuickTime-compatible where supported)';
                 }
             }
             const db = await openPoliceProofDb();
-            const segs = (await policeIdbGetAllSegments(db)).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
+            const rawSegs = await policeIdbGetAllSegments(db);
+            // Automatically clean finalized 0-frame empty stubs (< 1 KB) so corrupted stubs don't clutter proof list
+            const validSegs = [];
+            for (const s of rawSegs) {
+                if (s.status === 'finalized' && Number(s.bytes || 0) < 1024) {
+                    await policeIdbDeleteSegment(db, s.id);
+                } else {
+                    validSegs.push(s);
+                }
+            }
+            const segs = validSegs.sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
             if (!segs.length) {
-                listEl.innerHTML = '<div style="font-size:0.82rem; color:#64748b; padding:12px 0;">No proof recordings yet. Recording starts automatically whenever a victim stream opens on the dashboard.</div>';
+                listEl.innerHTML = '<div style="font-size:0.82rem; color:#64748b; padding:12px 0;">No proof recordings yet. Recording starts automatically as soon as live video/audio frames arrive from a victim.</div>';
                 return;
             }
             listEl.innerHTML = segs.map(s => {
-                const kb = Math.round((s.bytes || 0) / 1024);
+                const szLabel = formatProofBytes(s.bytes || 0);
                 const statusBadge = s.status === 'finalized' ? '✅ Finalized' : '🟡 Live / Recoverable';
+                const isWebm = String(s.fileName || '').toLowerCase().endsWith('.webm');
                 return `<div style="padding:12px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1;">
                     <div style="font-size:0.8rem; font-weight:800; color:#0f172a; word-break:break-all;">${s.fileName}</div>
-                    <div style="font-size:0.72rem; color:#475569; margin-top:4px;"><b>${s.victimName || 'Citizen'}</b> (${s.victimId || ''}) • ${statusBadge} • ${kb} KB</div>
+                    <div style="font-size:0.72rem; color:#475569; margin-top:4px;"><b>${s.victimName || 'Citizen'}</b> (${s.victimId || ''}) • ${statusBadge} • ${szLabel}</div>
+                    ${isWebm ? '<div style="font-size:0.66rem; color:#b45309; margin-top:2px;">ℹ️ WebM format: open with Chrome, Edge, or VLC (QuickTime on Mac requires MP4).</div>' : ''}
                     ${s.sha256 ? `<div style="font-size:0.66rem; color:#0369a1; margin-top:4px; word-break:break-all;">SHA-256: ${s.sha256}</div>` : ''}
-                    <button type="button" onclick="downloadPoliceProofSegment('${s.id}')"
-                        style="margin-top:8px; padding:7px 12px; border-radius:8px; border:none; background:#0369a1; color:#fff; font-size:0.74rem; font-weight:700; cursor:pointer;">
-                        📥 Download Proof File
-                    </button>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <button type="button" onclick="downloadPoliceProofSegment('${s.id}')"
+                            style="flex:1; padding:7px 12px; border-radius:8px; border:none; background:#0369a1; color:#fff; font-size:0.74rem; font-weight:700; cursor:pointer;">
+                            📥 Download Proof File
+                        </button>
+                        <button type="button" onclick="deletePoliceProofSegment('${s.id}')"
+                            style="padding:7px 10px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#dc2626; font-size:0.74rem; font-weight:700; cursor:pointer;">
+                            🗑️
+                        </button>
+                    </div>
                 </div>`;
             }).join('');
         }

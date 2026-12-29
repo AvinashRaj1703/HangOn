@@ -3450,15 +3450,52 @@
             return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
         }
 
-        function pickSupportedProofMimeType() {
+        function pickSupportedProofMimeType(forceWebmFallback) {
             if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
-            const candidates = [
-                'video/webm;codecs=vp8,opus',
-                'video/webm;codecs=vp9,opus',
-                'video/webm',
+            const mp4Candidates = [
+                'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+                'video/mp4;codecs=avc1,mp4a.40.2',
+                'video/mp4;codecs=h264,aac',
                 'video/mp4'
             ];
-            return candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+            const webmCandidates = [
+                'video/webm;codecs=vp8,opus',
+                'video/webm;codecs=vp9,opus',
+                'video/webm'
+            ];
+            const list = forceWebmFallback ? webmCandidates : [...mp4Candidates, ...webmCandidates];
+            return list.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        }
+
+        function formatCitizenProofBytes(bytes) {
+            const b = Number(bytes || 0);
+            if (b < 1024) return `${b} B`;
+            if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+            return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        async function idbDeleteCitizenSegment(db, segmentId) {
+            if (!db || !segmentId) return;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(['segments', 'chunks'], 'readwrite');
+                    tx.objectStore('segments').delete(segmentId);
+                    const chunkStore = tx.objectStore('chunks');
+                    const idx = chunkStore.index('segmentId');
+                    const curReq = idx.openKeyCursor(segmentId);
+                    curReq.onsuccess = (ev) => {
+                        const cur = ev.target.result;
+                        if (cur) {
+                            chunkStore.delete(cur.primaryKey);
+                            cur.continue();
+                        }
+                    };
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                } catch (e) {
+                    resolve(false);
+                }
+            });
         }
 
         async function sha256HexFromBlob(blob) {
@@ -3674,8 +3711,15 @@
                 try { await state.idbWriteChain; } catch (e) { }
                 try { await state.androidWriteChain; } catch (e) { }
                 const finalBlob = new Blob(state.chunks, { type: state.mimeType });
-                const sha256 = await sha256HexFromBlob(finalBlob);
                 const dbConn = await openCitizenProofDb();
+                if (finalBlob.size < 1024) {
+                    await idbDeleteCitizenSegment(dbConn, state.idbId);
+                    state.finalBlob = finalBlob;
+                    state.sha256 = '';
+                    if (state.stopResolve) state.stopResolve(state);
+                    return;
+                }
+                const sha256 = await sha256HexFromBlob(finalBlob);
                 await idbPutRecord(dbConn, 'segments', {
                     id: state.idbId,
                     fileName: state.fileName,
@@ -3694,10 +3738,10 @@
             };
 
             try {
-                recorder.start(2000);
-                updateCitizenProofBanner(`🔴 REC ${state.fileName} (2s Safe Flush)`);
+                recorder.start(1000);
+                updateCitizenProofBanner(`🔴 REC ${state.fileName} (1s Safe Flush)`);
             } catch (e) {
-                console.warn('[CitizenProof] start(2000) failed:', e);
+                console.warn('[CitizenProof] start(1000) failed:', e);
             }
         }
 
@@ -3715,7 +3759,7 @@
                 if (state.stopResolve) state.stopResolve(state);
             }
             const finished = await state.stopPromise;
-            if (finished && finished.finalBlob && finished.finalBlob.size > 0 &&
+            if (finished && finished.finalBlob && finished.finalBlob.size >= 1024 &&
                 !(window.AndroidBridge && typeof window.AndroidBridge.appendLocalProofChunk === 'function')) {
                 triggerProofDownload(finished.fileName, finished.finalBlob);
             }
@@ -3736,8 +3780,12 @@
                 if (state.stopResolve) state.stopResolve(state);
             }
             const finished = await state.stopPromise;
-            updateCitizenProofBanner('✅ Local Proof Finalized (SHA-256 Verified)');
-            if (downloadNow && finished && finished.finalBlob && finished.finalBlob.size > 0) {
+            if (!finished || !finished.finalBlob || finished.finalBlob.size < 1024) {
+                updateCitizenProofBanner('⚪ No full video frames recorded yet');
+                return null;
+            }
+            updateCitizenProofBanner(`✅ Local Proof Finalized (${formatCitizenProofBytes(finished.finalBlob.size)})`);
+            if (downloadNow) {
                 if (!(window.AndroidBridge && typeof window.AndroidBridge.appendLocalProofChunk === 'function')) {
                     triggerProofDownload(finished.fileName, finished.finalBlob);
                 }
@@ -3766,17 +3814,26 @@
             if (!modal || !listEl) return;
             modal.style.display = 'flex';
             const db = await openCitizenProofDb();
-            const segs = (await idbGetAllSegments(db)).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
+            const rawSegs = await idbGetAllSegments(db);
+            const validSegs = [];
+            for (const s of rawSegs) {
+                if (s.status === 'finalized' && Number(s.bytes || 0) < 1024) {
+                    await idbDeleteCitizenSegment(db, s.id);
+                } else {
+                    validSegs.push(s);
+                }
+            }
+            const segs = validSegs.sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
             if (!segs.length) {
                 listEl.innerHTML = '<div style="font-size:0.8rem; color:#94a3b8; padding:12px 0;">No local proof recordings saved yet. Recording begins automatically when SOS is triggered.</div>';
                 return;
             }
             listEl.innerHTML = segs.map(s => {
-                const kb = Math.round((s.bytes || 0) / 1024);
+                const szLabel = formatCitizenProofBytes(s.bytes || 0);
                 const statusBadge = s.status === 'finalized' ? '✅ Finalized' : '🟡 Interrupted/Live (Recoverable)';
                 return `<div style="padding:10px; border-radius:10px; background:#1e293b; border:1px solid #334155;">
                     <div style="font-size:0.78rem; font-weight:800; color:#f8fafc; word-break:break-all;">${s.fileName}</div>
-                    <div style="font-size:0.69rem; color:#94a3b8; margin-top:4px;">${statusBadge} • ${kb} KB • ${s.startedAt || ''}</div>
+                    <div style="font-size:0.69rem; color:#94a3b8; margin-top:4px;">${statusBadge} • ${szLabel} • ${s.startedAt || ''}</div>
                     ${s.sha256 ? `<div style="font-size:0.64rem; color:#38bdf8; margin-top:4px; word-break:break-all;">SHA-256: ${s.sha256}</div>` : ''}
                     <button type="button" onclick="downloadProofSegmentById('${s.id}')"
                         style="margin-top:8px; width:100%; padding:7px; border-radius:8px; border:1px solid #38bdf8; background:#0284c7; color:#fff; font-size:0.74rem; font-weight:700; cursor:pointer;">

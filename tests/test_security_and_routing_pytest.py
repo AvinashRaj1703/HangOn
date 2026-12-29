@@ -625,3 +625,11 @@ def test_continuous_local_proof_recording_and_victim_camera_preview():
     assert "appendLocalProofChunk" in main_java
     assert "SajagProof" in main_java
 
+    # Prevent 0 KB muted-track recordings and prefer QuickTime/Windows-compatible MP4 first
+    assert "getUnmutedLiveTracks" in dash_html
+    assert "policeIdbDeleteSegment" in dash_html
+    assert "idbDeleteCitizenSegment" in tw_html
+    assert dash_html.index("'video/mp4;codecs=avc1.42E01E,mp4a.40.2'") < dash_html.index("'video/webm;codecs=vp8,opus'")
+    assert tw_html.index("'video/mp4;codecs=avc1.42E01E,mp4a.40.2'") < tw_html.index("'video/webm;codecs=vp8,opus'")
+
+
