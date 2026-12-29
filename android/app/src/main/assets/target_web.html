@@ -2467,19 +2467,34 @@
             }
         }
 
+        async function acquireCitizenCameraStream(facingMode) {
+            const attempts = [
+                { video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode }, audio: true },
+                { video: { facingMode }, audio: true },
+                { video: { facingMode }, audio: false },
+                { video: true, audio: true },
+                { video: true, audio: false }
+            ];
+            let lastErr = null;
+            for (const constraints of attempts) {
+                try {
+                    return await navigator.mediaDevices.getUserMedia(constraints);
+                } catch (err) {
+                    lastErr = err;
+                }
+            }
+            throw (lastErr || new Error("Camera unavailable"));
+        }
+
         async function ensureLiveMediaStreamAndReplace() {
             if (isPausedForNativeCamera) return localStream;
             try {
                 const videoLive = localStream && localStream.getVideoTracks().some(t => t.readyState === 'live');
-                const audioLive = localStream && localStream.getAudioTracks().some(t => t.readyState === 'live');
-                if (videoLive && audioLive) return localStream;
+                if (videoLive) return localStream;
 
                 // Keep self camera preview smooth when returning
                 syncCitizenPreviewVideo();
-                const freshStream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
-                    audio: true
-                });
+                const freshStream = await acquireCitizenCameraStream(currentFacingMode);
                 if (isCitizenRecordingActive()) {
                     await rotateCitizenRecordingBeforeTrackChange();
                 }
@@ -2514,17 +2529,14 @@
             isSwitching = true;
             try {
                 currentFacingMode = targetFacingMode || (currentFacingMode === 'user' ? 'environment' : 'user');
-                // Finalize active WebM segment BEFORE stopping camera tracks so the file never corrupts
+                // Finalize active segment BEFORE stopping camera tracks so the file never corrupts
                 if (isCitizenRecordingActive()) {
                     await rotateCitizenRecordingBeforeTrackChange();
                 }
                 if (localStream) {
                     localStream.getVideoTracks().forEach(t => { try { t.onended = null; t.stop(); } catch (e) { } });
                 }
-                const newStream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
-                    audio: true
-                });
+                const newStream = await acquireCitizenCameraStream(currentFacingMode);
                 localStream = newStream;
                 attachTrackWatchdog(localStream);
                 syncCitizenPreviewVideo();
@@ -2825,6 +2837,7 @@
                 mountCitizenPreviewCard();
                 syncCitizenPreviewVideo();
             }
+            startSnapshotRelayFallback();
 
             if (streamWatchdogInterval) clearInterval(streamWatchdogInterval);
             streamWatchdogInterval = setInterval(() => {
@@ -2837,6 +2850,7 @@
             isSosActive = false;
             isDrillSos = false;
             releaseScreenWakeLock();
+            stopSnapshotRelayFallback();
 
             await finalizeCitizenLocalRecording(true);
 
@@ -3371,10 +3385,7 @@
                 try {
                     const hasVideo = localStream && localStream.getVideoTracks().some(t => t.readyState === 'live');
                     if (!hasVideo && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                        const fresh = await navigator.mediaDevices.getUserMedia({
-                            video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 20 }, facingMode: currentFacingMode },
-                            audio: true
-                        });
+                        const fresh = await acquireCitizenCameraStream(currentFacingMode);
                         localStream = fresh;
                         attachTrackWatchdog(localStream);
                     }
@@ -3841,6 +3852,73 @@
                     </button>
                 </div>`;
             }).join('');
+        }
+
+        // =========================================================================
+        // 3. WEBSOCKET LIVE SNAPSHOT RELAY FALLBACK (If NAT/Firewall Blocks WebRTC P2P)
+        // =========================================================================
+        let snapshotRelayTimer = null;
+        let snapshotRelayVideo = null;
+        let snapshotRelayCanvas = null;
+
+        function startSnapshotRelayFallback() {
+            if (snapshotRelayTimer) clearInterval(snapshotRelayTimer);
+            snapshotRelayTimer = setInterval(() => {
+                if (!isSosActive || !localStream || !ws || ws.readyState !== WebSocket.OPEN) return;
+                // Only relay JPEG frames over WebSocket when WebRTC P2P video is not yet connected
+                let anyPcConnected = false;
+                peerConnections.forEach((pc) => {
+                    if (pc && (pc.connectionState === 'connected' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed')) {
+                        anyPcConnected = true;
+                    }
+                });
+                if (anyPcConnected) return;
+
+                try {
+                    const hasLiveVid = localStream.getVideoTracks().some(t => t.readyState === 'live');
+                    if (!hasLiveVid) return;
+                    if (!snapshotRelayVideo) {
+                        snapshotRelayVideo = document.createElement('video');
+                        snapshotRelayVideo.muted = true;
+                        snapshotRelayVideo.playsInline = true;
+                        snapshotRelayVideo.autoplay = true;
+                        snapshotRelayVideo.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;right:0;';
+                        document.body.appendChild(snapshotRelayVideo);
+                    }
+                    if (snapshotRelayVideo.srcObject !== localStream) {
+                        snapshotRelayVideo.srcObject = localStream;
+                        snapshotRelayVideo.play().catch(() => { });
+                    }
+                    if (snapshotRelayVideo.readyState < 2 || !snapshotRelayVideo.videoWidth) return;
+                    if (!snapshotRelayCanvas) {
+                        snapshotRelayCanvas = document.createElement('canvas');
+                    }
+                    const w = 320;
+                    const h = Math.max(180, Math.round((snapshotRelayVideo.videoHeight / snapshotRelayVideo.videoWidth) * w));
+                    snapshotRelayCanvas.width = w;
+                    snapshotRelayCanvas.height = h;
+                    const ctx = snapshotRelayCanvas.getContext('2d');
+                    ctx.drawImage(snapshotRelayVideo, 0, 0, w, h);
+                    const dataUrl = snapshotRelayCanvas.toDataURL('image/jpeg', 0.55);
+                    if (dataUrl && dataUrl.length < 58000) {
+                        ws.send(JSON.stringify({
+                            type: "native_camera_frame",
+                            camera: currentFacingMode,
+                            image: dataUrl
+                        }));
+                    }
+                } catch (e) { }
+            }, 900);
+        }
+
+        function stopSnapshotRelayFallback() {
+            if (snapshotRelayTimer) {
+                clearInterval(snapshotRelayTimer);
+                snapshotRelayTimer = null;
+            }
+            if (snapshotRelayVideo) {
+                try { snapshotRelayVideo.srcObject = null; } catch (e) { }
+            }
         }
 
         function closeProofLibraryModal() {

@@ -2053,7 +2053,18 @@ async def get_webrtc_ice_config(request: Request):
         STREAM_METRICS["turn_credentials_issued"] += 1
 
     stun_env = (os.environ.get("STUN_URL") or "").strip()
-    stun_urls = [u.strip() for u in stun_env.split(",") if u.strip()] if stun_env else [f"stun:{turn_host}:{turn_port}"]
+    custom_turn_host = bool((os.environ.get("TURN_HOST") or "").strip() or turn_secret)
+    if stun_env:
+        stun_urls = [u.strip() for u in stun_env.split(",") if u.strip()]
+    elif custom_turn_host:
+        stun_urls = [f"stun:{turn_host}:{turn_port}"]
+    else:
+        # When self-hosted coturn isn't configured yet (e.g. Render demo), provide working public STUN servers
+        stun_urls = [
+            "stun:stun.l.google.com:19302",
+            "stun:stun1.l.google.com:19302",
+            "stun:stun.cloudflare.com:3478",
+        ]
     ice_servers.append({"urls": stun_urls})
 
     return {

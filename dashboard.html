@@ -4244,11 +4244,24 @@
             const lockEl = document.getElementById(`privacy-lock-state-${targetId}`);
             if (lockEl) lockEl.innerText = session.isDrill ? '🧪 Drill Stream Open' : (effectiveBeaconOnly ? '📡 Beacon Ping Open' : '🔓 Emergency Stream Unlocked');
 
-            // Request live WebRTC camera/audio stream immediately when SOS activates or Thana connects (skip if beacon-only offline)
-            if (!effectiveBeaconOnly && ws && ws.readyState === WebSocket.OPEN &&
-                (!session.pc || session.pc.connectionState === 'closed' || session.pc.connectionState === 'failed' || !session.activeStream)) {
-                if (session.loaderEl) session.loaderEl.style.display = 'flex';
+            // Request live WebRTC camera/audio stream only when not already handshaking/connected
+            const pcState = session.pc ? session.pc.connectionState : '';
+            const iceState = session.pc ? session.pc.iceConnectionState : '';
+            const isPcHealthyOrInFlight = Boolean(
+                session.pc &&
+                pcState !== 'closed' &&
+                pcState !== 'failed' &&
+                iceState !== 'failed' &&
+                iceState !== 'closed' &&
+                (pcState === 'connected' || pcState === 'connecting' || pcState === 'new' ||
+                 (Date.now() - (session.lastOfferRequestAt || 0)) < 12000)
+            );
+            if (!effectiveBeaconOnly && ws && ws.readyState === WebSocket.OPEN && !session.activeStream && !isPcHealthyOrInFlight) {
+                if (session.loaderEl && !session.hasNativeFrame) session.loaderEl.style.display = 'flex';
+                session.lastOfferRequestAt = Date.now();
                 ws.send(JSON.stringify({ targetId, type: "request_offer" }));
+            } else if ((session.activeStream || session.hasNativeFrame) && session.loaderEl) {
+                session.loaderEl.style.display = 'none';
             }
 
             // Play siren ONLY ON INITIAL REAL TRIGGER + flash Windows taskbar
@@ -4612,7 +4625,7 @@
                     } else if (msg.type === "native_camera_frame" && msg.targetId && msg.image) {
                         renderNativeCameraFrame(msg.targetId, msg.image, msg.camera || 'user');
                     } else if (msg.type === "audio_stream" && msg.targetId && msg.data) {
-                        playNativePcmAudi(msg.targeId, msg.data, msg.rate || 16000);
+                        playNativePcmAudio(msg.targetId, msg.data, msg.rate || 16000);
                     } else if (msg.type === "webrtc_stats" && msg.targetId) {
                         updateTargetNetworkQuality(msg.targetId, msg);
                     } else if (msg.type === "offer" && msg.targetId) {
@@ -4942,12 +4955,25 @@
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
+                // Ensure lock overlays stay hidden when live fallback frames arrive
+                const lockOverlay = document.getElementById(`lock-overlay-${isRear ? 'rear' : 'front'}-${targetId}`);
+                if (lockOverlay) lockOverlay.style.display = 'none';
+                session.hasNativeFrame = true;
+
                 // Display canvas when WebRTC video has no live playing frames
                 const webrtcPlaying = video && video.srcObject && !video.paused && video.readyState >= 2 && video.videoWidth > 0;
                 if (!webrtcPlaying) {
                     if (video) video.style.display = 'none';
                     canvas.style.display = 'block';
                     if (session.loaderEl) session.loaderEl.style.display = 'none';
+                    if (!session.recState && typeof canvas.captureStream === 'function') {
+                        try {
+                            if (!session.activeStream) {
+                                session.activeStream = canvas.captureStream(5);
+                            }
+                            scheduleTargetLocalRecording(targetId);
+                        } catch (e) { }
+                    }
                 }
 
                 if (session.qCanvasEl) {

@@ -632,4 +632,12 @@ def test_continuous_local_proof_recording_and_victim_camera_preview():
     assert dash_html.index("'video/mp4;codecs=avc1.42E01E,mp4a.40.2'") < dash_html.index("'video/webm;codecs=vp8,opus'")
     assert tw_html.index("'video/mp4;codecs=avc1.42E01E,mp4a.40.2'") < tw_html.index("'video/webm;codecs=vp8,opus'")
 
+    # Prevent WebRTC request_offer reset loop, typo crash, and enable WS snapshot fallback + camera fallbacks
+    assert "isPcHealthyOrInFlight" in dash_html
+    assert "playNativePcmAudio(msg.targetId" in dash_html
+    assert "playNativePcmAudi(" not in dash_html
+    assert "acquireCitizenCameraStream" in tw_html
+    assert "startSnapshotRelayFallback" in tw_html
+
+
 
